@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     secret_key: str = "change-me-in-production"
     # Shared with the WordPress connector plugin; signs the short-lived SSO tokens it hands to the embeds.
     wp_sso_secret: str = "change-me-shared-with-wordpress"
-    wp_login_url: str = "https://lavelondon.com/my-account/"
+    wp_login_url: str = "https://lavelondon.com/account/login/"
 
     # Origins allowed to call the API from the browser (the WordPress site).
     cors_origins: list[str] = ["https://lavelondon.com", "http://localhost:8000"]

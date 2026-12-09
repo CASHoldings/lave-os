@@ -88,7 +88,7 @@
   </section>
   {% endif %}
 
-  {% if page.small_print_text %}<p class="ev-section ev-small">{{ page.small_print_text }}{% if e.members_only %} This experience is for LAVE members.{% endif %}</p>{% endif %}
+  {% if page.small_print_text and not past %}<p class="ev-section ev-small">{{ page.small_print_text }}{% if e.members_only %} This experience is for LAVE members.{% endif %}</p>{% endif %}
 </div>
 
 {% if more %}

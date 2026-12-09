@@ -97,17 +97,38 @@ TAG = re.compile(r"^/product-tag/([a-z0-9-]+)/$")
 BLOG = re.compile(r"^/(?:blog/)?([a-z0-9-]+)/$")
 
 
-def resolve(path: str, db: Session) -> str | None:
-    """The new address for an old one, or None."""
-    if path.startswith("/wp-content/uploads/"):
-        # An image that was copied into the library (Website → Images).
-        return db.scalar(select(Media.url).where(Media.source_url == "https://lavelondon.com" + path).limit(1))
+# The old Yoast sitemaps (/sitemap_index.xml, /page-sitemap.xml…), still known to Search Console.
+OLD_SITEMAP = re.compile(r"^/(?!sitemap\.xml$)[a-z0-9_-]*sitemap[a-z0-9_-]*\.xml/?$")
+
+
+def fixed_target(path: str) -> str | None:
+    """The new address for an old one that needs no database: the fixed list, demo pages, old sitemaps, folders.
+    Old product, tag and blog addresses need resolve()."""
+    if OLD_SITEMAP.match(path):
+        return "/sitemap.xml"
     if not path.endswith("/") and "." not in path.rsplit("/", 1)[-1]:
         path += "/"
     if path in EXACT:
         return EXACT[path]
     if path in DEMO_PAGES:
         return "/"
+    if PRODUCT.match(path) or TAG.match(path):
+        return None
+    for prefix, target in PREFIXES:
+        if path.startswith(prefix):
+            return target
+    return None
+
+
+def resolve(path: str, db: Session) -> str | None:
+    """The new address for an old one, or None."""
+    if path.startswith("/wp-content/uploads/"):
+        # An image that was copied into the library (Website → Images).
+        return db.scalar(select(Media.url).where(Media.source_url == "https://lavelondon.com" + path).limit(1))
+    if target := fixed_target(path):
+        return target
+    if not path.endswith("/") and "." not in path.rsplit("/", 1)[-1]:
+        path += "/"
     if m := PRODUCT.match(path):
         # Old WooCommerce product → the price-list item that replaced it.
         service = db.scalar(select(Service).where(Service.slug == m.group(1)))

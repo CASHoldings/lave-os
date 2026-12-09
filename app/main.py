@@ -51,10 +51,64 @@ def is_probe(path: str) -> bool:
     return bool(PROBE.search(path))
 
 
+# Sent with every response. /embed/ pages are made to sit inside other sites, so only they may be framed elsewhere.
+SECURITY_HEADERS = {
+    "strict-transport-security": "max-age=31536000",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+}
+
+
+def security_headers(path: str) -> dict[str, str]:
+    headers = dict(SECURITY_HEADERS)
+    if not path.startswith("/embed/"):
+        headers["x-frame-options"] = "SAMEORIGIN"
+    return headers
+
+
+class HeadAsGet:
+    """Answer HEAD wherever GET works: uptime monitors and link checkers ask with HEAD, and FastAPI's GET routes
+    would otherwise say 405. The page is made as for GET and only its headers are sent. /media/ answers HEAD itself."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "HEAD" or scope["path"].startswith("/media/"):
+            return await self.app(scope, receive, send)
+
+        async def headers_only(message):
+            if message["type"] == "http.response.body":
+                if not message.get("more_body", False):
+                    await send({"type": "http.response.body", "body": b"", "more_body": False})
+                return
+            await send(message)
+
+        await self.app(dict(scope, method="GET"), receive, headers_only)
+
+
+def slash_redirect(request: Request, response) -> RedirectResponse | None:
+    """Starlette adds a missing trailing slash with a temporary 307. For pages, make it one permanent 301, straight
+    to an old WordPress address's new home when there is one (/about-lave → /laveworld/story/, not via /about-lave/)."""
+    if response.status_code != 307 or request.method not in ("GET", "HEAD") or request.url.path.startswith("/api/"):
+        return None
+    path = request.url.path
+    if urlparse(response.headers.get("location", "")).path != path + "/":
+        return None
+    from app.site.redirects import fixed_target
+    target = fixed_target(path)
+    if not target:
+        query = f"?{request.url.query}" if request.url.query else ""
+        target = path + "/" + query
+    return RedirectResponse(target, status_code=301)
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     settings.check_production_safety()
-    app = FastAPI(title="LAVE OS", version="0.1.0", docs_url="/api/docs" if settings.is_dev else None, redoc_url=None)
+    # The API description (/openapi.json) lists every staff endpoint, so it's only published in development.
+    app = FastAPI(title="LAVE OS", version="0.1.0", docs_url="/api/docs" if settings.is_dev else None, redoc_url=None,
+                  openapi_url="/openapi.json" if settings.is_dev else None)
 
     app.add_middleware(
         CORSMiddleware,
@@ -70,6 +124,15 @@ def create_app() -> FastAPI:
         if response.status_code in (200, 304) and "cache-control" not in response.headers:
             if rule := cache_rule(request.url.path, bool(request.query_params.get("v"))):
                 response.headers["cache-control"] = rule
+        return response
+
+    @app.middleware("http")
+    async def page_headers(request: Request, call_next):
+        response = await call_next(request)
+        if better := slash_redirect(request, response):
+            response = better
+        for name, value in security_headers(request.url.path).items():
+            response.headers.setdefault(name, value)
         return response
 
     @app.middleware("http")
@@ -104,6 +167,8 @@ def create_app() -> FastAPI:
         if host.startswith("www."):
             return RedirectResponse(str(request.url.replace(netloc=host[4:])), status_code=301)
         return await call_next(request)
+
+    app.add_middleware(HeadAsGet)  # last added, so it runs first: everything after sees a GET
 
     app.include_router(public.router)
     app.include_router(client.router)

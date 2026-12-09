@@ -230,8 +230,10 @@ def sitemap(request: Request, db: Session = Depends(get_db)):
     paths += [f"/atelier/clean/{c}/" for c in repo.COLLECTION_PAGES if counts.get(c)]
     paths += [f"/apothecary/products/{p.slug}/" for p in shop.products(db)]
     # Events live on their own pages under LAVE Experiences; the rest of the Journal under /journal/.
+    # Finished events are noindex (event.html), so they stay out too.
+    from app.services import experiences as exp
     paths += [f"/memberships/access/upcoming-events/{p.slug}/" if p.kind == "event" else f"/journal/{p.slug}/"
-              for p in cms.published(db, limit=1000)]
+              for p in cms.published(db, limit=1000) if not (p.kind == "event" and exp.is_past(p))]
     from app.services import resell
     if pieces := resell.pieces(db):  # the Resell page counts once it has pieces
         paths += ["/atelier/rehome/resell/", *[f"/atelier/rehome/resell/{p.slug}/" for p in pieces]]
