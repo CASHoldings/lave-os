@@ -1,6 +1,6 @@
 # LAVE OS
 
-The whole of lavelondon.com in one system: the public website, client accounts, bookings, garment tracking, the Vault, the Wardrobe, the Apothecary shop, the THREAD by LAVE journal, and the staff dashboard. It replaces the WordPress site; the WordPress connector plugin in `wordpress/` is kept only as a fallback.
+The whole of lavelondon.com in one system: the public website, client accounts, bookings, garment tracking, the Vault, the Wardrobe, the Apothecary shop, the THREAD by LAVE journal, and the staff dashboard. It has replaced the WordPress site and runs lavelondon.com; the WordPress connector plugin in `wordpress/` is kept only for reference.
 
 ```
 Visitors ──▶ lavelondon.com (this app, server-rendered pages)
@@ -8,7 +8,7 @@ Visitors ──▶ lavelondon.com (this app, server-rendered pages)
              ├─ /account/  /book/  /basket/  /checkout/                clients (signed-in cookie)
              ├─ /admin                                                 staff dashboard
              └─ /api/…                                                 JSON for the dashboard and account screens
-             Postgres · Stripe (cards, memberships, shop) · SMTP email (sign-in links, receipts)
+             Postgres · Stripe (cards, memberships, shop) · email via Resend SMTP · texts via Twilio · photos in Cloudflare R2
 ```
 
 - **Clients** create an account with email and password, confirmed by an emailed link, or sign in with a one-time emailed link.
@@ -59,11 +59,22 @@ cp .env.example .env        # then set LAVE_ENV=development and LAVE_DATABASE_UR
 
 `LAVE_ENV` defaults to `production`. Set `LAVE_ENV=development` locally to get emails shown on screen, the test-payment button and the API docs. In production the app refuses to start without long random `LAVE_SECRET_KEY` / `LAVE_WP_SSO_SECRET` values and an `https://` `LAVE_SITE_URL`.
 
-After pulling new code, run `.venv/bin/python -m app.migrate` to add new tables and columns.
+After pulling new code, run `.venv/bin/python -m app.migrate` to bring your database up to date.
+
+### Changing the data model
+
+Database changes are Alembic migrations in `migrations/versions/`. After editing `app/models.py`:
+
+```bash
+.venv/bin/python -m app.migrate                                    # your database at the latest migration first
+.venv/bin/alembic revision --autogenerate -m "what changed"      # writes the migration
+```
+
+Read the file it writes (renames show up as a drop and an add: change them to `alter_column`), then commit it with the model change. `tests/test_migrations.py` fails if a model change has no migration. Every deploy runs the migrations before the new version goes live.
 
 For realistic sample clients, orders and Vault items, add `LAVE_DEV_ADMIN_EMAIL` and `LAVE_DEV_ADMIN_PASSWORD` to `.env` and run `.venv/bin/python -m scripts.demo_data` (development only).
 
-Tests: `.venv/bin/python -m pytest -q`
+Tests: `.venv/bin/python -m pytest -q` (about 7 minutes). GitHub runs them on every push and pull request (`.github/workflows/tests.yml`); a red cross next to a commit means something broke. Render still deploys `main` either way, so check it before merging.
 
 ## Deploy
 
@@ -82,15 +93,13 @@ Step-by-step launch instructions for lavelondon.com are in [LAUNCH.md](LAUNCH.md
   `payment_intent.succeeded`, `payment_intent.payment_failed` and `customer.subscription.created/updated/deleted`.
 - **The WordPress connector** in `wordpress/` is no longer needed now the whole site runs on LAVE OS. It's kept for reference.
 
-## Before going live
+## Known limits and open items
 
 - **Prices**: the starting price list in `app/seed.py` is placeholder. Replace it with LAVE's real prices under Settings → Price list.
 - **Slot pattern**: the defaults are Monday–Saturday, 1-hour windows from 6am to 10pm (4 bookings each, £4), 3-hour Saver windows (8 each, free), and atelier counter hours from 8am to 8pm. Adjust them under Settings → Slots.
-- **Database migrations**: `app.release` adds new tables and columns automatically. Renaming or removing a column needs a proper migration (Alembic is installed).
-- **Notifications**: email works over SMTP (sign-in links, receipts, dispatch). Text messages ("we'll text you when the driver is close") aren't built yet.
+- **Notifications**: email goes over SMTP through Resend (sign-in links, receipts, dispatch). "Your driver is on the way" goes by text through Twilio when `LAVE_TWILIO_*` is set, and by email otherwise.
 - **Rate limits** on sign-in and forms are kept in memory, so they reset on restart and aren't shared between servers. Move them to Redis or the database if you run more than one server.
 - **Stock** isn't held while a client is on the Stripe payment page. If two people buy the last item at once, the second order is flagged "Oversold" in Shop → To pack.
-- **Images** still load from lavelondon.com/wp-content until you press "Copy images now" in Website → Images. Do it before switching the domain, and check the list of any that failed.
 - **Member detergent refills**: not built; the subscription model is under financial review.
 
 ## Layout
@@ -100,15 +109,21 @@ app/
   main.py            app factory, CORS, static mounts
   config.py          settings (LAVE_* env vars)
   models.py          data model
-  auth.py            WordPress SSO, client and staff sessions, roles
+  auth.py            client and staff sessions, staff two-step sign-in, roles
   routers/           public.py, client.py (/api/me), staff.py (/api/staff)
-  services/          slots.py, orders.py (stage rules), payments.py (Stripe)
+  services/          business logic: bookings, orders (stage rules), payments (Stripe), shop, resell, …
+  site/              the public website's pages (routes, content, SEO, old-address redirects)
+  templates/site/    page templates
+  migrate.py         database migrations (Alembic, in migrations/)
+  release.py         runs before each deploy: migrations, starting content, first admin
   seed.py            tables, slot pattern, price list, first admin
 static/
-  embed/lave.js      <lave-booking> and <lave-account> web components
+  site/              website CSS, JS and fonts
+  embed/lave.js      <lave-booking> and <lave-account> web components (from the WordPress days)
   admin/             staff dashboard
   dev/               local preview of the WordPress pages
-wordpress/lave-os-connector/   WordPress plugin
+migrations/                    Alembic migrations
+wordpress/lave-os-connector/   WordPress plugin (reference only)
 scripts/demo_data.py           sample data for local development
 tests/                         end-to-end API tests
 ```

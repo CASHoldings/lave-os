@@ -1,0 +1,20 @@
+# Runs the full test suite on every push and pull request, so a break shows on GitHub before it reaches the live site.
+# Render deploys main on its own; this check doesn't block that, it tells you when something is wrong.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q

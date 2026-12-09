@@ -1,6 +1,6 @@
 """Runs before each new version goes live (Render's pre-deploy step): `python -m app.release`.
 
-1. Brings the database up to date (new tables and columns).
+1. Brings the database up to date (Alembic migrations in migrations/versions/; see app/migrate.py).
 2. On a brand-new database only, loads the starting slots, price list, catalogue, sample products and pages.
    After that it never touches content, so anything deleted or edited in /admin stays that way. The one exception:
    old wording of the brand lines is swapped for the current lines where it's still there word for word.
@@ -44,8 +44,8 @@ def release() -> list[str]:
     # A missing setting fails the deploy here, so the version already live keeps running.
     get_settings().check_production_safety()
     wait_for_database()
-    added = upgrade()
-    notes.append(f"Database up to date ({len(added)} new columns)." if added else "Database up to date.")
+    changes = upgrade()
+    notes.append(f"Database up to date ({'; '.join(changes)})." if changes else "Database up to date.")
     settings = get_settings()
     with SessionLocal() as db:
         if not db.scalar(select(SlotTemplate).limit(1)):
