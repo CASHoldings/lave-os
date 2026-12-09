@@ -23,6 +23,11 @@ from app.services.shop import load_sample_products
 from app.site.catalogue import load_starting_catalogue
 from app.services import clock
 
+# The app's own engine (an in-memory database here) gets the tables too, for code that runs before a test's database
+# is in place, such as accounts.reset_limits() in an autouse fixture.
+import app.db
+Base.metadata.create_all(app.db.engine)
+
 # Monday 5 October 2026, 08:00 London time.
 NOW = datetime(2026, 10, 5, 8, 0)
 
@@ -63,8 +68,11 @@ def api(db_session):
             s.close()
 
     app.dependency_overrides[get_db] = _db
+    from app.services import accounts
+    accounts.use_sessions(db_session)  # rate limits live in the database too
     with TestClient(app) as c:
         yield c
+    accounts.use_sessions(None)
     clock.freeze(None)
 
 

@@ -475,6 +475,14 @@ class ProcessedWebhook(Base):
     at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class RateLimitHit(Base):
+    """One counted attempt (a sign-in, a form sent) for the rate limits in app.services.accounts. Kept a day at most."""
+    __tablename__ = "rate_limit_hits"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(320), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, index=True)  # UTC, naive
+
+
 class WaitlistEntry(Base):
     """Sign-ups from the Apothecary waitlist until products go on sale."""
     __tablename__ = "waitlist_entries"
@@ -615,6 +623,8 @@ class ShopOrder(Timestamped, Base):
     view_key: Mapped[str] = mapped_column(String(32), default=lambda: secrets.token_urlsafe(16))
     # Set when payment arrived for more than was left in stock (two buyers of the last item at once).
     stock_issue: Mapped[str] = mapped_column(Text, default="")
+    # While unpaid, its items are held for this buyer until then (atelier-local time); Stripe's payment page closes first.
+    hold_until: Mapped[datetime | None] = mapped_column(DateTime)
 
     lines: Mapped[list["ShopOrderLine"]] = relationship(back_populates="order", cascade="all, delete-orphan")
     client: Mapped[Client | None] = relationship()

@@ -85,7 +85,7 @@ Step-by-step launch instructions for lavelondon.com are in [LAUNCH.md](LAUNCH.md
   loads the starting content and creates the first admin from `LAVE_FIRST_ADMIN_EMAIL` / `LAVE_FIRST_ADMIN_PASSWORD`.
 - **Pushing to `main`** on GitHub deploys automatically. If the new version fails its health check (`/healthz`), Render keeps the old one running.
 - **Settings** are environment variables with the `LAVE_` prefix (see `.env.example`). Render generates the two secret keys.
-- **One process only**: sign-in rate limits and the image-copy progress live in memory.
+- **Rate limits** on sign-in and forms are kept in the database, so they hold across restarts and servers. The image-copy progress is still kept in memory, so watch it on the server that started it.
 - **Old WordPress addresses** forward to their new pages (`app/site/redirects.py`). Unknown addresses show the LAVE "not found" page.
 - **Stripe**: set `LAVE_STRIPE_SECRET_KEY`, `LAVE_STRIPE_PUBLISHABLE_KEY` and `LAVE_STRIPE_WEBHOOK_SECRET`. Membership prices are created
   in Stripe automatically from Website → Membership plans (lookup keys `lave_<plan>_<month|year>`); `LAVE_STRIPE_PRICE_*` overrides them.
@@ -98,8 +98,7 @@ Step-by-step launch instructions for lavelondon.com are in [LAUNCH.md](LAUNCH.md
 - **Prices**: the starting price list in `app/seed.py` is placeholder. Replace it with LAVE's real prices under Settings → Price list.
 - **Slot pattern**: the defaults are Monday–Saturday, 1-hour windows from 6am to 10pm (4 bookings each, £4), 3-hour Saver windows (8 each, free), and atelier counter hours from 8am to 8pm. Adjust them under Settings → Slots.
 - **Notifications**: email goes over SMTP through Resend (sign-in links, receipts, dispatch). "Your driver is on the way" goes by text through Twilio when `LAVE_TWILIO_*` is set, and by email otherwise.
-- **Rate limits** on sign-in and forms are kept in memory, so they reset on restart and aren't shared between servers. Move them to Redis or the database if you run more than one server.
-- **Stock** isn't held while a client is on the Stripe payment page. If two people buy the last item at once, the second order is flagged "Oversold" in Shop → To pack.
+- **Stock** is held for 35 minutes while a client is on the Stripe payment page (Stripe closes the page after 31), so two people can't pay for the last item. A client who comes back to the basket and starts again frees their own hold. "Oversold" in Shop → To pack stays as a safety net.
 - **Member detergent refills**: not built; the subscription model is under financial review.
 
 ## Layout

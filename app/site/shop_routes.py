@@ -13,6 +13,8 @@ from app.site.content import slugify
 from app.site.routes import BASKET_COOKIE, render
 from app.site.store import site_dependency
 
+CHECKOUT_COOKIE = "lave_checkout"  # the unpaid order on Stripe's payment page: "ref:view key"
+
 router = APIRouter(include_in_schema=False, dependencies=[Depends(site_dependency)])
 
 
@@ -122,17 +124,23 @@ def basket_update(variant_id: int = Form(...), qty: int = Form(0), lave_basket: 
 
 @router.post("/checkout/")
 def checkout(request: Request, fulfilment: str = Form("delivery"), lave_basket: str | None = Cookie(default=None),
+             lave_checkout: str | None = Cookie(default=None),
              client: Client | None = Depends(current_site_client), db: Session = Depends(get_db)):
     if not shop.selling(db):
         return RedirectResponse("/apothecary/#waitlist", status_code=303)
     fulfilment = "collect" if fulfilment == "collect" else "delivery"
+    if lave_checkout and ":" in lave_checkout:  # back from Stripe and starting again: free what the last try held
+        shop.release_checkout(db, *lave_checkout.split(":", 1))
     try:
         order = shop.create_order(db, shop.parse_basket(lave_basket), client, fulfilment)
     except HTTPException as e:
         from urllib.parse import quote
         return RedirectResponse(f"/basket/?fulfilment={fulfilment}&error={quote(str(e.detail))}", status_code=303)
     if get_settings().stripe_enabled:
-        return RedirectResponse(shop.stripe_checkout_url(db, order), status_code=303)
+        response = RedirectResponse(shop.stripe_checkout_url(db, order), status_code=303)
+        response.set_cookie(CHECKOUT_COOKIE, f"{order.ref}:{order.view_key}", max_age=shop.HOLD_MINUTES * 60, httponly=True,
+                            samesite="lax", secure=get_settings().site_url.startswith("https"), path="/")
+        return response
     if get_settings().is_dev:
         return render(request, "site/checkout_dev.html", order=order,
                           crumbs=[*BASKET_CRUMBS, (f"Order {order.ref}", request.url.path)])
@@ -177,4 +185,5 @@ def checkout_done(request: Request, ref: str, session: str = "", key: str = "",
                       crumbs=[*BASKET_CRUMBS, (f"Order {order.ref}", request.url.path)])
     if paid:
         response.delete_cookie(BASKET_COOKIE, path="/")
+        response.delete_cookie(CHECKOUT_COOKIE, path="/")
     return response

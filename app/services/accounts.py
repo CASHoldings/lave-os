@@ -2,17 +2,16 @@
 import hashlib
 import re
 import secrets
-import time
 from urllib.parse import quote
-from collections import defaultdict, deque
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.auth import hash_password, verify_password
 from app.config import get_settings
-from app.models import Client, LoginToken
+from app.db import SessionLocal
+from app.models import Client, LoginToken, RateLimitHit
 from app.services import letters
 from app.services.clock import local_now
 
@@ -36,32 +35,51 @@ def valid_email(email: str) -> bool:
     return bool(EMAIL_RE.match(email)) and len(email) <= 255
 
 
-# Rate limiting (in-process; enough for a single server before launch).
-_hits: dict[str, deque] = defaultdict(deque)
+# Rate limiting, kept in the database so it survives a restart and holds across servers.
+# Each check uses its own short transaction, so a hit counts even if the request then fails.
+_sessions = SessionLocal
+_KEEP = timedelta(days=1)  # longer than any window in use
+
+
+def use_sessions(factory) -> None:
+    """Point the rate limits at another database (tests)."""
+    global _sessions
+    _sessions = factory or SessionLocal
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _count(db: Session, key: str, since: datetime) -> int:
+    return db.scalar(select(func.count()).select_from(RateLimitHit)
+                     .where(RateLimitHit.key == key, RateLimitHit.at > since)) or 0
 
 
 def allow(key: str, limit: int, window_seconds: int) -> bool:
-    now = time.monotonic()
-    q = _hits[key]
-    while q and now - q[0] > window_seconds:
-        q.popleft()
-    if len(q) >= limit:
-        return False
-    q.append(now)
+    """Count one attempt for `key`; False (and not counted) if `limit` attempts were already made in the window."""
+    now = _utcnow()
+    key = key[:320]
+    with _sessions() as db:
+        db.execute(delete(RateLimitHit).where(RateLimitHit.at < now - max(_KEEP, timedelta(seconds=window_seconds))))
+        if _count(db, key, now - timedelta(seconds=window_seconds)) >= limit:
+            db.commit()
+            return False
+        db.add(RateLimitHit(key=key, at=now))
+        db.commit()
     return True
 
 
 def blocked(key: str, limit: int, window_seconds: int) -> bool:
     """Whether `key` has already used up its `limit` (without counting this check)."""
-    now = time.monotonic()
-    q = _hits[key]
-    while q and now - q[0] > window_seconds:
-        q.popleft()
-    return len(q) >= limit
+    with _sessions() as db:
+        return _count(db, key[:320], _utcnow() - timedelta(seconds=window_seconds)) >= limit
 
 
 def reset_limits() -> None:
-    _hits.clear()
+    with _sessions() as db:
+        db.execute(delete(RateLimitHit))
+        db.commit()
 
 
 def safe_next(target: str | None, default: str = "/account/") -> str:
