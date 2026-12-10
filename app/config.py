@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     # Site ID from Klaviyo → Settings → API keys, not a private key. Without them, sign-ups are kept in LAVE OS only.
     klaviyo_public_key: str = ""
     klaviyo_list_id: str = ""
+    # Google review page for LAVE ("Ask for reviews" link in Google Business Profile). Shown after a 4 or 5 feedback score.
+    google_review_url: str = ""
     # Where error alerts go (services/alerts.py). Empty: the contact address.
     alert_email: str = ""
     # Text messages (Twilio). Without them, "driver on the way" messages go by email instead.

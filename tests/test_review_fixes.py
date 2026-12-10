@@ -60,10 +60,14 @@ def test_oversold_orders_are_flagged(api, staff_headers, db_session):
         v.stock = 1
         s.commit()
         a = shop.create_order(s, {v.id: 1}, None, "delivery")
-        b = shop.create_order(s, {v.id: 1}, None, "delivery")  # both start checkout while 1 is left
+        import pytest
+        from fastapi import HTTPException
+        with pytest.raises(HTTPException):  # the last one is held for the first buyer while they pay
+            shop.create_order(s, {v.id: 1}, None, "delivery")
+        v.stock = 0  # but staff took it off the shelf meanwhile: the payment still arrives, and is flagged
+        s.commit()
         shop.mark_paid(s, a)
-        shop.mark_paid(s, b)
-        assert a.stock_issue == "" and "paid for 1, 0 in stock" in b.stock_issue
+        assert "paid for 1, 0 in stock" in a.stock_issue
     orders = api.get("/api/staff/shop/orders", headers=staff_headers).json()
     assert any(o["stock_issue"] for o in orders)
 

@@ -11,6 +11,15 @@
   <p>{{ page.text }}</p>
 </section>
 
+{% if founding and founding.open %}
+<section class="founding" aria-label="Founding membership">
+  <p class="eyebrow">Founding membership</p>
+  <p class="founding-count"><strong>{{ founding.left }}</strong> of {{ founding.cap }} founding places left</p>
+  <div class="founding-bar" role="img" aria-label="{{ founding.taken }} of {{ founding.cap }} places taken"><span style="width:{{ (100 * founding.taken / founding.cap)|round|int if founding.cap else 100 }}%"></span></div>
+  <p>The first {{ founding.cap }} members in SW11 and Nine Elms keep their founding price for as long as they stay, and are first to every LAVE Experience.</p>
+</section>
+{% endif %}
+
 <section class="tiers" id="plans-overview" data-billing="month">
   <div class="billing" role="group" aria-label="Billing">
     <button type="button" data-billing-btn="month" aria-pressed="true">Monthly</button>

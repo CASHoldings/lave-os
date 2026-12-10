@@ -313,7 +313,9 @@ def section_page(request: Request, section_key: str, waitlist: str = "", db: Ses
     section = _section(request, section_key)
     site = request.state.site
     if section.key == "membership":
+        from app.services import journey
         return render(request, "site/membership.html", section=section, page=site.page("membership"), plans=site.plans,
+                      founding=journey.founding_places(db),
                       compare=site.docs["plans"]["compare"], extras=site.docs["plans"]["extras"],
                       membership_jsonld=seo.jsonld(seo.memberships(get_settings().site_url.rstrip("/"), site.plans)))
     if section.key == "atelier":

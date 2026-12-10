@@ -57,6 +57,7 @@
       <header><h2>Membership</h2><a href="/account/membership/">{{ "Manage" if client.membership and client.membership.status.value != "cancelled" else "Plans" }}</a></header>
       {% if client.membership and client.membership.status.value != "cancelled" %}
         <p class="big-word">{{ {"essence": "Essence", "elevate": "Elevate", "eclat": "Éclat"}.get(client.membership.plan.value, client.membership.plan.value) }}</p>
+        {% if client.membership.founding_number %}<p class="founding-mark">Founding member no. {{ client.membership.founding_number }}</p>{% endif %}
         {% set ms = client.membership.effective_status %}
         <p class="muted">{{ ms|replace("_", " ")|capitalize }}{% if ms == "paused" and client.membership.resumes_at %} · resumes {{ client.membership.resumes_at.strftime("%-d %B") }}{% elif client.membership.current_period_end %} · renews {{ client.membership.current_period_end.strftime("%-d %B") }}{% endif %}</p>
       {% else %}
@@ -73,6 +74,13 @@
       {% else %}
         <p class="muted">Every piece we clean for you is saved here, so you can book the same care again in a few taps.</p>
       {% endif %}
+    </section>
+
+    <section class="tile invite">
+      <header><h2>Invite a neighbour</h2></header>
+      <p class="muted">Share your link. They get {{ invite.friend_credit }} towards their first collection, and you get {{ invite.inviter_credit }} towards an extra bag or a repair once they've had it.</p>
+      <div class="invite-link"><input readonly value="{{ invite.url }}" aria-label="Your invite link"><button type="button" class="btn" data-copy="{{ invite.url }}">Copy</button></div>
+      {% if invite.joined %}<p class="muted small">{{ invite.joined }} joined through your link{% if invite.rewarded %}, {{ invite.rewarded }} thanked{% endif %}.</p>{% endif %}
     </section>
 
     <section class="tile">

@@ -4,7 +4,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import HTTPException
-from sqlalchemy import select
+import time
+from datetime import timedelta
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -25,6 +28,10 @@ from app.services.clock import local_now
 SAMPLE = Path(__file__).resolve().parent.parent / "site" / "data" / "apothecary_products.json"
 WP = "https://lavelondon.com/wp-content/uploads/"
 MAX_QTY = 10
+# Stock is held for a buyer while they're on Stripe's payment page. Stripe closes that page after PAY_MINUTES
+# (its shortest allowed), so a payment can't arrive after the hold ends.
+PAY_MINUTES = 31
+HOLD_MINUTES = 35
 
 
 # Settings
@@ -180,22 +187,72 @@ def totals(db: Session, basket: dict[int, int], client: Client | None, fulfilmen
 
 # Checkout
 
+def held(db: Session, variant_ids, exclude_order_id: int | None = None) -> dict[int, int]:
+    """Quantities held by unpaid orders whose buyers may still be paying, per variant."""
+    ids = list(variant_ids)
+    if not ids:
+        return {}
+    q = (select(ShopOrderLine.variant_id, func.sum(ShopOrderLine.quantity))
+         .join(ShopOrder, ShopOrder.id == ShopOrderLine.order_id)
+         .where(ShopOrder.status == ShopOrderStatus.pending_payment, ShopOrder.hold_until > local_now(),
+                ShopOrderLine.variant_id.in_(ids))
+         .group_by(ShopOrderLine.variant_id))
+    if exclude_order_id:
+        q = q.where(ShopOrder.id != exclude_order_id)
+    return {vid: int(n or 0) for vid, n in db.execute(q)}
+
+
+def available(db: Session, variant: ProductVariant) -> int:
+    """Stock not held for someone else's checkout."""
+    return max(0, variant.stock - held(db, [variant.id]).get(variant.id, 0))
+
+
 def create_order(db: Session, basket: dict[int, int], client: Client | None, fulfilment: str) -> ShopOrder:
     t = totals(db, basket, client, fulfilment)
     if not t.lines:
         raise HTTPException(400, "Your basket is empty.")
-    short = [l for l in t.lines if l.variant.stock < l.qty]
+    holds = held(db, [l.variant.id for l in t.lines])
+    short = [l for l in t.lines if l.variant.stock - holds.get(l.variant.id, 0) < l.qty]
     if short:
         names = ", ".join(f"{l.variant.product.name} ({l.variant.label})" for l in short)
+        if all(l.variant.stock >= l.qty for l in short):  # there is stock, but someone is paying for it right now
+            raise HTTPException(409, f"Someone is buying the last of {names} right now. Reduce the quantity, "
+                                     f"or try again in {HOLD_MINUTES} minutes in case they don't complete it.")
         raise HTTPException(409, f"Not enough stock for {names}. Reduce the quantity and try again.")
     order = ShopOrder(client_id=client.id if client else None, email=client.email if client else "",
-                      fulfilment=fulfilment, subtotal_pence=t.subtotal, shipping_pence=t.shipping, total_pence=t.total)
+                      fulfilment=fulfilment, subtotal_pence=t.subtotal, shipping_pence=t.shipping, total_pence=t.total,
+                      hold_until=local_now() + timedelta(minutes=HOLD_MINUTES))
     for l in t.lines:
         order.lines.append(ShopOrderLine(variant_id=l.variant.id, name=l.variant.product.name, variant_label=l.variant.label,
                                          unit_price_pence=l.variant.price_pence, quantity=l.qty))
     db.add(order)
     db.commit()
     return order
+
+
+def release_checkout(db: Session, ref: str, key: str) -> bool:
+    """The buyer came back to the basket from Stripe and is starting again: close their earlier payment page and
+    free what it held, so they don't block themselves. Only with the order's secret key, and only if Stripe agrees
+    the page is closed (it can't be paid after that)."""
+    import secrets as _secrets
+    order = by_ref(db, ref)
+    if not order or order.status != ShopOrderStatus.pending_payment or not key \
+            or not _secrets.compare_digest(key, order.view_key or ""):
+        return False
+    if order.stripe_session_id:
+        from app.services.payments import _stripe
+        try:
+            s = _stripe().v1.checkout.sessions.retrieve(order.stripe_session_id).to_dict()
+            if s.get("status") == "open":
+                s = _stripe().v1.checkout.sessions.expire(order.stripe_session_id).to_dict()
+        except Exception:  # can't be sure the page is closed: leave the hold to run out on its own
+            return False
+        if s.get("status") != "expired":
+            return False
+    order.status = ShopOrderStatus.cancelled
+    order.hold_until = None
+    db.commit()
+    return True
 
 
 def stripe_checkout_url(db: Session, order: ShopOrder) -> str:
@@ -209,6 +266,7 @@ def stripe_checkout_url(db: Session, order: ShopOrder) -> str:
         "success_url": f"{s.site_url}/checkout/done/{order.ref}/?key={order.view_key}&session={{CHECKOUT_SESSION_ID}}",
         "cancel_url": f"{s.site_url}/basket/",
         "metadata": {"lave_shop_order": order.ref},
+        "expires_at": int(time.time()) + PAY_MINUTES * 60,  # before the stock hold ends
         "payment_intent_data": {"metadata": {"lave_shop_order": order.ref}},
     }
     if order.shipping_pence:

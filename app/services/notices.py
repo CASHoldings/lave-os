@@ -237,13 +237,17 @@ def driver_on_the_way(db: Session, b: Booking) -> str | None:
     return how
 
 
-def welcome_member(client, plan: str) -> None:
-    """A new member: welcome, and an invitation to "Tell us about you"."""
+def welcome_member(client, plan: str, founding_number: int | None = None) -> None:
+    """A new member: welcome, and an invitation to "Tell us about you" and to set their care preferences."""
     from app.plans import NAMES
     if not client.email:
         return
     letters.send(client.email, f"Welcome to LAVE {NAMES.get(plan, 'membership')}", client.first_name, [
         f"How lovely to welcome you as a LAVE {NAMES.get(plan, '')} member.".replace("  ", " "),
+        *([f"You're founding member no. {founding_number}. Your founding price stays the same for as long as you "
+           "remain a member."] if founding_number else []),
+        "Tell us how you like your shirts, starch and fragrance once, and we'll care for every piece that way.",
+        letters.Button("Set your care preferences", f"{get_settings().site_url}/account/profile/"),
         "To make your membership yours, tell us a little about you: your birthday, how you like us to be in touch, "
         "the pieces that matter most and anything you're preparing for. Every answer is optional, and you can change "
         "or delete them at any time.",
@@ -415,7 +419,10 @@ def reminder_loop() -> None:
                 send_receipts(db)  # orders settled by a card payment confirmed after the review
                 from app.services import experiences
                 experiences.send_reminders(db)  # LAVE Experiences tomorrow, to confirmed guests
-                if holidays_checked != local_now().date():
+                from app.services import journey
+                daily = holidays_checked != local_now().date()
+                journey.run(db, daily)  # feedback after delivery, referral credit; once a day the check-in emails
+                if daily:
                     holidays_checked = local_now().date()
                     from app.services import members
                     members.celebrate(db)  # members' birthdays: suggestions, reminders, and approved gestures on the day

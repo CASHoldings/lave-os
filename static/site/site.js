@@ -144,3 +144,14 @@
     btn.disabled = false;
   });
 })();
+
+// Copy buttons (the invite link on the account page).
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-copy]");
+  if (!btn || !navigator.clipboard) return;
+  navigator.clipboard.writeText(btn.dataset.copy).then(() => {
+    const was = btn.textContent;
+    btn.textContent = "Copied";
+    setTimeout(() => { btn.textContent = was; }, 1600);
+  });
+});

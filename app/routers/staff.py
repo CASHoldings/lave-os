@@ -1828,6 +1828,27 @@ def system_test_alert(staff: StaffUser = Depends(admin_only)):
     return {"sent": sent, "to": get_settings().alert_email or get_settings().contact_address}
 
 
+@router.get("/journey")
+def journey_overview(staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    """Feedback after delivery, founding places, referrals and the journey settings."""
+    from sqlalchemy import func as f
+    from app.models import Client
+    from app.services import journey
+    return {"feedback": journey.feedback_list(db), "founding": journey.founding_places(db),
+            "referrals": {"joined": db.scalar(select(f.count()).select_from(Client).where(Client.referred_by_id.is_not(None))) or 0,
+                          "rewarded": db.scalar(select(f.count()).select_from(Client).where(Client.referral_rewarded_at.is_not(None))) or 0},
+            "settings": journey.settings(db)}
+
+
+@router.put("/journey/settings")
+def journey_settings(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import journey
+    try:
+        return journey.save_settings(db, body)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Use whole numbers.")
+
+
 @router.get("/profit")
 def profit_overview(staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
     from app.services import profit
