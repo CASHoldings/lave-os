@@ -90,14 +90,19 @@ def logout():
 # Create an account
 
 @router.get("/account/register/", response_class=HTMLResponse)
-def register_form(request: Request, next: str = "/account/"):
-    return render(request, "site/auth_register.html", crumbs=_account_crumbs(request, "Create an account"), next=safe_next(next), form={}, error="")
+def register_form(request: Request, next: str = "/account/", lave_ref: str | None = Cookie(default=None),
+                  db: Session = Depends(get_db)):
+    from app.services import journey
+    inviter = journey.inviter_for(db, lave_ref)
+    return render(request, "site/auth_register.html", crumbs=_account_crumbs(request, "Create an account"), next=safe_next(next), form={}, error="",
+                  inviter=inviter.first_name if inviter else "")
 
 
 @router.post("/account/register/", response_class=HTMLResponse)
 def register(request: Request, first_name: str = Form(""), last_name: str = Form(""), email: str = Form(""),
              password: str = Form(""), next: str = Form("/account/"), website: str = Form(""), t: str = Form(""),
-             cf_turnstile_response: str = Form("", alias="cf-turnstile-response"), db: Session = Depends(get_db)):
+             cf_turnstile_response: str = Form("", alias="cf-turnstile-response"), lave_ref: str | None = Cookie(default=None),
+             db: Session = Depends(get_db)):
     next_path = safe_next(next)
     form = {"first_name": first_name, "last_name": last_name, "email": email}
     check_email = dict(crumbs=_account_crumbs(request, "Check your email"), email=accounts.normalise_email(email),
@@ -110,6 +115,11 @@ def register(request: Request, first_name: str = Form(""), last_name: str = Form
                       error="Too many sign-ups from this connection. Try again in an hour.")
     try:
         accounts.register(db, first_name, last_name, email, password, next_path)
+        if lave_ref:  # came through a member's invite link
+            from app.services import journey
+            new = db.scalar(select(Client).where(Client.email == accounts.normalise_email(email)))
+            if new:
+                journey.record_referral(db, new, lave_ref)
     except AccountError as e:
         return render(request, "site/auth_register.html", crumbs=_account_crumbs(request, "Create an account"), status_code=400, next=next_path, form=form, error=str(e))
     return render(request, "site/auth_check_email.html", **check_email, dev_email=_dev_email(email))
@@ -192,9 +202,14 @@ def account_home(request: Request, client: Client | None = Depends(current_site_
     def stage(o: Order) -> int:
         return 5 if o.status == OrderStatus.out_for_delivery else STAGES.index(o.status.value)
 
+    from app.services import journey
+    from app.services.billing import pounds
+    js = journey.settings(db)
+    invite = dict(url=journey.invite_url(db, client), friend_credit=pounds(js["friend_credit_pence"]),
+                  inviter_credit=pounds(js["inviter_credit_pence"]), **journey.referral_summary(db, client))
     return render(request, "site/account_home.html", crumbs=_account_crumbs(request), client=client, tabs=ACCOUNT_TABS, active_tab="",
                   upcoming=upcoming, active=active, stage=stage, stage_labels=STAGE_LABELS, vault_count=vault_count,
-                  last_delivered=last_delivered, awaiting_payment=awaiting_payment, wardrobe=wardrobe)
+                  last_delivered=last_delivered, awaiting_payment=awaiting_payment, wardrobe=wardrobe, invite=invite)
 
 
 @router.get("/account/{tab}/", response_class=HTMLResponse)

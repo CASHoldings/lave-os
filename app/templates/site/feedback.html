@@ -1,0 +1,28 @@
+{% extends "site/_auth_layout.html" %}
+{% block title %}How did we do? | LAVE{% endblock %}
+{% block card %}
+<h1>{% if saved %}Thank you{% else %}How did we do?{% endif %}</h1>
+<p class="muted">Order {{ fb.order.ref }}</p>
+{% if saved %}
+  <p>{% if fb.score and fb.score <= 3 %}We're sorry it wasn't right. Your note has gone straight to our founder, who will be in touch.{% else %}Your note helps us care for every piece a little better.{% endif %}</p>
+{% else %}
+<form method="post" class="feedback-form">
+  <input type="hidden" name="key" value="{{ key }}">
+  <fieldset class="stars" aria-label="Your score">
+    {% for n in range(5, 0, -1) %}
+    <input type="radio" name="score" id="score-{{ n }}" value="{{ n }}"{% if fb.score == n %} checked{% endif %}><label for="score-{{ n }}" title="{{ n }} out of 5">★</label>
+    {% endfor %}
+  </fieldset>
+  {% if fb.score %}<p class="small muted">You scored us {{ fb.score }} out of 5.{% if fb.score <= 3 %} What should we have done differently?{% else %} Anything you'd like to add?{% endif %}</p>{% endif %}
+  <label for="note" class="sr">Your note</label>
+  <textarea id="note" name="note" rows="4" placeholder="{{ 'Tell us what went wrong, and we will put it right.' if fb.score and fb.score <= 3 else 'A word about your pieces or your driver (optional)' }}">{{ fb.note }}</textarea>
+  <button class="btn dark" type="submit">Send</button>
+</form>
+{% endif %}
+{% if review_url %}
+<div class="review-ask">
+  <p><strong>Would you share it?</strong> A few words on Google help neighbours find LAVE.</p>
+  <a class="btn" href="{{ review_url }}" rel="noopener" target="_blank">Leave a Google review</a>
+</div>
+{% endif %}
+{% endblock %}

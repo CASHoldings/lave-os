@@ -166,6 +166,12 @@ class Client(Timestamped, Base):
     # Data rights (services/privacy.py): when they asked us to delete their account, and when we did.
     deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Referrals (services/journey.py): this client's invite code, who invited them, and when the inviter was thanked.
+    referral_code: Mapped[str | None] = mapped_column(String(16), unique=True)
+    referred_by_id: Mapped[int | None] = mapped_column(ForeignKey("clients.id", ondelete="SET NULL"))
+    referral_rewarded_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # No more check-in emails (allowance, upgrade and win-back notes). Order and booking emails still go.
+    nudges_off: Mapped[bool] = mapped_column(Boolean, default=False)
 
     addresses: Mapped[list["Address"]] = relationship(back_populates="client", cascade="all, delete-orphan")
     membership: Mapped["Membership | None"] = relationship(back_populates="client", uselist=False)
@@ -207,6 +213,8 @@ class Membership(Timestamped, Base):
     # Paused: no charges and no member benefits until resumes_at (or until resumed by hand).
     paused: Mapped[bool] = mapped_column(Boolean, default=False)
     resumes_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Founding members: 1, 2, 3… for the first members, up to the founding cap (services/journey.py).
+    founding_number: Mapped[int | None] = mapped_column(Integer, unique=True)
 
     client: Mapped[Client] = relationship(back_populates="membership")
 
@@ -473,6 +481,33 @@ class ProcessedWebhook(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     event_id: Mapped[str] = mapped_column(String(80))
     at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class OrderFeedback(Base):
+    """"How did we do?" after delivery: asked once per order, answered with a score from 1 to 5 and a note."""
+    __tablename__ = "order_feedback"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), unique=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(32), default=lambda: secrets.token_urlsafe(16))
+    asked_at: Mapped[datetime] = mapped_column(DateTime)
+    score: Mapped[int | None] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="")
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    order: Mapped["Order"] = relationship()
+    client: Mapped["Client"] = relationship()
+
+
+class ClientNudge(Base):
+    """A check-in email sent once: kind (allowance, upgrade, winback-30…) and the period it was for."""
+    __tablename__ = "client_nudges"
+    __table_args__ = (UniqueConstraint("client_id", "kind", "period"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    period: Mapped[str] = mapped_column(String(30), default="")
+    sent_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 class RateLimitHit(Base):

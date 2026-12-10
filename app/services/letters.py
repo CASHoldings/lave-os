@@ -32,7 +32,15 @@ class Table:
     rows: list[tuple[str, str]]  # (what, amount); the last row is shown as the total
 
 
-Block = str | Button | Table
+@dataclass
+class Rating:
+    """One row of one-click scores, best first: (label, url) pairs such as ("5", ".../?score=5")."""
+    scores: list[tuple[str, str]]
+    low: str = "Not good"
+    high: str = "Excellent"
+
+
+Block = str | Button | Table | Rating
 
 
 def hello(first_name: str | None) -> str:
@@ -61,6 +69,8 @@ def compose(subject: str, greeting: str, blocks: list[Block], closing: str) -> t
         elif isinstance(b, Table):
             width = max(len(w) for w, _ in b.rows)
             parts.append("\n".join(f"  {w.ljust(width)}  {a}" for w, a in b.rows))
+        elif isinstance(b, Rating):
+            parts.append("\n".join(f"{label} of 5: {url}" for label, url in b.scores))
         else:
             parts.append(b)
     parts += [closing, f"With care,\nLAVE\n{SLOGAN}. {TAGLINE}.", "\n".join(f"{k} {v}" for k, v, _ in contact), COMPANY]
@@ -89,6 +99,18 @@ def compose(subject: str, greeting: str, blocks: list[Block], closing: str) -> t
                             f'<td align="right" style="{cell}white-space:nowrap;">{escape(amount)}</td></tr>')
             body.append('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
                         f'style="margin:0 0 18px;border-bottom:1px solid {LINE};">{"".join(rows)}</table>')
+        elif isinstance(b, Rating):
+            cells = "".join(
+                f'<td align="center" style="padding:0 3px;"><a href="{escape(url)}" style="display:block;'
+                f'width:46px;padding:13px 0;border:1px solid {INK};font-family:{FONT};font-size:16px;font-weight:700;'
+                f'color:{INK};text-decoration:none;">{escape(label)}</a></td>' for label, url in b.scores)
+            body.append(
+                f'<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 6px -3px;">'
+                f'<tr>{cells}</tr></table>'
+                f'<table role="presentation" width="268" cellpadding="0" cellspacing="0" style="margin:0 0 18px;">'
+                f'<tr><td style="font-family:{FONT};font-size:12px;color:{SOFT};">{escape(b.high)}</td>'
+                f'<td align="right" style="font-family:{FONT};font-size:12px;color:{SOFT};">{escape(b.low)}</td>'
+                f'</tr></table>')
         else:
             body.append(f'<p style="{p}">{escape(b)}</p>')
     body.append(f'<p style="{p}">{escape(closing)}</p>')

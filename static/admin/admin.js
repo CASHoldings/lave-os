@@ -205,7 +205,7 @@
 
   function shell(active, title, actionsHtml = "") {
     const isOps = me.role !== "driver";
-    const links = [["today", "Today"], ...(isOps ? [["orders", "Orders"], ["clients", "Clients"], ["vault", "Vault"], ["shop", "Shop"], ...(me.role === "admin" ? [["products", "Products"]] : []), ["journal", "Journal"], ["website", "Website"], ["profit", "Profitability"], ["settings", "Settings"]] : [])];
+    const links = [["today", "Today"], ...(isOps ? [["orders", "Orders"], ["clients", "Clients"], ["vault", "Vault"], ["shop", "Shop"], ...(me.role === "admin" ? [["products", "Products"]] : []), ["journal", "Journal"], ["website", "Website"], ["journey", "Journey"], ["profit", "Profitability"], ["settings", "Settings"]] : [])];
     app.innerHTML = `<div class="shell">
       <aside class="side">
         <div class="brand">LAVE<small>Atelier OS</small></div>
@@ -2500,6 +2500,47 @@
 
   /* Profitability: what orders earn, what route days cost, and the settings that move both. */
 
+  async function viewJourney() {
+    const c = shell("journey", "Customer journey");
+    const J = await api("GET", "/api/staff/journey");
+    const F = J.feedback, S = J.settings, isAdmin = me.role === "admin";
+    const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
+    const when = (iso) => iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
+    const tile = (value, label, note) => `<div class="stat-tile"><strong>${value ?? "–"}</strong><span>${esc(label)}</span>${note ? `<small class="muted">${esc(note)}</small>` : ""}</div>`;
+    c.innerHTML = `
+      <section class="stack"><h2>At a glance</h2>
+        <div class="stat-tiles">
+          ${tile(F.average == null ? null : F.average.toFixed(1) + " / 5", "Average feedback", `${F.answered} of ${F.asked} answered`)}
+          ${tile(`${J.founding.taken} / ${J.founding.cap}`, "Founding members", J.founding.open ? `${J.founding.left} places left` : "All places taken")}
+          ${tile(J.referrals.joined, "Joined through an invite", `${J.referrals.rewarded} ${J.referrals.rewarded === 1 ? "inviter" : "inviters"} thanked`)}
+        </div>
+      </section>
+      <section class="panel"><h2>How did we do?</h2>
+        <p class="small muted">Asked once per order, 24 hours after delivery. A score of 3 or less is also emailed to you.</p>
+        ${F.items.length ? `<div class="table-wrap"><table><thead><tr><th>Answered</th><th>Order</th><th>Client</th><th>Score</th><th>Note</th></tr></thead><tbody>
+          ${F.items.map((r) => `<tr class="${r.score <= 3 ? "warn-row" : ""}"><td>${when(r.answered_at)}</td><td><a class="link" href="#/orders/${r.order_id}">${esc(r.ref)}</a></td>
+            <td><a class="link" href="#/clients/${r.client_id}">${esc(r.client)}</a></td><td title="${r.score} out of 5">${stars(r.score)}</td><td>${esc(r.note || "")}</td></tr>`).join("")}
+        </tbody></table></div>` : `<p class="muted">No answers yet.</p>`}
+      </section>
+      <section class="panel"><h2>Settings</h2>
+        <form id="journey-settings" class="stack">
+          <div class="row">
+            <label>Founding places<input name="founding_cap" type="number" min="0" value="${S.founding_cap}" ${isAdmin ? "" : "disabled"}></label>
+            <label>Friend's credit (£)<input name="friend" type="number" min="0" step="0.01" value="${(S.friend_credit_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
+            <label>Inviter's credit (£)<input name="inviter" type="number" min="0" step="0.01" value="${(S.inviter_credit_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
+          </div>
+          <p class="small muted">Google review link: ${S.google_review_url ? `<a class="link" href="${esc(S.google_review_url)}" target="_blank" rel="noopener">set</a>` : "not set (LAVE_GOOGLE_REVIEW_URL in Render)"}. Founding members keep their Stripe price while they stay.</p>
+          ${isAdmin ? `<div><button class="btn">Save</button></div>` : ""}
+        </form>
+      </section>`;
+    if (isAdmin) document.getElementById("journey-settings").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = e.target;
+      act(() => api("PUT", "/api/staff/journey/settings", { founding_cap: Number(f.founding_cap.value),
+        friend_credit_pence: Math.round(Number(f.friend.value) * 100), inviter_credit_pence: Math.round(Number(f.inviter.value) * 100) }), "Saved")();
+    });
+  }
+
   async function viewProfit() {
     const c = shell("profit", "Profitability");
     const isAdmin = me.role === "admin";
@@ -2628,6 +2669,7 @@
       else if (parts[0] === "journal") await viewJournal(params);
       else if (parts[0] === "settings") await viewSettings(params);
       else if (parts[0] === "profit") await viewProfit();
+      else if (parts[0] === "journey") await viewJourney();
       else await viewToday(params);
     } catch (e) {
       if (e.message === "Signed out") return;

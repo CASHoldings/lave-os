@@ -83,6 +83,9 @@ services:
         sync: false
       - key: LAVE_KLAVIYO_LIST_ID
         sync: false
+      # Google review link, offered after a 4 or 5 on "How did we do?" (optional).
+      - key: LAVE_GOOGLE_REVIEW_URL
+        sync: false
       # Stripe (phase 7, step 3). Test keys until launch.
       - key: LAVE_STRIPE_SECRET_KEY
         sync: false

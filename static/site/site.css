@@ -904,3 +904,31 @@ html { font-size: 100%; }
 #main > section:is(.catalogue, .pack-group):last-of-type { padding-bottom: 48px; }
 #main > section.access:last-of-type { padding-bottom: 24px; }
 .ev-body { margin-bottom: 56px; }
+
+/* Customer journey: how LAVE works (home), founding places (membership), invite tile and feedback. */
+.how { max-width: 1120px; margin: 0 auto; padding: 72px var(--gutter) 80px; text-align: center; display: grid; gap: 18px; justify-items: center; }
+.how h2 { font-size: clamp(1.219rem, 1.94vw, 1.656rem); font-weight: 600; letter-spacing: .01em; }
+.how-steps { list-style: none; margin: 24px 0 8px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; text-align: center; }
+.how-steps li { display: grid; gap: 10px; justify-items: center; align-content: start; }
+.how-steps h3 { font-size: 0.875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.how-steps p { color: var(--ink-soft); max-width: 32ch; }
+.how-cta { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+@media (max-width: 760px) { .how-steps { grid-template-columns: 1fr; gap: 32px; } }
+.founding { max-width: 620px; margin: 0 auto 40px; padding: 24px var(--gutter); border: 1px solid var(--line); background: var(--panel); text-align: center; display: grid; gap: 10px; }
+.founding-count { font-size: 1rem; }
+.founding-count strong { font-size: 1.5rem; }
+.founding-bar { height: 4px; background: var(--line); }
+.founding-bar span { display: block; height: 100%; background: var(--ink); }
+.founding p:last-child { color: var(--ink-soft); }
+.founding-mark { font-size: 0.75rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+.invite-link { display: flex; gap: 8px; }
+.invite-link input { flex: 1; min-width: 0; padding: 0 10px; min-height: 48px; border: 1px solid var(--line); font: inherit; }
+.invite-note { background: var(--panel); padding: 12px 14px; }
+.feedback-form { display: grid; gap: 14px; }
+.stars { border: 0; padding: 0; margin: 0; display: inline-flex; flex-direction: row-reverse; justify-content: flex-end; gap: 6px; }
+.stars input { position: absolute; opacity: 0; }
+.stars label { font-size: 2rem; color: var(--line); cursor: pointer; line-height: 1; }
+.stars input:checked ~ label, .stars label:hover, .stars label:hover ~ label { color: var(--ink); }
+.stars input:focus-visible + label { outline: 2px solid var(--ink); outline-offset: 2px; }
+.feedback-form textarea { width: 100%; padding: 10px; border: 1px solid var(--line); font: inherit; }
+.review-ask { border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 10px; }

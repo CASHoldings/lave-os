@@ -271,3 +271,4 @@ pre.recovery { font: 600 15px/1.8 ui-monospace, Menlo, monospace; background: va
 #wi { display: grid; gap: 10px; border-top: 1px solid var(--line, #e5e5e5); padding-top: 12px; }
 #wi[hidden] { display: none; }
 .wi-hit { border: 1px solid var(--line, #e5e5e5); border-radius: 6px; padding: 8px 10px; flex-wrap: nowrap; }
+.warn-row td { background: #fff6f5; }

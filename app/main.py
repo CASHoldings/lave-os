@@ -16,6 +16,7 @@ from app.site import routes as site
 from app.site import journal_routes as site_journal
 from app.site import price_routes as site_prices
 from app.site import shop_routes as site_shop
+from app.site import journey_routes as site_journey
 from app.services import storage
 from app.services.media import UPLOAD_NAME
 
@@ -269,6 +270,7 @@ def create_app() -> FastAPI:
     app.include_router(site_shop.router)
     app.include_router(site_prices.router)
     app.include_router(site_journal.router)
+    app.include_router(site_journey.router)
     app.include_router(site.router)
     return app
 
