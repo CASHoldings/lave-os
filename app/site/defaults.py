@@ -150,7 +150,7 @@ def membership() -> dict:
         "text": "Regular collection, laundry, repairs and storage, with experiences that go beyond the wardrobe. Choose "
                 "monthly, or pay for a year and get two months free.",
         "prive_text": "An exclusive textile care service for large houses and mansions.",
-        "experiences_text": "LAVE Strides, LAVEYoga, Founders Lab and LAVE Family visits, with new experiences added through the year.",
+        "experiences_text": "LAVE Strides group runs now, with LAVEYoga, Founders Lab and LAVE Family visits coming soon.",
     }
 
 
@@ -229,17 +229,17 @@ def experiences() -> dict:
              "text": "Monthly group runs for LAVE members.",
              "image": WP + "2025/12/LAVE-Membership.webp", "link_label": "See membership",
              "link_href": "/memberships/#compare"},
-            {"title": "LAVEYoga", "eyebrow": "Wellbeing", "groups": "individuals, households", "when": "Monthly",
+            {"title": "LAVEYoga", "eyebrow": "Wellbeing", "groups": "individuals, households", "when": "Coming soon",
              "who": "Elevate and Éclat members, with family sessions for Éclat",
              "text": "Monthly yoga sessions for members, and family sessions for Éclat members.",
              "image": WP + "2025/05/LAVE_WELLNESS_Fabric_Care.avif", "link_label": "See membership",
              "link_href": "/memberships/#compare"},
-            {"title": "Founders Lab", "eyebrow": "Community", "groups": "individuals", "when": "Quarterly",
+            {"title": "Founders Lab", "eyebrow": "Community", "groups": "individuals", "when": "Coming soon",
              "who": "Elevate and Éclat members",
              "text": "Quarterly evenings for founders and professionals.",
              "image": WP + "2025/08/LAVE-Business-Dry-Cleaning-Office-Workers.avif", "link_label": "See membership",
              "link_href": "/memberships/#compare"},
-            {"title": "LAVE Family", "eyebrow": "Family", "groups": "households", "when": "Through the year",
+            {"title": "LAVE Family", "eyebrow": "Family", "groups": "households", "when": "Coming soon",
              "who": "Éclat members",
              "text": "City visits for children, such as a tour of Parliament, museums and behind-the-scenes visits to "
                      "London landmarks.",

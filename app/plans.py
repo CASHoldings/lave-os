@@ -49,9 +49,9 @@ PLANS = [
                 "2 wardrobe visits a year with your Fabric Care Concierge",
                 "Specialist items (leather, bridal, couture) assessed first and booked with priority")),
             ("Member experience", _items(
-                "Monthly LAVEYoga sessions",
-                "LAVE Founders Lab: quarterly evenings for founders and professionals",
-                "Partner gym access and perks",
+                ("Monthly LAVEYoga sessions",),
+                ("LAVE Founders Lab: quarterly evenings for founders and professionals",),
+                ("Partner gym access and perks",),
                 ("Full LAVE Living support",),
                 "Priority booking for all member events")),
         ],
@@ -73,13 +73,13 @@ PLANS = [
                 "1 bedding set cleaned each month",
                 "2 wardrobe visits a year, covering the whole household")),
             ("Member experience", _items(
-                "LAVE Family: city visits for children, such as a tour of Parliament, museums and behind-the-scenes visits to London landmarks",
-                "Family LAVEYoga sessions",
+                ("LAVE Family: city visits for children, such as a tour of Parliament, museums and behind-the-scenes visits to London landmarks",),
+                ("Family LAVEYoga sessions",),
                 ("LAVE Living for the whole household",),
-                "A guest place at member events",
+                ("A guest place at member events",),
                 ("Priority seating at the LAVE Coffee Lounge",))),
         ],
-        "headline": ["Weekly collection with in-home handover", "4 bags, 2 repairs and a bedding set a month", "LAVE Family visits for the whole household"],
+        "headline": ["Weekly collection with in-home handover", "4 bags, 2 repairs and a bedding set a month", "Wardrobe visits for the whole household"],
     },
 ]
 
@@ -102,10 +102,10 @@ COMPARE = [
     ("Member experience", [
         ("LAVE Strides", ["yes", "yes", "yes"]),
         ("LAVE Living (coming soon)", ["Wellbeing resources", "Full support", "Whole household"]),
-        ("LAVEYoga", ["no", "Monthly", "Monthly, plus family sessions"]),
-        ("Founders Lab", ["no", "Quarterly", "Quarterly"]),
-        ("Gym partner perks", ["no", "yes", "yes"]),
-        ("LAVE Family city visits", ["no", "no", "yes"]),
+        ("LAVEYoga (coming soon)", ["no", "Monthly", "Monthly, plus family sessions"]),
+        ("Founders Lab (coming soon)", ["no", "Quarterly", "Quarterly"]),
+        ("Gym partner perks (coming soon)", ["no", "yes", "yes"]),
+        ("LAVE Family city visits (coming soon)", ["no", "no", "yes"]),
         ("Coffee Lounge (coming soon)", ["Access", "Access", "Priority seating"]),
     ]),
 ]

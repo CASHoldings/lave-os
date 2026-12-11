@@ -239,18 +239,13 @@ def suggest(db: Session, client: Client, on_day: date) -> dict:
         reasons.append(f"Preparing for {nearby.title} on {nearby.day:%d %B}")
         alternatives.insert(0, {"kind": "experience", "title": f"Priority care for {nearby.title}", "value_pence": 0,
                                 "detail": "Their outfit cleaned, pressed and returned first, with a birthday card."})
-    for interest, title in (("Running", "A guest place at the next LAVE Strides run, with a birthday coffee"),
-                            ("Yoga", "A guest place at the next LAVEYoga session"),
-                            ("Founder evenings", "A seat at the next Founders Lab evening")):
+    # Only LAVE Strides runs today; LAVEYoga, Founders Lab and LAVE Family are coming soon (11 December 2026).
+    for interest, title in (("Running", "A guest place at the next LAVE Strides run, with a birthday coffee"),):
         if interest in a["interests"]:
             alternatives.append({"kind": "experience", "title": title, "value_pence": 0,
                                  "detail": "Invitation sent with their birthday note."})
             reasons.append(f"Enjoys {interest.lower()}")
             break
-    children = [h["name"] for h in a["household"] if h["relation"].lower() in ("son", "daughter", "child")]
-    if plan == "eclat" and children:
-        alternatives.append({"kind": "experience", "title": "A LAVE Family visit for the household", "value_pence": 0,
-                             "detail": f"A city visit for {', '.join(children)} and family."})
     if a["special_pieces"]:
         reasons.append("Has special pieces: " + a["special_pieces"][:80])
     alternatives.append({"kind": "note", "title": "A handwritten birthday card", "value_pence": 0,
