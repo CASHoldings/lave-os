@@ -294,3 +294,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .batch-items { margin-top: 20px; }
 .batch-items a.tag, .batch-items td:nth-child(3) a { white-space: nowrap; }
 .batch-items td details { min-width: 180px; }
+table.totals { width: 100%; max-width: 460px; }
+table.totals td:last-child, table.totals th:last-child { text-align: right; }
+table.totals th { border-top: 1px solid var(--line); }
+table.scorecard td:first-child { width: 40%; }

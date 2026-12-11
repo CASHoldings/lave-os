@@ -2562,7 +2562,7 @@
 
   async function viewPartners() {
     const P = await api("GET", "/api/staff/partners");
-    const c = shell("partners", "Partners", `<a class="btn primary" href="#/partners/batches">Batches</a>${P.admin ? ` <button class="btn" id="partner-new">Add partner</button>` : ""}`);
+    const c = shell("partners", "Partners", `<a class="btn primary" href="#/partners/batches">Batches</a>${P.admin ? ` <a class="btn" href="#/partners/statements">Statements</a> <button class="btn" id="partner-new">Add partner</button>` : ""}`);
     c.innerHTML = `
       ${P.expiring.length ? `<div class="notice stack"><strong>Expiring soon</strong>${P.expiring.map((e) =>
         `<span><a class="link" href="#/partners/${e.partner_id}">${esc(e.partner)}</a>: ${esc(e.what)} ${e.expired ? "expired" : "expires"} ${shortDate(e.expires)}</span>`).join("")}</div>` : ""}
@@ -2660,6 +2660,9 @@
             <form class="row" id="price-check"><label>Check a price<select name="service_id">${serviceOptions}</select></label><button class="btn ghost">Check</button></form>
             <p id="price-check-result" class="small"></p>
           </section>` : ""}
+          <section class="panel stack"><h2>Scorecard</h2>${scorecardHtml(p.scorecard, A)}</section>
+          ${A ? `<section class="panel stack"><div class="row between"><h2>Statements</h2><a class="btn sm" href="#/partners/statements">All statements</a></div>
+            <p class="small muted">${p.invoice_cycle === "weekly" ? "Weekly" : "Monthly"} statements, drawn up the day after each period ends.</p>${statementRows(p.statements)}</section>` : ""}
           <section class="panel stack"><div class="row between"><h2>Batches</h2>${p.can_receive ? `<a class="btn sm" href="#/partners/batches">New batch</a>` : ""}</div>
             ${batchRows(p.batches, A)}</section>
           ${p.incidents.length ? `<section class="panel stack"><h2>Incidents</h2>${incidentRows(p.incidents, A)}</section>` : ""}
@@ -2955,6 +2958,114 @@
     wireIncidents(c);
   }
 
+  /* Partner statements (phase 3, admins only): what LAVE owes each partner per period, checked against their invoice. */
+
+  const period = (s) => `${shortDate(s.period_start)} – ${shortDate(s.period_end)}`;
+  const stmtPill = (s) => `<span class="pill ${s.status === "paid" ? "ok" : s.overdue ? "err" : "warn"}">${s.status === "paid" ? "Paid" : s.overdue ? "Overdue" : "To pay"}</span>`;
+
+  function statementRows(list) {
+    return list.length ? `<div class="table-wrap"><table><thead><tr><th>Statement</th><th>Partner</th><th>Period</th><th>Items</th><th>Gross</th><th>Due</th><th>Status</th><th>Their invoice</th></tr></thead><tbody>
+      ${list.map((s) => `<tr><td><a class="link" href="#/partners/statements/${s.id}">${esc(s.ref)}</a></td><td>${esc(s.partner)}</td><td>${period(s)}</td><td>${s.items}</td>
+        <td>${money(s.gross_pence)}</td><td>${s.due_on ? shortDate(s.due_on) : "–"}</td><td>${stmtPill(s)}</td>
+        <td>${s.invoice_ref ? esc(s.invoice_ref) + (s.invoice_total_pence != null && s.invoice_total_pence !== s.gross_pence ? ' <span class="pill err">Differs</span>' : s.invoice_total_pence != null ? ' <span class="pill ok">Matches</span>' : "") : "–"}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">No statements yet.</p>`;
+  }
+
+  async function viewStatements(params) {
+    const filter = params.get("status") || "";
+    const S = await api("GET", "/api/staff/partner-statements" + (filter ? `?status=${filter}` : ""));
+    const c = shell("partners", "Partner statements");
+    c.innerHTML = `
+      <p><a class="link" href="#/partners">← Partners</a></p>
+      <div class="cols">
+        <section class="panel stack"><div class="row between"><h2>Statements</h2>
+          <div class="row">${[["", "All"], ["open", "To pay"], ["paid", "Paid"]].map(([k, l]) => `<a class="btn sm ${k === filter ? "primary" : "ghost"}" href="#/partners/statements${k ? "?status=" + k : ""}">${l}</a>`).join("")}</div></div>
+          ${S.owed_pence ? `<p>Owed on open statements: <strong>${money(S.owed_pence)}</strong></p>` : ""}
+          ${statementRows(S.statements)}
+        </section>
+        <form class="panel stack" id="stmt-new"><h2>Draw up a statement</h2>
+          <p class="small muted">LAVE OS draws up each partner's statement by itself the day after its period ends (weekly or monthly, from the partner's terms). Draw one up early here, for example to check a partner's invoice.</p>
+          ${S.partners.length ? `<label>Partner<select name="partner_id">${S.partners.map((p) => `<option value="${p.id}">${esc(p.name)} (${p.cycle}, ${p.unbilled} item${p.unbilled === 1 ? "" : "s"} not yet on a statement)</option>`).join("")}</select></label>
+            <label>Period<select name="which"><option value="last">Last period</option><option value="current">This period so far</option></select></label>
+            <div><button class="btn primary">Draw up</button></div>` : `<p class="muted">No partners yet.</p>`}
+        </form>
+      </div>`;
+    const f = c.querySelector("#stmt-new");
+    if (S.partners.length) f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const p = S.partners.find((x) => x.id === Number(f.partner_id.value));
+      try { const st = await api("POST", "/api/staff/partner-statements", { partner_id: p.id, period_start: p[f.which.value][0] }); location.hash = `#/partners/statements/${st.id}`; }
+      catch (err) { if (err.message !== "Signed out") toast(err.message, true); }
+    });
+  }
+
+  async function viewStatement(id) {
+    const s = await api("GET", `/api/staff/partner-statements/${encodeURIComponent(id)}`);
+    const url = `/api/staff/partner-statements/${s.id}`, open = s.status === "open";
+    const c = shell("partners", `Statement ${s.ref}`, `${stmtPill(s)} <a class="btn" href="${url}/csv">Export CSV</a>${open ? ` <button class="btn" id="stmt-refresh">Refresh</button>` : ""}`);
+    const cmp = s.compare;
+    c.innerHTML = `
+      <p><a class="link" href="#/partners/statements">← Statements</a> · <a class="link" href="#/partners/${s.partner_id}">${esc(s.partner)}</a></p>
+      ${s.unpriced.length ? `<div class="alerts"><span class="alert">${s.unpriced.length} item${s.unpriced.length === 1 ? " has" : "s have"} no agreed rate, so count as £0: ${s.unpriced.map(esc).join(", ")}. Add a rate or percentage on the partner's terms, or an adjustment here.</span></div>` : ""}
+      <div class="cols">
+        <section class="panel stack"><h2>${esc(s.partner)} · ${period(s)}</h2>
+          <table class="totals"><tbody>
+            <tr><td>${s.items} item${s.items === 1 ? "" : "s"} returned</td><td>${money(s.lines_pence)}</td></tr>
+            <tr><td>Agreed credits</td><td>${s.credits_pence ? "−" + money(s.credits_pence) : "–"}</td></tr>
+            ${s.adjustments.map((a, i) => `<tr><td>${esc(a.label)} ${open ? `<button class="link small" data-unadjust="${i}">remove</button>` : ""}</td><td>${a.pence < 0 ? "−" : ""}${money(Math.abs(a.pence))}</td></tr>`).join("")}
+            <tr><th>Net</th><th>${money(s.net_pence)}</th></tr>
+            <tr><td>VAT ${s.vat_rate_bp ? s.vat_rate_bp / 100 + "%" : "(partner not VAT registered)"}</td><td>${money(s.vat_pence)}</td></tr>
+            <tr><th>Total to pay</th><th>${money(s.gross_pence)}</th></tr>
+          </tbody></table>
+          <p class="small muted">Due ${s.due_on ? shortDate(s.due_on) : "–"}${s.payment_terms_days == null ? " (30 days: no payment terms set on the partner)" : ` (${s.payment_terms_days} days after the period ends)`}.
+            ${s.status === "paid" ? ` Paid ${shortDate(s.paid_on)}${s.paid_ref ? ", ref " + esc(s.paid_ref) : ""}${s.paid_by ? " by " + esc(s.paid_by) : ""}. Locked.` : ""}</p>
+          ${open ? `<form class="row" id="adjust"><label class="grow">Adjustment<input name="label" placeholder="e.g. Express surcharge, 4 items" required></label>
+            <label>£ (negative takes off)<input name="amount" type="number" step="0.01" required></label><button class="btn">Add</button></form>` : ""}
+        </section>
+        <section class="panel stack"><h2>Their invoice</h2>
+          ${open ? `<form class="stack" id="invoice">
+            <div class="row"><label>Invoice number<input name="ref" value="${esc(s.invoice_ref)}"></label>
+              <label>Invoice total, incl. VAT (£)<input name="total" type="number" step="0.01" min="0" value="${s.invoice_total_pence != null ? (s.invoice_total_pence / 100).toFixed(2) : ""}"></label></div>
+            <label>Their lines, optional: one per item, tag and amount<textarea name="lines" rows="4" placeholder="LV-7K2M9P-01, 4.95">${esc(s.invoice_lines.map((l) => `${l.tag}, ${(l.pence / 100).toFixed(2)}`).join("\n"))}</textarea></label>
+            <div><button class="btn">Check invoice</button></div></form>` : `<p>${s.invoice_ref ? `Invoice ${esc(s.invoice_ref)}` : "No invoice recorded"}${s.invoice_total_pence != null ? `: ${money(s.invoice_total_pence)}` : ""}</p>`}
+          ${cmp.difference_pence != null ? (cmp.difference_pence === 0 && !cmp.lines.length ? `<p class="notice"><strong>Matches.</strong> Their invoice agrees with this statement.</p>`
+            : `<div class="notice stack"><strong>${cmp.difference_pence === 0 ? "Totals match, but some lines differ" : `Their invoice is ${money(Math.abs(cmp.difference_pence))} ${cmp.difference_pence > 0 ? "more" : "less"} than this statement`}.</strong>
+              ${cmp.lines.length ? `<table><thead><tr><th>Tag</th><th>Ours</th><th>Theirs</th><th></th></tr></thead><tbody>${cmp.lines.map((l) => `<tr><td class="tag">${esc(l.tag)}</td><td>${l.ours_pence != null ? money(l.ours_pence) : "–"}</td><td>${l.theirs_pence != null ? money(l.theirs_pence) : "–"}</td><td class="small">${esc(l.problem)}</td></tr>`).join("")}</tbody></table>` : ""}</div>`) : ""}
+          ${open ? `<form class="row" id="paid"><label>Paid on<input name="paid_on" type="date" value="${isoDay(new Date())}"></label><label class="grow">Payment reference<input name="ref" placeholder="e.g. BACS 88812"></label>
+            <button class="btn primary">Mark paid</button></form><p class="small muted">Marking it paid locks the statement.</p>` : ""}
+        </section>
+      </div>
+      <section class="panel stack" style="margin-top:20px"><div class="row between"><h2>Items</h2><span class="muted">${s.items}</span></div>
+        ${s.lines.length ? `<div class="table-wrap"><table><thead><tr><th>Back</th><th>Tag</th><th>Item</th><th>Order</th><th>Batch</th><th>LAVE price</th><th>Cost</th><th></th></tr></thead><tbody>
+          ${s.lines.map((l) => `<tr><td class="small">${l.back_at ? shortDate(l.back_at.slice(0, 10)) : ""}</td><td><a class="tag" href="#/tag/${encodeURIComponent(l.tag)}">${esc(l.tag)}</a>${l.rework ? ' <span class="pill warn">Rework</span>' : ""}</td>
+            <td>${esc(l.description)}${l.service ? `<br><span class="small muted">${esc(l.service)}</span>` : ""}</td><td><a class="small" href="#/orders/${l.order_id}">${esc(l.order_ref)}</a></td>
+            <td><a class="small" href="#/partners/batches/${l.batch_id}">${esc(l.batch_ref)}</a></td><td>${l.revenue_pence != null ? money(l.revenue_pence) : "–"}</td>
+            <td>${l.cost_pence != null ? money(l.cost_pence) : '<span class="warn-text">No rate</span>'}<br><span class="small muted">${esc(l.cost_basis)}</span></td>
+            <td>${open ? `<button class="btn sm ghost" data-hold="${l.id}">Hold over</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">No items returned in this period.</p>`}
+        ${s.credits.length ? `<h2>Agreed credits</h2><ul class="plain">${s.credits.map((x) => `<li class="row between"><span>${x.tag ? `<span class="tag">${esc(x.tag)}</span> ` : ""}${esc(x.description)}</span><strong>−${money(x.credit_pence)}</strong></li>`).join("")}</ul>` : ""}
+      </section>`;
+    if (open) {
+      document.getElementById("stmt-refresh").addEventListener("click", act(() => api("POST", `${url}/refresh`), "Refreshed"));
+      c.querySelector("#adjust").addEventListener("submit", (e) => { e.preventDefault(); act(() => api("POST", `${url}/adjustments`, { label: e.target.label.value, pence: pounds(e.target.amount.value) }), "Adjustment added")(); });
+      c.querySelectorAll("[data-unadjust]").forEach((b) => b.addEventListener("click", act(() => api("DELETE", `${url}/adjustments/${b.dataset.unadjust}`), "Removed")));
+      c.querySelectorAll("[data-hold]").forEach((b) => b.addEventListener("click", act(() => api("DELETE", `${url}/items/${b.dataset.hold}`), "Held over to the next statement")));
+      c.querySelector("#invoice").addEventListener("submit", (e) => { e.preventDefault(); const f = e.target; act(() => api("PUT", `${url}/invoice`, { invoice_ref: f.ref.value, invoice_total_pence: pounds(f.total.value), lines: f.lines.value }))(); });
+      c.querySelector("#paid").addEventListener("submit", (e) => { e.preventDefault(); act(() => api("POST", `${url}/paid`, { paid_on: e.target.paid_on.value, ref: e.target.ref.value }), "Marked paid")(); });
+    }
+  }
+
+  function scorecardHtml(cards, admin) {
+    const pct = (v) => v == null ? "–" : v + "%";
+    const rows = [["On time", (s) => pct(s.on_time_pct), (s) => `${s.items_back} back`],
+      ["Count accuracy", (s) => pct(s.count_accuracy_pct), (s) => `${s.batches_counted} batch${s.batches_counted === 1 ? "" : "es"} counted`],
+      ["Quality pass, first time", (s) => pct(s.quality_pass_pct), (s) => `${s.items_checked} checked`],
+      ["Incidents per 100 items", (s) => s.incidents_per_100 ?? "–", (s) => `${s.incidents} incident${s.incidents === 1 ? "" : "s"}`],
+      ...(admin ? [["Average cost per item", (s) => s.avg_cost_pence != null ? money(s.avg_cost_pence) : "–", (s) => s.cost_share_pct != null ? `${s.cost_share_pct}% of LAVE price` : ""],
+        ["Spend", (s) => money(s.spend_per_month_pence) + " a month", (s) => `${money(s.spend_per_week_pence)} a week`]] : []),
+      ["Volume", (s) => `${s.items_per_week} a week`, () => ""]];
+    return `<table class="scorecard"><thead><tr><th></th>${cards.map((s) => `<th>Last ${s.days} days</th>`).join("")}</tr></thead><tbody>
+      ${rows.map(([label, v, note]) => `<tr><td>${esc(label)}</td>${cards.map((s) => `<td><strong>${v(s)}</strong><br><span class="small muted">${esc(note(s))}</span></td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  }
+
   async function viewJourneyEmail(key) {
     const m = await api("GET", `/api/staff/journey/emails/${encodeURIComponent(key)}`);
     const isAdmin = me.role === "admin";
@@ -3104,6 +3215,15 @@
         </div>
         ${isAdmin ? `<div><button class="btn primary">Save figures</button></div>` : ""}
       </form>`;
+    if (P.partner_costs) {
+      const pc = P.partner_costs, row = (r) => `<tr><td>${esc(r.name)}</td><td>${r.items}</td><td>${money(r.revenue_pence)}</td><td>${money(r.cost_pence)}</td><td>${r.cost_share_pct ?? "–"}${r.cost_share_pct != null ? "%" : ""}</td><td>${money(r.left_pence)}</td></tr>`;
+      c.insertAdjacentHTML("beforeend", `<section class="panel stack" style="margin-top:20px"><h2>Partner processing: real cost, last ${pc.days} days</h2>
+        <p class="small muted">What partners charged for items they returned, at the cost fixed when each was sent, against LAVE's price for those items. Only admins see this.</p>
+        ${pc.total.items ? `<div class="table-wrap"><table><thead><tr><th>Service</th><th>Items</th><th>LAVE price</th><th>Partner cost</th><th>Cost share</th><th>Left</th></tr></thead><tbody>
+          ${pc.services.map(row).join("")}</tbody><tfoot>${row({ ...pc.total, name: "All services" })}</tfoot></table></div>
+          ${pc.partners.length > 1 ? `<div class="table-wrap"><table><thead><tr><th>Partner</th><th>Items</th><th>LAVE price</th><th>Cost</th><th>Cost share</th><th>Left</th></tr></thead><tbody>${pc.partners.map(row).join("")}</tbody></table></div>` : ""}`
+          : `<p class="muted">Nothing back from a partner in the last ${pc.days} days.</p>`}</section>`);
+    }
     c.querySelector("#assumptions").addEventListener("submit", act((e) => {
       e.preventDefault();
       const body = {};
@@ -3148,6 +3268,8 @@
       else if (parts[0] === "journal") await viewJournal(params);
       else if (parts[0] === "settings") await viewSettings(params);
       else if (parts[0] === "profit") await viewProfit();
+      else if (parts[0] === "partners" && parts[1] === "statements" && parts[2]) await viewStatement(parts[2]);
+      else if (parts[0] === "partners" && parts[1] === "statements") await viewStatements(params);
       else if (parts[0] === "partners" && parts[1] === "batches" && parts[2]) await viewBatch(parts[2]);
       else if (parts[0] === "partners" && parts[1] === "batches") await viewBatches(params);
       else if (parts[0] === "partners" && parts[1]) await viewPartner(parts[1]);

@@ -431,6 +431,8 @@ def reminder_loop() -> None:
                     partners.remind_expiring(db)  # partner insurance, agreements and documents due within 30 days
                     from app.services import partner_batches
                     partner_batches.remind_overdue(db)  # batches past their due date with items still at the partner
+                    from app.services import partner_statements
+                    partner_statements.daily(db)  # last period's partner statements, and payments coming due
                     delivery.refresh_bank_holidays(db)  # gov.uk; the bundled list stays if it can't be reached
                 from app.services import backups
                 backups.run(db)  # weekly dated copy of the photos, if a backup bucket is set
