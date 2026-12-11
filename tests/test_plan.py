@@ -20,12 +20,13 @@ def test_plan_v1_matches_the_planning_model():
     assert m[0]["members"] == {"essence": 25, "elevate": 10, "eclat": 5, "total": 40}
     assert m[0]["membership_margin_pence"] == 101500
     assert m[0]["contribution_pence"] == 318810
-    assert m[0]["route_days"] == 9 and m[0]["route_cost_pence"] == -148500
+    # 7 route days a month, not 9 (Stanley, 11 December 2026): gate 2 passes at 8.6 paid orders a route day.
+    assert m[0]["route_days"] == 7 and m[0]["route_cost_pence"] == -115500 and m[-1]["route_days"] == 8
     assert m[0]["one_hour_cost_pence"] == -27783
-    assert round(m[0]["operating_profit_pence"] / 100) == 75
-    assert round(m[1]["operating_profit_pence"] / 100) == 514
-    assert round(sum(x["operating_profit_pence"] for x in m) / 100) == 30129
-    assert m[0]["orders_per_route_day"] == 6.7 and m[0]["committed_margin_pence"] == 137760
+    assert round(m[0]["operating_profit_pence"] / 100) == 405
+    assert round(m[1]["operating_profit_pence"] / 100) == 844
+    assert round(sum(x["operating_profit_pence"] for x in m) / 100) == 33924
+    assert m[0]["orders_per_route_day"] == 8.6 and m[0]["committed_margin_pence"] == 137760
 
 
 def test_page_starts_plan_v1_and_compares(api, staff_headers):
@@ -117,8 +118,8 @@ def test_launch_gate_uses_members_signed(api, db_session, staff_headers):
     g = api.get("/api/staff/plan", headers=staff_headers).json()["gate"]
     assert g["members_signed"]["total"] == 5 and g["members_planned"]["total"] == 40
     plan_gates = {x["key"]: x for x in g["plan"]}
-    assert plan_gates["margin"]["met"] and not plan_gates["route"]["met"] and plan_gates["setup"]["met"]
-    assert not g["ready"] and g["founding"]["cap"] == 50
+    assert plan_gates["margin"]["met"] and plan_gates["route"]["met"] and plan_gates["setup"]["met"]
+    assert not plan_gates["ops"]["met"] and not g["ready"] and g["founding"]["cap"] == 50 and g["presale_target"] == 48
     g = api.put("/api/staff/plan/gate", headers=staff_headers, json={"key": "tailor", "done": True}).json()["gate"]
     tailor = next(i for i in g["items"] if i["key"] == "tailor")
     assert tailor["done"] and tailor["by"] == "Ada"

@@ -3,7 +3,7 @@
 The plan is the LAVE Day-One Planning Model (built from DOM-001), saved here as numbered versions. Admin is the single
 source of the plan once a version is saved; the Google Sheet is for trying scenarios (Stanley, 11 December 2026).
 `monthly()` works the plan's twelve months out with the same formulas as the sheet's "Monthly plan" tab, so Plan v1
-gives the sheet's figures (month one: £75 operating profit).
+gives the sheet's figures (month one: £405 operating profit).
 
 Each key number is compared with what LAVE OS records, week by week and month by month, and flagged green, amber or
 red by the live version's bands. A watchlist checks chosen numbers daily and emails when one crosses its threshold
@@ -58,7 +58,7 @@ DRIVERS = [
     ("box_price_pence", "Storage box price a month", "pence", 1500, "Extras"),
     ("stops_per_hour", "Stops an hour", "num", 8, "Routes"),
     ("route_hours", "Hours in a route day", "num", 6.5, "Routes"),
-    ("min_route_days", "Minimum route days a month", "num", 9, "Routes"),
+    ("min_route_days", "Minimum route days a month", "num", 7, "Routes"),  # 9 → 7, Stanley 11 Dec 2026 (sheet Reasons 14)
     ("route_day_pence", "Route day: driver and van hire", "pence", 16500, "Routes"),
     ("essence_collections", "Essence collections a month", "num", 2.17, "Routes"),
     ("weekly_collections", "Weekly collections a month", "num", 4.33, "Routes"),
@@ -75,6 +75,7 @@ DRIVERS = [
     ("acq_new_pence", "Acquisition spend per new member", "pence", 3500, "Launch"),
     ("acq_founding_pence", "Acquisition spend per founding member", "pence", 0, "Launch"),
     ("prepay_share_pct", "Share prepaying annually", "pct", 0, "Launch"),
+    ("presale_target", "Founding pre-sale target (members)", "num", 48, "Launch"),  # Stanley 11 Dec 2026 (sheet Reasons 15)
     ("setup_pence", "Setup costs", "pence", 100000, "Launch"),
     ("cash_at_launch_pence", "Cash at launch", "pence", 0, "Launch"),
     ("target_order_pence", "Target average order", "pence", 5000, "Targets"),
@@ -647,7 +648,8 @@ def gate(db: Session) -> dict:
     plan_gates, actual_gates = gates(plan_month), gates(as_signed)
     return {"plan": plan_gates, "signed": actual_gates, "items": items, "members_signed": {**signed, "total": sum(signed.values())},
             "members_planned": plan_month["members"], "met": sum(1 for g in actual_gates if g["met"]),
-            "ready": all(g["met"] for g in actual_gates), "founding": journey.founding_places(db)}
+            "ready": all(g["met"] for g in actual_gates), "founding": journey.founding_places(db),
+            "presale_target": int(d["presale_target"])}
 
 
 # The page --------------------------------------------------------------------------------------------------------

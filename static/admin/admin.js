@@ -3279,7 +3279,7 @@
       <section class="panel stack"><h2>Launch gate: ${G.met} of 4 met${G.ready ? ", ready to launch" : ""}</h2>
         <p class="small muted">DOM-001's four gates. "As signed" works month one out with the ${G.members_signed.total} paying members signed so far
           (${G.members_signed.essence} Essence, ${G.members_signed.elevate} Elevate, ${G.members_signed.eclat} Éclat), against the plan's ${G.members_planned.total}.
-          Founding places: ${G.founding.taken} of ${G.founding.cap} taken.</p>
+          Founding places: ${G.founding.taken} of ${G.founding.cap} taken; pre-sale target ${G.presale_target}.</p>
         <div class="table-wrap"><table><thead><tr><th>Gate</th><th class="num">Plan, month one</th><th class="num">As signed</th><th class="num">Needs</th><th>As signed</th></tr></thead>
           <tbody>${G.plan.map((p, i) => gateRow(p, G.signed[i])).join("")}</tbody></table></div>
         <h3>Operations ready</h3>
