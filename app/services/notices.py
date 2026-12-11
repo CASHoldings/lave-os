@@ -237,22 +237,23 @@ def driver_on_the_way(db: Session, b: Booking) -> str | None:
     return how
 
 
-def welcome_member(client, plan: str, founding_number: int | None = None) -> None:
-    """A new member: welcome, and an invitation to "Tell us about you" and to set their care preferences."""
+def welcome_member(client, plan: str, founding_number: int | None = None, db=None) -> None:
+    """A new member: welcome, and an invitation to "Tell us about you" and to set their care preferences.
+    The wording is editable in Admin → Journey → Emails."""
     from app.plans import NAMES
+    from app.services import email_copy
     if not client.email:
         return
-    letters.send(client.email, f"Welcome to LAVE {NAMES.get(plan, 'membership')}", client.first_name, [
-        f"How lovely to welcome you as a LAVE {NAMES.get(plan, '')} member.".replace("  ", " "),
-        *([f"You're founding member no. {founding_number}. Your founding price stays the same for as long as you "
-           "remain a member."] if founding_number else []),
-        "Tell us how you like your shirts, starch and fragrance once, and we'll care for every piece that way.",
-        letters.Button("Set your care preferences", f"{get_settings().site_url}/account/profile/"),
-        "To make your membership yours, tell us a little about you: your birthday, how you like us to be in touch, "
-        "the pieces that matter most and anything you're preparing for. Every answer is optional, and you can change "
-        "or delete them at any time.",
-        letters.Button("Tell us about you", f"{get_settings().site_url}/account/about/"),
-    ], letters.SOON)
+    site = get_settings().site_url
+    values = {"plan": NAMES.get(plan, "membership"), "founding_number": founding_number or ""}
+    urls = {"care_button": f"{site}/account/profile/", "about_button": f"{site}/account/about/"}
+    skip = set() if founding_number else {"founding"}
+    if db is not None:
+        email_copy.send(db, "welcome", client.email, client.first_name, values, urls, skip=skip)
+        return
+    from app.db import SessionLocal
+    with SessionLocal() as own:
+        email_copy.send(own, "welcome", client.email, client.first_name, values, urls, skip=skip)
 
 
 def items_counted(order: Order) -> None:

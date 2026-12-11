@@ -272,3 +272,10 @@ pre.recovery { font: 600 15px/1.8 ui-monospace, Menlo, monospace; background: va
 #wi[hidden] { display: none; }
 .wi-hit { border: 1px solid var(--line, #e5e5e5); border-radius: 6px; padding: 8px 10px; flex-wrap: nowrap; }
 .warn-row td { background: #fff6f5; }
+
+/* Journey → Emails: wording on the left, the designed email on the right. */
+.email-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.email-editor textarea { width: 100%; font: inherit; font-size: 15px; font-weight: 400; line-height: 1.55; padding: 10px 14px; text-transform: none; letter-spacing: normal; }
+.email-preview-panel { position: sticky; top: 16px; }
+#email-preview { width: 100%; min-height: 640px; border: 1px solid var(--line, #e6e6e6); background: #f3f3f3; }
+@media (max-width: 1100px) { .email-editor { grid-template-columns: 1fr; } .email-preview-panel { position: static; } }

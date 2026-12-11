@@ -216,3 +216,51 @@ def test_atelier_page_explains_how_it_works(api):
     page = api.get("/atelier/").text
     assert "How LAVE works" in page and "Every piece is tagged" in page
     assert "How LAVE works" not in api.get("/").text
+
+
+# Editable email wording (Admin → Journey → Emails) ------------------------------------------------------------------
+
+
+def test_staff_edit_preview_and_reset_an_email(api, db_session, staff_headers):
+    emails = api.get("/api/staff/journey/emails", headers=staff_headers).json()["emails"]
+    assert {e["key"] for e in emails} >= {"welcome", "feedback", "allowance", "winback", "referral_thanks"}
+    edit = {"subject": "A quick word about {order_ref}", "intro": "Order {order_ref} is home. Score us below."}
+    r = api.post("/api/staff/journey/emails/feedback/preview", headers=staff_headers, json={"fields": edit})
+    assert r.status_code == 200 and r.json()["subject"] == "A quick word about LV-7Q2K"
+    assert "Order LV-7Q2K is home." in r.json()["html"] and "Hello Leo," in r.json()["html"]
+    bad = api.put("/api/staff/journey/emails/feedback", headers=staff_headers, json={"fields": {"intro": "Hi {plan}"}})
+    assert bad.status_code == 400 and "{plan}" in bad.json()["detail"]
+    assert api.put("/api/staff/journey/emails/feedback", headers=staff_headers, json={"fields": edit}).json()["edited"]
+
+    with db_session() as s:
+        c = _client(s, "edited@example.com")
+        o = _delivered(s, c, NOW - timedelta(hours=30))
+        assert journey.ask_feedback(s, NOW) == 1
+        sent = mailer.last_to("edited@example.com")
+        assert sent["subject"] == f"A quick word about {o.ref}" and f"Order {o.ref} is home." in sent["text"]
+        assert "score=5" in sent["text"]  # the score buttons are still there
+
+    assert not api.delete("/api/staff/journey/emails/feedback", headers=staff_headers).json()["edited"]
+    assert api.get("/api/staff/journey/emails/nope", headers=staff_headers).status_code == 404
+
+
+def test_test_email_goes_only_to_the_staff_member(api, staff_headers):
+    r = api.post("/api/staff/journey/emails/winback/test", headers=staff_headers,
+                 json={"fields": {"intro": "Come back soon."}})
+    # Tests have no mail server, so the button reports that; the message it built is in the outbox.
+    assert r.status_code == 502 and "LAVE_SMTP_HOST" in r.json()["detail"]
+    sent = mailer.OUTBOX[0]
+    assert sent["subject"].startswith("[Test] ")
+    assert "Come back soon." in sent["text"] and "Stop them here" in sent["text"]
+
+
+def test_welcome_wording_edit_and_founding_line_only_for_founders(api, db_session, staff_headers):
+    from app.services import notices
+    api.put("/api/staff/journey/emails/welcome", headers=staff_headers,
+            json={"fields": {"intro": "Welcome aboard, {plan} member."}})
+    with db_session() as s:
+        notices.welcome_member(Client(email="w1@example.com", first_name="Wy"), "elevate", 3, db=s)
+        notices.welcome_member(Client(email="w2@example.com", first_name="Zo"), "elevate", db=s)
+    first, second = mailer.last_to("w1@example.com")["text"], mailer.last_to("w2@example.com")["text"]
+    assert "Welcome aboard, Elevate member." in first and "founding member no. 3" in first
+    assert "Welcome aboard" in second and "founding member" not in second
