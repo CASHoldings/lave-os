@@ -212,6 +212,7 @@ def test_quiet_pay_as_you_go_clients(api, db_session):
         assert journey.winback_nudges(s, datetime(2026, 10, 3)) == 0
 
 
-def test_home_page_explains_how_it_works(api):
-    page = api.get("/").text
+def test_atelier_page_explains_how_it_works(api):
+    page = api.get("/atelier/").text
     assert "How LAVE works" in page and "Every piece is tagged" in page
+    assert "How LAVE works" not in api.get("/").text
