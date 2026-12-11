@@ -1982,6 +1982,15 @@ def partner_get(partner_id: int, staff: StaffUser = Depends(ops), db: Session = 
         .order_by(PartnerBatch.id.desc()).limit(50))]
     out["incidents"] = [partner_batches.describe_incident(i, admin) for i in db.scalars(
         select(PartnerIncident).where(PartnerIncident.partner_id == p.id).order_by(PartnerIncident.id.desc()).limit(50))]
+    from app.models import PartnerStatement
+    from app.services import partner_statements
+    cost_keys = {"cost_pence", "avg_cost_pence", "cost_share_pct", "spend_per_week_pence", "spend_per_month_pence"}
+    out["scorecard"] = [{k: v for k, v in partner_statements.scorecard(db, p, days).items() if admin or k not in cost_keys}
+                        for days in (30, 90)]
+    if admin:
+        out["statements"] = [partner_statements.describe(st) for st in db.scalars(
+            select(PartnerStatement).where(PartnerStatement.partner_id == p.id)
+            .order_by(PartnerStatement.period_start.desc()).limit(24))]
     if admin:
         out["services"] = [{"id": s.id, "name": s.title, "category": s.product_category, "price_pence": s.price_pence}
                            for s in db.scalars(select(Service).where(Service.active.is_(True), Service.product_category != "")
@@ -2251,10 +2260,123 @@ def incident_update(incident_id: int, body: dict, staff: StaffUser = Depends(adm
     return batch_svc.describe_incident(inc, True)
 
 
+# Partner statements: what LAVE owes each partner per invoice period (services/partner_statements.py). Admins only.
+
+from app.models import PartnerStatement  # noqa: E402
+from app.services import partner_statements as stmt_svc  # noqa: E402
+
+
+def _stmt_call(fn):
+    try:
+        return fn()
+    except stmt_svc.StatementError as e:
+        raise HTTPException(400, str(e))
+
+
+def _stmt(db: Session, statement_id: int) -> PartnerStatement:
+    st = db.get(PartnerStatement, statement_id)
+    if not st:
+        raise HTTPException(404, "Statement not found.")
+    return st
+
+
+@router.get("/partner-statements")
+def statements_list(status: str = "", partner_id: int | None = None, staff: StaffUser = Depends(admin_only),
+                    db: Session = Depends(get_db)):
+    q = select(PartnerStatement)
+    if status:
+        q = q.where(PartnerStatement.status == status)
+    if partner_id:
+        q = q.where(PartnerStatement.partner_id == partner_id)
+    today = local_now().date()
+    rows = db.scalars(q.order_by(PartnerStatement.period_start.desc(), PartnerStatement.id.desc()).limit(200)).all()
+    partners_out = []
+    for p in db.scalars(select(Partner).where(Partner.status != PartnerStatus.prospect).order_by(Partner.name)):
+        cur, last = stmt_svc.period(p, today), stmt_svc.last_complete_period(p, today)
+        partners_out.append({"id": p.id, "name": p.name, "cycle": p.invoice_cycle,
+                             "current": [d.isoformat() for d in cur], "last": [d.isoformat() for d in last],
+                             "unbilled": len(stmt_svc.unbilled_items(db, p, today))})
+    return {"statements": [stmt_svc.describe(s) for s in rows], "partners": partners_out,
+            "owed_pence": sum(s.gross_pence for s in rows if s.status == "open")}
+
+
+@router.post("/partner-statements", status_code=201)
+def statement_draw_up(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    p = _partner(db, int(body.get("partner_id") or 0))
+    try:
+        start = date.fromisoformat(str(body.get("period_start") or ""))
+    except ValueError:
+        raise HTTPException(400, "Choose the period.")
+    st = _stmt_call(lambda: stmt_svc.draw_up(db, p, start, staff.email))
+    return stmt_svc.describe(st, full=True)
+
+
+@router.get("/partner-statements/{statement_id}")
+def statement_get(statement_id: int, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    return stmt_svc.describe(_stmt(db, statement_id), full=True)
+
+
+@router.get("/partner-statements/{statement_id}/csv")
+def statement_csv(statement_id: int, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from fastapi.responses import Response
+    st = _stmt(db, statement_id)
+    name = f"LAVE-{st.partner.name.replace(' ', '-')}-{st.ref}.csv"
+    return Response(stmt_svc.csv_text(st), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.post("/partner-statements/{statement_id}/refresh")
+def statement_refresh(statement_id: int, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    st = _stmt(db, statement_id)
+    st = _stmt_call(lambda: stmt_svc.draw_up(db, st.partner, st.period_start, staff.email))
+    return stmt_svc.describe(st, full=True)
+
+
+@router.post("/partner-statements/{statement_id}/adjustments", status_code=201)
+def statement_adjust(statement_id: int, body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    st = _stmt(db, statement_id)
+    pence = _pence(body.get("pence"), "amount") or 0
+    _stmt_call(lambda: stmt_svc.add_adjustment(db, st, str(body.get("label") or ""), pence, staff.email))
+    return stmt_svc.describe(st, full=True)
+
+
+@router.delete("/partner-statements/{statement_id}/adjustments/{index}")
+def statement_unadjust(statement_id: int, index: int, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    st = _stmt(db, statement_id)
+    _stmt_call(lambda: stmt_svc.remove_adjustment(db, st, index))
+    return stmt_svc.describe(st, full=True)
+
+
+@router.delete("/partner-statements/{statement_id}/items/{item_id}")
+def statement_hold_item(statement_id: int, item_id: int, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    st = _stmt(db, statement_id)
+    _stmt_call(lambda: stmt_svc.remove_item(db, st, item_id))
+    return stmt_svc.describe(st, full=True)
+
+
+@router.put("/partner-statements/{statement_id}/invoice")
+def statement_invoice(statement_id: int, body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    st = _stmt(db, statement_id)
+    total = _pence(body.get("invoice_total_pence"), "invoice total")
+    _stmt_call(lambda: stmt_svc.record_invoice(db, st, str(body.get("invoice_ref") or ""), total,
+                                               body.get("lines") if "lines" in body else None))
+    return stmt_svc.describe(st, full=True)
+
+
+@router.post("/partner-statements/{statement_id}/paid")
+def statement_paid(statement_id: int, body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    st = _stmt(db, statement_id)
+    _stmt_call(lambda: stmt_svc.mark_paid(db, st, body.get("paid_on") or None, str(body.get("ref") or ""), staff.email))
+    return stmt_svc.describe(st, full=True)
+
+
 @router.get("/profit")
 def profit_overview(staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
-    from app.services import profit
-    return profit.overview(db)
+    from app.services import partner_statements, profit
+    out = profit.overview(db)
+    if staff.role == StaffRole.admin:
+        out["partner_costs"] = partner_statements.partner_costs(db)
+    return out
 
 
 @router.put("/profit/assumptions")

@@ -1116,6 +1116,7 @@ class PartnerItem(Base):
     note: Mapped[str] = mapped_column(Text, default="")  # why rejected, what failed quality check
     back_at: Mapped[datetime | None] = mapped_column(DateTime)
     checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    statement_id: Mapped[int | None] = mapped_column(ForeignKey("partner_statements.id", ondelete="SET NULL"), index=True)
 
     batch: Mapped[PartnerBatch] = relationship(back_populates="items")
     garment: Mapped[Garment] = relationship()
@@ -1135,6 +1136,39 @@ class PartnerIncident(Timestamped, Base):
     agreed_at: Mapped[datetime | None] = mapped_column(DateTime)
     by: Mapped[str] = mapped_column(String(120), default="")
     log: Mapped[list] = mapped_column(JSON, default=list)  # [{"at", "by", "text"}]
+    statement_id: Mapped[int | None] = mapped_column(ForeignKey("partner_statements.id", ondelete="SET NULL"), index=True)
 
     partner: Mapped[Partner] = relationship()
     item: Mapped[PartnerItem | None] = relationship()
+
+
+class PartnerStatement(Timestamped, Base):
+    """What LAVE owes a partner for one invoice period (weekly or monthly, per the partner's terms): every item the
+    partner returned in the period at its fixed cost, less credits agreed for incidents, plus any adjustments; VAT if
+    the partner is registered (services/partner_statements.py). Checked against the partner's invoice, then paid and
+    locked. status: open → paid."""
+    __tablename__ = "partner_statements"
+    __table_args__ = (UniqueConstraint("partner_id", "period_start"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ref: Mapped[str] = mapped_column(String(12), unique=True, default=lambda: new_ref("PS"))
+    partner_id: Mapped[int] = mapped_column(ForeignKey("partners.id"), index=True)
+    period_start: Mapped[date] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date)  # inclusive
+    status: Mapped[str] = mapped_column(String(10), default="open", index=True)
+    adjustments: Mapped[list] = mapped_column(JSON, default=list)  # [{"label", "pence", "by", "at"}]: express, extras…
+    vat_rate_bp: Mapped[int] = mapped_column(Integer, default=0)  # 2000 when the partner is VAT registered
+    net_pence: Mapped[int] = mapped_column(Integer, default=0)
+    vat_pence: Mapped[int] = mapped_column(Integer, default=0)
+    gross_pence: Mapped[int] = mapped_column(Integer, default=0)
+    due_on: Mapped[date | None] = mapped_column(Date)
+    invoice_ref: Mapped[str] = mapped_column(String(80), default="")
+    invoice_total_pence: Mapped[int | None] = mapped_column(Integer)  # the partner's invoice, gross
+    invoice_lines: Mapped[list] = mapped_column(JSON, default=list)  # [{"tag", "pence"}] pasted from their invoice
+    paid_on: Mapped[date | None] = mapped_column(Date)
+    paid_ref: Mapped[str] = mapped_column(String(120), default="")
+    paid_by: Mapped[str] = mapped_column(String(120), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+    partner: Mapped[Partner] = relationship()
+    items: Mapped[list["PartnerItem"]] = relationship(order_by="PartnerItem.back_at", foreign_keys="PartnerItem.statement_id")
+    credits: Mapped[list["PartnerIncident"]] = relationship(order_by="PartnerIncident.id", foreign_keys="PartnerIncident.statement_id")
