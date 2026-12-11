@@ -32,22 +32,37 @@ ASSUMPTIONS = {
 WEEKS = 8
 
 
+# Cost figures that come from the live plan (Admin → Plan vs actual), so there is one set of numbers, not two.
+FROM_PLAN = ("margin_pct", "route_day_pence", "packaging_pence", "card_fee_pct", "card_fee_fixed_pence", "target_jobs_per_day",
+             "min_jobs_per_day", "target_order_pence", "target_contribution_pence")
+
+
 def assumptions(db: Session) -> dict:
+    from app.services import plan
     row = db.get(SiteSetting, KEY)
     saved = json.loads(row.value) if row and row.value else {}
-    return {**ASSUMPTIONS, **{k: type(ASSUMPTIONS[k])(v) for k, v in saved.items() if k in ASSUMPTIONS}}
+    out = {**ASSUMPTIONS, **{k: type(ASSUMPTIONS[k])(v) for k, v in saved.items() if k in ASSUMPTIONS}}
+    if plan.live(db):
+        d = plan.live_drivers(db)
+        out.update({k: type(ASSUMPTIONS[k])(d[k]) for k in FROM_PLAN})
+        out["fixed_month_pence"] = int(d["overheads_pence"] + d["storage_unit_pence"] + d["founder_salary_pence"]
+                                       + d["experiences_pence"])
+    return out
 
 
-def save_assumptions(db: Session, changes: dict) -> dict:
+def save_assumptions(db: Session, changes: dict, by: str = "") -> dict:
+    """Cost figures changed here are saved as a new plan version, so Profitability and the plan never disagree."""
+    from app.services import plan
     current = assumptions(db)
-    for k, v in changes.items():
-        if k in ASSUMPTIONS and v is not None:
-            current[k] = type(ASSUMPTIONS[k])(v)
-    row = db.get(SiteSetting, KEY) or SiteSetting(key=KEY)
-    row.value = json.dumps(current)
-    db.add(row)
-    db.commit()
-    return current
+    clean = {k: type(ASSUMPTIONS[k])(v) for k, v in changes.items() if k in ASSUMPTIONS and v is not None}
+    drivers = {k: v for k, v in clean.items() if k in FROM_PLAN and v != current[k]}
+    if "fixed_month_pence" in clean and clean["fixed_month_pence"] != current["fixed_month_pence"]:
+        d = plan.live_drivers(db) if plan.live(db) else plan.DEFAULTS
+        others = d["storage_unit_pence"] + d["founder_salary_pence"] + d["experiences_pence"]
+        drivers["overheads_pence"] = max(0, clean["fixed_month_pence"] - others)
+    if drivers:
+        plan.save_version(db, drivers, note="Cost figures changed in Profitability.", by=by)
+    return assumptions(db)
 
 
 def card_fee(a: dict, charged_pence: int) -> int:
@@ -91,44 +106,46 @@ def _week_start(d: date) -> date:
     return d - timedelta(days=d.weekday())
 
 
+def period(db: Session, a: dict, first: date, end: date) -> dict:
+    """Route days, jobs, orders and contribution from `first` up to (not including) `end`."""
+    start, stop = datetime.combine(first, time.min), datetime.combine(end, time.min)
+    free = delivery.config(db)["free_saver_threshold_pence"]
+    stops = db.scalars(select(Booking).where(Booking.mode == BookingMode.lave_collects, Booking.status != BookingStatus.cancelled,
+                                             Booking.starts_at >= start, Booking.starts_at < stop)).all()
+    firsts = db.scalars(select(Booking).where(Booking.kind == BookingKind.collection, Booking.status != BookingStatus.cancelled,
+                                              Booking.order_id.is_not(None), Booking.starts_at >= start, Booking.starts_at < stop)
+                        .options(selectinload(Booking.order).selectinload(Order.items))).all()
+    days = {b.starts_at.date() for b in stops}
+    orders = {b.order.id: b.order for b in firsts if b.order.status != OrderStatus.cancelled}
+    # Orders booked without a list have no value until they're itemised: left out of the averages until then.
+    valued = [o for o in orders.values() if o.items or order_value(o)]
+    values = [order_value(o) for o in valued]
+    contribs = [contribution(a, order_value(o), o.minimum_top_up_pence, o.fees_pence, o.discount_pence) for o in valued]
+    jobs = len(stops) / 2
+    route_cost = len(days) * a["route_day_pence"]
+    total = sum(contribs)
+    return {
+        "route_days": len(days), "stops": len(stops), "jobs": round(jobs, 1),
+        "jobs_per_route_day": round(jobs / len(days), 1) if days else None,
+        "trip_cost_per_job_pence": round(route_cost / jobs) if jobs else None,
+        "orders": len(orders), "valued_orders": len(valued), "average_order_pence": round(sum(values) / len(values)) if values else None,
+        "under_free_share": round(100 * sum(1 for v in values if v < free) / len(values)) if values else None,
+        "contribution_per_order_pence": round(total / len(contribs)) if contribs else None,
+        "contribution_pence": total, "route_cost_pence": route_cost,
+        "after_route_pence": total - route_cost,
+    }
+
+
 def weekly(db: Session, a: dict, weeks: int = WEEKS) -> list[dict]:
     today = local_now().date()
     first = _week_start(today) - timedelta(weeks=weeks - 1)
-    start = datetime.combine(first, time.min)
-    end = datetime.combine(_week_start(today) + timedelta(days=7), time.min)
-    free = delivery.config(db)["free_saver_threshold_pence"]
-
-    stops = db.scalars(select(Booking).where(Booking.mode == BookingMode.lave_collects, Booking.status != BookingStatus.cancelled,
-                                             Booking.starts_at >= start, Booking.starts_at < end)).all()
-    firsts = db.scalars(select(Booking).where(Booking.kind == BookingKind.collection, Booking.status != BookingStatus.cancelled,
-                                              Booking.order_id.is_not(None), Booking.starts_at >= start, Booking.starts_at < end)
-                        .options(selectinload(Booking.order).selectinload(Order.items))).all()
     out = []
     for i in range(weeks):
         wk = first + timedelta(weeks=i)
-        in_week = lambda dt: wk <= dt.date() < wk + timedelta(days=7)  # noqa: E731
-        days = {b.starts_at.date() for b in stops if in_week(b.starts_at)}
-        n_stops = sum(1 for b in stops if in_week(b.starts_at))
-        orders = {b.order.id: b.order for b in firsts if in_week(b.starts_at) and b.order.status != OrderStatus.cancelled}
-        # Orders booked without a list have no value until they're itemised: left out of the averages until then.
-        valued = [o for o in orders.values() if o.items or order_value(o)]
-        values = [order_value(o) for o in valued]
-        contribs = [contribution(a, order_value(o), o.minimum_top_up_pence, o.fees_pence, o.discount_pence) for o in valued]
-        jobs = n_stops / 2
-        route_cost = len(days) * a["route_day_pence"]
-        total = sum(contribs)
-        out.append({
-            "week": wk.isoformat(), "route_days": len(days), "stops": n_stops, "jobs": round(jobs, 1),
-            "jobs_per_route_day": round(jobs / len(days), 1) if days else None,
-            "trip_cost_per_job_pence": round(route_cost / jobs) if jobs else None,
-            "orders": len(orders), "valued_orders": len(valued), "average_order_pence": round(sum(values) / len(values)) if values else None,
-            "under_free_share": round(100 * sum(1 for v in values if v < free) / len(values)) if values else None,
-            "contribution_per_order_pence": round(total / len(contribs)) if contribs else None,
-            "contribution_pence": total, "route_cost_pence": route_cost,
-            "after_route_pence": total - route_cost,
-            "after_fixed_pence": total - route_cost - round(a["fixed_month_pence"] * 12 / 52),
-            "current": wk == _week_start(today),
-        })
+        f = period(db, a, wk, wk + timedelta(days=7))
+        out.append({"week": wk.isoformat(), **f,
+                    "after_fixed_pence": f["after_route_pence"] - round(a["fixed_month_pence"] * 12 / 52),
+                    "current": wk == _week_start(today)})
     return out
 
 
