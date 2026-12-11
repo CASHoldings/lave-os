@@ -4,12 +4,12 @@ from app.services import profit
 
 def test_contribution_follows_the_cost_figures():
     a = profit.ASSUMPTIONS
-    # £30 of items, member: 70% margin, card fee 1.5% + 20p, 75p packaging.
-    assert profit.contribution(a, 3000) == 2100 - (45 + 20) - 75
+    # £30 of items, member: 55% margin, card fee 1.5% + 20p, 75p packaging.
+    assert profit.contribution(a, 3000) == 1650 - (45 + 20) - 75
     # Non-member with the £4.95 charge.
-    assert profit.contribution(a, 3000, 0, 495) == 2100 + 495 - (52 + 20) - 75
+    assert profit.contribution(a, 3000, 0, 495) == 1650 + 495 - (52 + 20) - 75
     # A top-up to the minimum has no cleaning cost.
-    assert profit.contribution(a, 600, 2400) == 420 + 2400 - (45 + 20) - 75
+    assert profit.contribution(a, 600, 2400) == 330 + 2400 - (45 + 20) - 75
 
 
 def test_panel_shows_levers_examples_and_weeks(api, staff_headers):

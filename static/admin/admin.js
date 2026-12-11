@@ -3194,7 +3194,7 @@
         <section class="panel"><h2>Trip cost per job</h2><div class="table-wrap"><table>
           <thead><tr><th class="num">Jobs on the day</th><th class="num">Cost per job</th></tr></thead>
           <tbody>${P.trip_costs.map((t) => `<tr><td class="num">${t.jobs}</td><td class="num">${money(t.per_job_pence)}</td></tr>`).join("")}</tbody>
-        </table></div><p class="small muted">Driver and charging (${money(a.route_day_pence)} a day) shared across the day's jobs, plus packaging.</p></section>
+        </table></div><p class="small muted">Driver and van hire (${money(a.route_day_pence)} a day) shared across the day's jobs, plus packaging.</p></section>
       </div>
 
       ${ROUTE_DAY_NOTE}
@@ -3203,11 +3203,11 @@
         <p class="small muted">Your estimates. Change them as real costs come in; everything on this page follows.</p>
         <div class="form-grid">
           <label>Item margin after cleaning (%)<input name="margin_pct" type="number" min="0" max="100" value="${a.margin_pct}" ${isAdmin ? "" : "disabled"}></label>
-          <label>Route day: driver and charging (£)<input name="route_day_pence" data-pence value="${(a.route_day_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
+          <label>Route day: driver and van hire (£)<input name="route_day_pence" data-pence value="${(a.route_day_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
           <label>Packaging per order (£)<input name="packaging_pence" data-pence value="${(a.packaging_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
           <label>Card fee (%)<input name="card_fee_pct" type="number" step="0.1" min="0" value="${a.card_fee_pct}" ${isAdmin ? "" : "disabled"}></label>
           <label>Card fee per payment (£)<input name="card_fee_fixed_pence" data-pence value="${(a.card_fee_fixed_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
-          <label>Fixed costs a month, incl. van lease (£)<input name="fixed_month_pence" data-pence value="${(a.fixed_month_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
+          <label>Fixed costs a month: overheads and storage unit (£)<input name="fixed_month_pence" data-pence value="${(a.fixed_month_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
           <label>Target jobs per route day<input name="target_jobs_per_day" type="number" min="1" value="${a.target_jobs_per_day}" ${isAdmin ? "" : "disabled"}></label>
           <label>Fewest jobs to run a day<input name="min_jobs_per_day" type="number" min="1" value="${a.min_jobs_per_day}" ${isAdmin ? "" : "disabled"}></label>
           <label>Target average order (£)<input name="target_order_pence" data-pence value="${(a.target_order_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>

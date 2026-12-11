@@ -18,12 +18,12 @@ from app.services.clock import local_now
 
 KEY = "profit.assumptions"
 ASSUMPTIONS = {
-    "margin_pct": 70,                  # item price left after cleaning (about 30% of price, from the price list's costs)
-    "route_day_pence": 10800,          # driver (about £105) and charging (about £3) for one route day
+    "margin_pct": 55,                  # item price left after the processor (DOM-001 s5.5; SoFresh paid 50% of counter)
+    "route_day_pence": 16500,          # driver (about £105) and van hired by the day (about £60), DOM-001 s7
     "packaging_pence": 75,             # tag, hangers, garment cover per order
     "card_fee_pct": 1.5,
     "card_fee_fixed_pence": 20,
-    "fixed_month_pence": 211000,       # overheads (£1,350) plus the van lease (about £760)
+    "fixed_month_pence": 135000,       # lean overheads (£1,050) plus the storage unit (£300), no lease (DOM-001 s7)
     "target_jobs_per_day": 12,         # rule 14: open another route day at about this
     "min_jobs_per_day": 8,             # the fewest jobs that make a route day worth running
     "target_order_pence": 4000,
