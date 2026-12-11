@@ -270,6 +270,9 @@
       <div class="alerts">
         ${d.ready_unpaid ? `<a class="alert" href="#/orders?status=ready">${d.ready_unpaid} ready but unpaid</a>` : ""}
         ${d.vault_retrievals ? `<a class="alert" href="#/vault?status=retrieval_requested">${d.vault_retrievals} Vault items to retrieve</a>` : ""}
+        ${d.partners ? d.partners.overdue.map((r) => `<a class="alert" href="#/partners/batches/${r.id}">Partner batch ${esc(r.ref)} overdue: ${r.outstanding} at ${esc(r.partner)}</a>`).join("") : ""}
+        ${d.partners ? d.partners.due_today.map((r) => `<a class="alert" href="#/partners/batches/${r.id}">Collect ${esc(r.ref)} from ${esc(r.partner)} today (${r.outstanding} items)</a>`).join("") : ""}
+        ${d.partners?.open_incidents ? `<a class="alert" href="#/partners/batches">${d.partners.open_incidents} open partner incident${d.partners.open_incidents === 1 ? "" : "s"}</a>` : ""}
       </div>` : ""}
       ${me.role !== "driver" ? `<section class="panel" id="coming-up"><h2>Coming up for members</h2><p class="loading">Loading…</p></section>` : ""}
       <section class="panel"><h2>Drop-off check-in</h2>
@@ -457,6 +460,8 @@
           ${g.send_to_vault ? '<span class="pill">To the Vault</span>' : ""}</div>
         <ol class="stages">${p.stages.map((st, i) => `<li class="${idx >= 0 && i < idx ? "done" : i === idx ? "now" : ""}">${esc(st.label)}<span>${st.at ? DT.format(parse(st.at)) : "–"}</span></li>`).join("")}</ol>
         ${idx < 0 ? `<p class="notice">${esc(p.stage_label)}.</p>` : ""}
+        ${r.partner && ["packed", "at_partner", "back", "rework"].includes(r.partner.status) ? `<p class="notice">${r.partner.status === "rework" ? "Failed quality check at" : r.partner.status === "packed" ? "Packed for" : r.partner.status === "back" ? "Back from" : "At"} <strong>${esc(r.partner.partner)}</strong>
+          · batch <a class="link" href="#/partners/batches/${r.partner.batch_id}">${esc(r.partner.batch_ref)}</a>${r.partner.status === "at_partner" && r.partner.due_on ? ` · due back ${shortDate(r.partner.due_on)}` : ""}</p>` : ""}
         ${p.stage === "received" ? `<p class="notice">Inspect and price <a href="#/orders/${o.id}">order ${esc(o.ref)}</a> before its pieces go into care.</p>` : ""}
         ${p.next ? `<button class="btn primary huge" id="next">Move to ${esc(p.next_label)}</button>` : ""}
         ${p.waiting_hours != null ? `<p class="small ${p.waiting_hours >= 24 ? "warn-text" : "muted"}">${esc(p.stage_label)} for ${hoursText(p.waiting_hours)}.</p>` : ""}
@@ -2557,15 +2562,16 @@
 
   async function viewPartners() {
     const P = await api("GET", "/api/staff/partners");
-    const c = shell("partners", "Partners", P.admin ? `<button class="btn primary" id="partner-new">Add partner</button>` : "");
+    const c = shell("partners", "Partners", `<a class="btn primary" href="#/partners/batches">Batches</a>${P.admin ? ` <button class="btn" id="partner-new">Add partner</button>` : ""}`);
     c.innerHTML = `
       ${P.expiring.length ? `<div class="notice stack"><strong>Expiring soon</strong>${P.expiring.map((e) =>
         `<span><a class="link" href="#/partners/${e.partner_id}">${esc(e.partner)}</a>: ${esc(e.what)} ${e.expired ? "expired" : "expires"} ${shortDate(e.expires)}</span>`).join("")}</div>` : ""}
       <section class="panel"><h2>Processing partners</h2>
         <p class="small muted">Dry cleaners and specialists LAVE sends items to. Partners never see client details: only LAVE tags. A partner can receive items once it's approved.</p>
-        ${P.partners.length ? `<div class="table-wrap"><table><thead><tr><th>Partner</th><th>Role</th><th>Status</th><th>Onboarding</th><th>Turnaround</th>${P.admin ? "<th>Pricing</th>" : ""}<th>Contact</th></tr></thead><tbody>
+        ${P.partners.length ? `<div class="table-wrap"><table><thead><tr><th>Partner</th><th>Role</th><th>Status</th><th>Onboarding</th><th>Turnaround</th><th>At partner</th>${P.admin ? "<th>Pricing</th>" : ""}<th>Contact</th></tr></thead><tbody>
           ${P.partners.map((p) => `<tr><td><a class="link" href="#/partners/${p.id}">${esc(p.name)}</a></td><td>${esc(PARTNER_ROLE[p.role] || p.role)}</td>
             <td>${partnerPill(p.status)}</td><td>${p.onboarding.done} of ${p.onboarding.of}</td><td>${p.turnaround_days ? `${p.turnaround_days} days` : "–"}</td>
+            <td>${p.at_partner || "–"}${p.overdue ? ` <span class="pill err">${p.overdue} overdue</span>` : ""}</td>
             ${P.admin ? `<td>${p.percent_bp != null ? `${p.percent_bp / 100}%` : "–"}${p.rates ? ` + ${p.rates} rate${p.rates === 1 ? "" : "s"}` : ""}</td>` : ""}
             <td>${esc(p.contact || "")}</td></tr>`).join("")}
         </tbody></table></div>` : `<p class="muted">No partners yet.</p>`}
@@ -2654,6 +2660,9 @@
             <form class="row" id="price-check"><label>Check a price<select name="service_id">${serviceOptions}</select></label><button class="btn ghost">Check</button></form>
             <p id="price-check-result" class="small"></p>
           </section>` : ""}
+          <section class="panel stack"><div class="row between"><h2>Batches</h2>${p.can_receive ? `<a class="btn sm" href="#/partners/batches">New batch</a>` : ""}</div>
+            ${batchRows(p.batches, A)}</section>
+          ${p.incidents.length ? `<section class="panel stack"><h2>Incidents</h2>${incidentRows(p.incidents, A)}</section>` : ""}
           <section class="panel stack"><h2>Documents</h2>
             ${p.documents.length ? `<ul class="plain">${p.documents.map((d) => `<li class="row between"><span>${d.url ? `<a class="link" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a>` : esc(d.title)}${d.expires_on ? ` <span class="muted small">expires ${shortDate(d.expires_on)}</span>` : ""}</span>
               ${A ? `<button class="btn sm ghost" data-doc="${d.id}">Remove</button>` : ""}</li>`).join("")}</ul>` : `<p class="muted">No documents yet: add the signed schedule, insurance certificate and price list.</p>`}
@@ -2715,10 +2724,235 @@
       });
       c.querySelectorAll("[data-doc]").forEach((b) => b.addEventListener("click", () => act(() => api("DELETE", `${url}/documents/${b.dataset.doc}`), "Document removed")()));
     }
+    wireIncidents(c);
     c.querySelector("#log-add").addEventListener("submit", (e) => {
       e.preventDefault();
       act(() => api("POST", `${url}/log`, { text: e.target.text.value }), "Note added")();
     });
+  }
+
+  /* Partner batches (phase 2): pack, send, confirm, scan back, quality check, rework and incidents. Costs are admin-only. */
+
+  const BATCH_STATUS = { draft: "Packing", sent: "With partner", back: "Back", cancelled: "Cancelled" };
+  const batchPill = (b) => `<span class="pill ${b.overdue ? "err" : b.status === "back" ? "ok" : b.status === "sent" ? "warn" : ""}">${b.overdue ? "Overdue" : esc(BATCH_STATUS[b.status] || b.status)}</span>`;
+  const INCIDENT_KIND = { damage: "Damage", loss: "Loss", treatment: "Treatment failure", other: "Other" };
+  const INCIDENT_STATUS = { open: "Open", agreed: "Credit agreed", declined: "Declined", closed: "Closed" };
+  const pounds = (v) => v === "" || v == null ? null : Math.round(Number(v) * 100);
+
+  function batchRows(list, admin) {
+    return list.length ? `<div class="table-wrap"><table><thead><tr><th>Batch</th><th>Partner</th><th>Status</th><th>Items</th><th>Out</th><th>Sent</th><th>Due back</th>${admin ? "<th>Cost</th>" : ""}</tr></thead><tbody>
+      ${list.map((b) => `<tr><td><a class="link" href="#/partners/batches/${b.id}">${esc(b.ref)}</a>${b.express ? ' <span class="pill ink">Express</span>' : ""}</td><td>${esc(b.partner)}</td>
+        <td>${batchPill(b)}${b.mismatch ? ' <span class="pill err">Count</span>' : ""}</td><td>${b.items}</td><td>${b.outstanding || "–"}</td>
+        <td>${b.sent_at ? shortDate(b.sent_at.slice(0, 10)) : "–"}</td><td>${b.due_on ? shortDate(b.due_on) : "–"}</td>
+        ${admin ? `<td>${b.status === "draft" ? "–" : money(b.cost_pence)}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : `<p class="muted">No batches.</p>`;
+  }
+
+  function incidentRows(list, admin) {
+    return list.length ? `<ul class="plain log">${list.map((i) => `<li class="stack" style="gap:6px">
+      <div class="row between"><span><strong>${esc(i.kind_label)}</strong>${i.tag ? ` · <span class="tag">${esc(i.tag)}</span>` : ""}${i.batch_ref ? ` · <a class="link" href="#/partners/batches/${i.batch_id}">${esc(i.batch_ref)}</a>` : ""} · ${esc(i.partner)}</span>
+        <span class="pill ${i.status === "open" ? "warn" : i.status === "agreed" ? "ok" : ""}">${esc(INCIDENT_STATUS[i.status] || i.status)}</span></div>
+      <span>${esc(i.description)}</span>
+      <span class="small muted">${i.at ? new Date(i.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}${i.by ? " · " + esc(i.by) : ""}${admin && i.credit_pence != null ? ` · credit ${money(i.credit_pence)}` : ""}</span>
+      ${admin ? `<form class="row incident-edit" data-incident="${i.id}"><label>Credit (£)<input name="credit" type="number" min="0" step="0.01" value="${i.credit_pence != null ? (i.credit_pence / 100).toFixed(2) : ""}" ${i.status === "agreed" ? "disabled" : ""}></label>
+        <label>Outcome<select name="status">${Object.entries(INCIDENT_STATUS).map(([k, v]) => `<option value="${k}" ${k === i.status ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+        <label class="grow">Note<input name="note" placeholder="What was agreed with the partner"></label><button class="btn sm">Save</button></form>` : ""}
+    </li>`).join("")}</ul>` : `<p class="muted">No incidents.</p>`;
+  }
+
+  function wireIncidents(c) {
+    c.querySelectorAll(".incident-edit").forEach((f) => f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const body = { status: f.status.value, note: f.note.value };
+      if (!f.credit.disabled) body.credit_pence = pounds(f.credit.value);
+      act(() => api("PUT", `/api/staff/partner-incidents/${f.dataset.incident}`, body), "Incident updated")();
+    }));
+  }
+
+  async function viewBatches(params) {
+    const filter = params.get("status") || "open";
+    const B = await api("GET", "/api/staff/partner-batches" + (filter === "all" ? "" : `?status=${filter}`));
+    const c = shell("partners", "Partner batches");
+    const ready = B.partners.filter((p) => p.can_receive);
+    const due = B.due;
+    c.innerHTML = `
+      <p><a class="link" href="#/partners">← Partners</a></p>
+      ${due.overdue.length || due.due_today.length || due.open_incidents ? `<div class="alerts">
+        ${due.overdue.map((r) => `<a class="alert" href="#/partners/batches/${r.id}">${esc(r.ref)} overdue at ${esc(r.partner)}: ${r.outstanding} still out</a>`).join("")}
+        ${due.due_today.map((r) => `<a class="alert" href="#/partners/batches/${r.id}">${esc(r.ref)} due back today from ${esc(r.partner)}</a>`).join("")}
+      </div>` : ""}
+      <div class="cols">
+        <section class="panel stack"><div class="row between"><h2>Batches</h2>
+          <div class="row">${[["open", "Open"], ["back", "Back"], ["all", "All"]].map(([k, l]) => `<a class="btn sm ${k === filter ? "primary" : "ghost"}" href="#/partners/batches?status=${k}">${l}</a>`).join("")}</div></div>
+          ${batchRows(B.batches, B.admin)}
+        </section>
+        <div class="stack">
+          <form class="panel stack" id="batch-new"><h2>New batch</h2>
+            ${ready.length ? `<p class="small muted">One hand-off to one partner. A LAVE driver takes it and brings it back; the partner only ever sees LAVE tags.</p>
+              <label>Partner<select name="partner_id">${ready.map((p) => `<option value="${p.id}" ${p.id === B.suggested_partner_id ? "selected" : ""}>${esc(p.name)} (${esc(PARTNER_ROLE[p.role] || p.role)})</option>`).join("")}</select></label>
+              <label class="check"><input type="checkbox" name="express"> Express</label>
+              <label>Notes for the partner<textarea name="notes" rows="2"></textarea></label>
+              <div><button class="btn primary">Start packing</button></div>`
+              : `<p class="muted">No partner is approved yet. Finish a partner's onboarding and set it to Approved, then batches can go out.</p>`}
+          </form>
+          <section class="panel stack"><h2>Open incidents</h2>${incidentRows(B.incidents, B.admin)}</section>
+        </div>
+      </div>`;
+    const f = c.querySelector("#batch-new");
+    if (ready.length) f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try { const b = await api("POST", "/api/staff/partner-batches", { partner_id: Number(f.partner_id.value), express: f.express.checked, notes: f.notes.value }); location.hash = `#/partners/batches/${b.id}`; }
+      catch (err) { if (err.message !== "Signed out") toast(err.message, true); }
+    });
+    wireIncidents(c);
+  }
+
+  function printManifest(m) {
+    const line = (x) => `<tr><td class="t">${esc(x.tag)}</td><td>${esc(x.description)}${x.service ? `<br><small>${esc(x.service)}</small>` : ""}</td><td>${esc([x.colour, x.fibre].filter(Boolean).join(", "))}</td>
+      <td>${esc(x.instructions || "")}${x.rework ? `<br><b>REWORK</b>${x.rework_note ? ": " + esc(x.rework_note) : ""}` : ""}</td><td class="box"></td></tr>`;
+    const table = (items) => `<table><thead><tr><th>Tag</th><th>Item</th><th>Colour, fibre</th><th>Notes</th><th>✓</th></tr></thead><tbody>${items.map(line).join("")}</tbody></table>`;
+    const w = window.open("", "_blank");
+    if (!w) { toast("Allow pop-ups to print the manifest.", true); return; }
+    w.document.write(`<!doctype html><html><head><title>Manifest ${esc(m.ref)}</title><style>
+      body{font:13px/1.4 -apple-system,Segoe UI,sans-serif;margin:28px;color:#192033} h1{font-size:20px;letter-spacing:.2em;margin:0 0 4px} h2{font-size:14px;margin:22px 0 6px}
+      table{width:100%;border-collapse:collapse} th,td{border-bottom:1px solid #ccc;padding:6px;text-align:left;vertical-align:top} td.t{font-family:monospace;white-space:nowrap} td.box{width:28px;border:1px solid #192033}
+      .meta{display:flex;gap:28px;flex-wrap:wrap;margin:10px 0} .sign{display:flex;gap:40px;margin-top:36px} .sign div{flex:1;border-top:1px solid #192033;padding-top:4px}</style></head><body>
+      <h1>LAVE</h1><div>Manifest <b>${esc(m.ref)}</b> · ${esc(m.partner)}</div>
+      <div class="meta"><span>Sent: <b>${m.sent ? shortDate(m.sent) : "not yet"}</b></span><span>Due back: <b>${m.due_on ? shortDate(m.due_on) : "–"}</b>${m.express ? " (EXPRESS)" : ""}</span><span>Items: <b>${m.count}</b></span></div>
+      ${m.notes ? `<p>${esc(m.notes)}</p>` : ""}
+      ${m.bags.map((b) => `<h2>Bag ${esc(b.code)}${b.seal ? ` · seal ${esc(b.seal)}` : ""} · ${b.items.length} items</h2>${table(b.items)}`).join("")}
+      ${m.loose.length ? `<h2>Loose items · ${m.loose.length}</h2>${table(m.loose)}` : ""}
+      <p>Please count on receipt and confirm the total to LAVE. Keep every LAVE tag attached.</p>
+      <div class="sign"><div>Handed over by (LAVE)</div><div>Received by (partner), count</div><div>Date and time</div></div>
+      </body></html>`);
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+
+  async function viewBatch(id) {
+    const b = await api("GET", `/api/staff/partner-batches/${encodeURIComponent(id)}`);
+    const A = b.admin, url = `/api/staff/partner-batches/${b.id}`, draft = b.status === "draft";
+    const c = shell("partners", `Batch ${b.ref}`, `${batchPill(b)}${b.status !== "draft" && b.status !== "cancelled" ? ` <button class="btn" id="manifest-print">Print manifest</button>` : ""}`);
+    const lineActions = (l) => {
+      if (draft) return `<button class="btn sm ghost" data-remove="${l.id}">Take out</button>`;
+      const incident = `<details><summary class="small">Incident</summary><form class="stack incident-new" data-item="${l.id}">
+        <label>What<select name="kind">${Object.entries(INCIDENT_KIND).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></label>
+        <label>Describe<textarea name="description" rows="2" required></textarea></label>
+        ${A ? `<label>Credit to claim (£)<input name="credit" type="number" min="0" step="0.01"></label>` : ""}<div><button class="btn sm">Log incident</button></div></form></details>`;
+      if (l.status === "at_partner") return `<div class="stack" style="gap:4px"><details><summary class="small">Refused</summary><form class="row refuse" data-item="${l.id}">
+        <input name="reason" placeholder="Why the partner wouldn't take it" required><button class="btn sm">Record</button></form></details>${incident}</div>`;
+      if (l.status === "back") return `<div class="stack" style="gap:4px"><button class="btn sm primary" data-pass="${l.id}">Pass</button>
+        <details><summary class="small">Fail</summary><form class="stack fail" data-item="${l.id}"><input name="note" placeholder="What failed, for the partner" required>
+          <label class="check"><input type="checkbox" name="fault" checked> Partner's fault (rework is free)</label><div><button class="btn sm">Send back as rework</button></div></form></details>${incident}</div>`;
+      return "";
+    };
+    const lines = b.lines.map((l) => `<tr><td><a class="tag" href="#/tag/${encodeURIComponent(l.tag)}">${esc(l.tag)}</a>${l.rework ? ' <span class="pill warn">Rework</span>' : ""}</td>
+      <td>${esc(l.description)}${l.service ? `<br><span class="small muted">${esc(l.service)}</span>` : ""}${l.instructions ? `<br><span class="small">${esc(l.instructions)}</span>` : ""}${l.note ? `<br><span class="small warn-text">${esc(l.note)}</span>` : ""}</td>
+      <td><a class="small" href="#/orders/${l.order_id}">${esc(l.order_ref)}</a></td><td class="small">${esc(l.bag || "Loose")}</td>
+      <td><span class="pill ${l.status === "passed" ? "ok" : ["rework", "incident", "rejected"].includes(l.status) ? "err" : l.status === "back" ? "warn" : ""}">${esc(l.status_label)}</span></td>
+      ${A ? `<td>${l.cost_pence != null ? money(l.cost_pence) : draft ? (l.quote_pence != null ? `quote ${money(l.quote_pence)}` : "–") : "–"}${l.cost_basis ? `<br><span class="small muted">${esc(l.cost_basis)}</span>` : ""}</td>` : ""}
+      <td>${lineActions(l)}</td></tr>`).join("");
+    c.innerHTML = `
+      <p><a class="link" href="#/partners/batches">← Batches</a> · <a class="link" href="#/partners/${b.partner_id}">${esc(b.partner)}</a></p>
+      ${b.overdue ? `<div class="alerts"><span class="alert">Overdue: ${b.outstanding} item${b.outstanding === 1 ? "" : "s"} still at ${esc(b.partner)} since ${shortDate(b.due_on)}.</span></div>` : ""}
+      ${b.mismatch ? `<div class="alerts"><span class="alert">${esc(b.partner)} counted ${b.confirmed_count}; LAVE sent ${b.items - (b.counts.packed || 0)}. Check before anything else moves.</span></div>` : ""}
+      <div class="cols">
+          <form class="panel stack" id="batch-meta"><h2>${esc(b.partner)}${b.express ? ' <span class="pill ink">Express</span>' : ""}</h2>
+            <div class="row"><label>Due back<input name="due_on" type="date" value="${esc(b.due_on || "")}" ${["back", "cancelled"].includes(b.status) ? "disabled" : ""}></label>
+              ${draft ? `<label class="check"><input type="checkbox" name="express" ${b.express ? "checked" : ""}> Express</label>` : ""}</div>
+            <label>Notes for the partner (on the manifest)<textarea name="notes" rows="2" ${["back", "cancelled"].includes(b.status) ? "disabled" : ""}>${esc(b.notes || "")}</textarea></label>
+            <p class="small muted">${b.sent_at ? `Sent ${new Date(b.sent_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${b.sent_by ? " by " + esc(b.sent_by) : ""}.` : "Not sent yet."}
+              ${b.emailed_at ? ` Manifest emailed ${shortDate(b.emailed_at.slice(0, 10))}.` : ""}${b.back_at ? ` Everything back ${shortDate(b.back_at.slice(0, 10))}.` : ""}
+              ${A && !draft ? ` Cost to LAVE: <strong>${money(b.cost_pence)}</strong>.` : ""}</p>
+            ${["back", "cancelled"].includes(b.status) ? "" : `<div><button class="btn">Save</button></div>`}
+          </form>
+        <div class="stack">
+          ${draft ? `<section class="panel stack"><h2>Pack</h2>
+            <p class="small muted">Scan each tag. Put items in a sealed, numbered bag, or leave them loose (on hangers). The partner's notes start from the condition notes taken at inspection.</p>
+            <form class="stack" id="pack"><div class="row"><label class="grow">Tag<input name="tag" placeholder="Scan or type a tag" autocomplete="off" required></label>
+              <label>Bag<select name="bag"><option value="">Loose</option>${b.bags.map((x) => `<option value="${esc(x.code)}">${esc(x.code)}${x.seal ? " · seal " + esc(x.seal) : ""}</option>`).join("")}</select></label>
+              ${A ? `<label>Agreed quote (£)<input name="quote" type="number" min="0" step="0.01" placeholder="optional"></label>` : ""}</div>
+              <div><button class="btn primary">Add to batch</button></div></form>
+            <p id="pack-warn" class="small warn-text"></p>
+            <form class="row" id="bag-add"><label>New bag: seal number<input name="seal" placeholder="optional"></label><button class="btn">Add bag</button></form>
+            <details id="eligible"><summary class="small">Pieces that could go out</summary><p class="loading">Loading…</p></details>
+          </section>` : ""}
+          ${b.status === "sent" ? `<section class="panel stack"><h2>With the partner</h2>
+            <form class="row" id="confirm"><label>Count the partner confirmed<input name="count" type="number" min="0" value="${b.confirmed_count ?? ""}" required></label><button class="btn">Record count</button></form>
+            <form class="row" id="scan-back"><label class="grow">Back from the partner: scan each tag<input name="tag" placeholder="Scan or type a tag" autocomplete="off" required></label><button class="btn primary">Scan back</button></form>
+            <div class="row"><button class="btn ghost" id="manifest-email" ${b.contact_email ? "" : "disabled"}>Email manifest${b.contact_email ? " to " + esc(b.contact_email) : ""}</button>
+              ${b.contact_email ? "" : '<span class="small muted">Add a contact email on the partner\'s profile to email manifests.</span>'}</div>
+          </section>` : ""}
+        </div>
+      </div>
+      <div class="stack batch-items">
+          <section class="panel stack"><div class="row between"><h2>Items</h2><span class="muted">${b.items}</span></div>
+            ${b.lines.length ? `<div class="table-wrap"><table><thead><tr><th>Tag</th><th>Item</th><th>Order</th><th>Bag</th><th>Status</th>${A ? "<th>Cost</th>" : ""}<th></th></tr></thead><tbody>${lines}</tbody></table></div>`
+              : `<p class="muted">Nothing packed yet.</p>`}
+            ${draft ? `<div class="row"><button class="btn primary" id="batch-send" ${b.lines.length ? "" : "disabled"}>Send ${b.lines.length} item${b.lines.length === 1 ? "" : "s"} to ${esc(b.partner)}</button>
+              <button class="btn ghost" id="batch-cancel">Cancel batch</button></div>
+              <p class="small muted">Sending fixes each item's cost and moves the pieces into care. Clients only ever see "In care".</p>` : ""}
+          </section>
+          ${b.incidents.length ? `<section class="panel stack"><h2>Incidents</h2>${incidentRows(b.incidents, A)}</section>` : ""}
+      </div>`;
+    const mp = document.getElementById("manifest-print");
+    if (mp) mp.addEventListener("click", () => printManifest(b.manifest));
+    c.querySelector("#batch-meta").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = e.target, body = { notes: f.notes.value };
+      if (f.due_on.value) body.due_on = f.due_on.value;
+      if (f.express) { body.express = f.express.checked; if (f.express.checked !== b.express) delete body.due_on; }
+      act(() => api("PUT", url, body), "Saved")();
+    });
+    if (draft) {
+      const pack = c.querySelector("#pack");
+      pack.tag.focus();
+      pack.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          const r = await api("POST", `${url}/items`, { tag: tagFrom(pack.tag.value), bag: pack.bag.value, ...(A && pack.quote.value !== "" ? { quote_pence: pounds(pack.quote.value) } : {}) });
+          const bag = pack.bag.value;
+          await route();
+          const again = document.getElementById("pack");
+          if (again) { again.bag.value = bag; again.tag.focus(); }
+          if (r.warnings?.length) document.getElementById("pack-warn").textContent = r.warnings.join(" ");
+          else toast("Added");
+        } catch (err) { if (err.message !== "Signed out") toast(err.message, true); pack.tag.select(); }
+      });
+      c.querySelector("#bag-add").addEventListener("submit", (e) => { e.preventDefault(); act(() => api("POST", `${url}/bags`, { seal: e.target.seal.value }), "Bag added")(); });
+      c.querySelectorAll("[data-remove]").forEach((x) => x.addEventListener("click", act(() => api("DELETE", `${url}/items/${x.dataset.remove}`), "Taken out")));
+      document.getElementById("batch-send").addEventListener("click", act(() => api("POST", `${url}/send`), "Sent"));
+      document.getElementById("batch-cancel").addEventListener("click", act(() => api("POST", `${url}/cancel`), "Batch cancelled"));
+      const el = c.querySelector("#eligible");
+      el.addEventListener("toggle", async () => {
+        if (!el.open || el.dataset.loaded) return;
+        el.dataset.loaded = "1";
+        const list = await api("GET", "/api/staff/partner-batches/eligible");
+        el.innerHTML = `<summary class="small">Pieces that could go out (${list.length})</summary>${list.length ? `<ul class="plain">${list.map((x) => `<li class="row between"><span><span class="tag">${esc(x.tag)}</span> ${esc(x.description)}${x.service ? ` <span class="muted small">${esc(x.service)}</span>` : ""}${x.rework ? ' <span class="pill warn">Rework</span>' : ""}</span>
+          <button class="btn sm" data-pick="${esc(x.tag)}">Add</button></li>`).join("")}</ul>` : `<p class="muted small">Nothing inspected or in care that isn't already out.</p>`}`;
+        el.querySelectorAll("[data-pick]").forEach((x) => x.addEventListener("click", () => { pack.tag.value = x.dataset.pick; pack.requestSubmit(); }));
+      });
+    }
+    if (b.status === "sent") {
+      c.querySelector("#confirm").addEventListener("submit", (e) => { e.preventDefault(); act(() => api("POST", `${url}/confirm`, { count: Number(e.target.count.value) }), "Count recorded")(); });
+      const sb = c.querySelector("#scan-back");
+      sb.tag.focus();
+      sb.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try { await api("POST", `${url}/scan-back`, { tag: tagFrom(sb.tag.value) }); toast("Back: to quality check"); await route(); document.querySelector("#scan-back input")?.focus(); }
+        catch (err) { if (err.message !== "Signed out") toast(err.message, true); sb.tag.select(); }
+      });
+      const em = document.getElementById("manifest-email");
+      if (b.contact_email) em.addEventListener("click", act(() => api("POST", `${url}/email`), "Manifest emailed"));
+    }
+    c.querySelectorAll(".refuse").forEach((f) => f.addEventListener("submit", (e) => { e.preventDefault(); act(() => api("POST", `${url}/items/${f.dataset.item}/refuse`, { reason: f.reason.value }), "Recorded")(); }));
+    c.querySelectorAll("[data-pass]").forEach((x) => x.addEventListener("click", act(() => api("POST", `${url}/items/${x.dataset.pass}/check`, { passed: true }), "Passed: ready")));
+    c.querySelectorAll(".fail").forEach((f) => f.addEventListener("submit", (e) => { e.preventDefault(); act(() => api("POST", `${url}/items/${f.dataset.item}/check`, { passed: false, note: f.note.value, partner_fault: f.fault.checked }), "Back into care for rework")(); }));
+    c.querySelectorAll(".incident-new").forEach((f) => f.addEventListener("submit", (e) => {
+      e.preventDefault();
+      act(() => api("POST", `${url}/items/${f.dataset.item}/incident`, { kind: f.kind.value, description: f.description.value, ...(f.credit ? { credit_pence: pounds(f.credit.value) } : {}) }), "Incident logged")();
+    }));
+    wireIncidents(c);
   }
 
   async function viewJourneyEmail(key) {
@@ -2914,6 +3148,8 @@
       else if (parts[0] === "journal") await viewJournal(params);
       else if (parts[0] === "settings") await viewSettings(params);
       else if (parts[0] === "profit") await viewProfit();
+      else if (parts[0] === "partners" && parts[1] === "batches" && parts[2]) await viewBatch(parts[2]);
+      else if (parts[0] === "partners" && parts[1] === "batches") await viewBatches(params);
       else if (parts[0] === "partners" && parts[1]) await viewPartner(parts[1]);
       else if (parts[0] === "partners") await viewPartners();
       else if (parts[0] === "journey" && parts[1] === "emails" && parts[2]) await viewJourneyEmail(parts[2]);

@@ -1068,3 +1068,73 @@ class PartnerLog(Base):
     by: Mapped[str] = mapped_column(String(120), default="")
     text: Mapped[str] = mapped_column(Text)
     at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class PartnerBatch(Timestamped, Base):
+    """One hand-off of tagged items to a partner, made whenever it's needed (services/partner_batches.py). A LAVE
+    driver takes it and brings it back; the manifest carries LAVE tags only, never client details.
+    status: draft (being packed) → sent → back (everything returned or resolved); a draft can be cancelled."""
+    __tablename__ = "partner_batches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ref: Mapped[str] = mapped_column(String(12), unique=True, default=lambda: new_ref("PB"))
+    partner_id: Mapped[int] = mapped_column(ForeignKey("partners.id"), index=True)
+    status: Mapped[str] = mapped_column(String(12), default="draft", index=True)
+    express: Mapped[bool] = mapped_column(Boolean, default=False)
+    due_on: Mapped[date | None] = mapped_column(Date)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    sent_by: Mapped[str] = mapped_column(String(120), default="")
+    # Sealed, numbered bags: [{"code": "PB-7K2M9P-B1", "seal": "123456"}]; each item says which bag it is in.
+    bags: Mapped[list] = mapped_column(JSON, default=list)
+    confirmed_count: Mapped[int | None] = mapped_column(Integer)  # what the partner counted on receipt
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    emailed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    back_at: Mapped[datetime | None] = mapped_column(DateTime)
+    notes: Mapped[str] = mapped_column(Text, default="")  # for the partner: printed on the manifest
+
+    partner: Mapped[Partner] = relationship()
+    items: Mapped[list["PartnerItem"]] = relationship(back_populates="batch", cascade="all, delete-orphan",
+                                                      order_by="PartnerItem.id")
+
+
+class PartnerItem(Base):
+    """One garment's trip to a partner: its cost to LAVE, fixed when the batch is sent, and what happened to it.
+    status: packed → at_partner → back → passed | rework | incident; or rejected (the partner wouldn't take it)."""
+    __tablename__ = "partner_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch_id: Mapped[int] = mapped_column(ForeignKey("partner_batches.id", ondelete="CASCADE"), index=True)
+    garment_id: Mapped[int] = mapped_column(ForeignKey("garments.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(12), default="packed", index=True)
+    bag: Mapped[str] = mapped_column(String(20), default="")
+    instructions: Mapped[str] = mapped_column(Text, default="")  # for the partner, e.g. stains: printed on the manifest
+    rework: Mapped[bool] = mapped_column(Boolean, default=False)  # a second go after a failed quality check
+    charged: Mapped[bool] = mapped_column(Boolean, default=True)  # rework the partner does free is not charged
+    partner_fault: Mapped[bool] = mapped_column(Boolean, default=False)  # a failed quality check that was theirs
+    quote_pence: Mapped[int | None] = mapped_column(Integer)  # an agreed quote for specialist work
+    revenue_pence: Mapped[int | None] = mapped_column(Integer)  # Net Eligible Service Revenue when sent
+    cost_pence: Mapped[int | None] = mapped_column(Integer)  # fixed when sent
+    cost_basis: Mapped[str] = mapped_column(String(120), default="")  # how the cost was worked out
+    note: Mapped[str] = mapped_column(Text, default="")  # why rejected, what failed quality check
+    back_at: Mapped[datetime | None] = mapped_column(DateTime)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    batch: Mapped[PartnerBatch] = relationship(back_populates="items")
+    garment: Mapped[Garment] = relationship()
+
+
+class PartnerIncident(Timestamped, Base):
+    """Damage, loss or a treatment failure at a partner. A credit comes off the partner's statement only once it is
+    agreed with them (status agreed)."""
+    __tablename__ = "partner_incidents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    partner_id: Mapped[int] = mapped_column(ForeignKey("partners.id"), index=True)
+    item_id: Mapped[int | None] = mapped_column(ForeignKey("partner_items.id", ondelete="SET NULL"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # damage | loss | treatment | other
+    description: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(12), default="open")  # open | agreed | declined | closed
+    credit_pence: Mapped[int | None] = mapped_column(Integer)  # claimed, then agreed
+    agreed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    by: Mapped[str] = mapped_column(String(120), default="")
+    log: Mapped[list] = mapped_column(JSON, default=list)  # [{"at", "by", "text"}]
+
+    partner: Mapped[Partner] = relationship()
+    item: Mapped[PartnerItem | None] = relationship()
