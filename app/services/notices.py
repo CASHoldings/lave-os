@@ -427,6 +427,8 @@ def reminder_loop() -> None:
                     holidays_checked = local_now().date()
                     from app.services import members
                     members.celebrate(db)  # members' birthdays: suggestions, reminders, and approved gestures on the day
+                    from app.services import partners
+                    partners.remind_expiring(db)  # partner insurance, agreements and documents due within 30 days
                     delivery.refresh_bank_holidays(db)  # gov.uk; the bundled list stays if it can't be reached
                 from app.services import backups
                 backups.run(db)  # weekly dated copy of the photos, if a backup bucket is set

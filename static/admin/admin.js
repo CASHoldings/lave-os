@@ -205,7 +205,7 @@
 
   function shell(active, title, actionsHtml = "") {
     const isOps = me.role !== "driver";
-    const links = [["today", "Today"], ...(isOps ? [["orders", "Orders"], ["clients", "Clients"], ["vault", "Vault"], ["shop", "Shop"], ...(me.role === "admin" ? [["products", "Products"]] : []), ["journal", "Journal"], ["website", "Website"], ["journey", "Journey"], ["profit", "Profitability"], ["settings", "Settings"]] : [])];
+    const links = [["today", "Today"], ...(isOps ? [["orders", "Orders"], ["clients", "Clients"], ["vault", "Vault"], ["partners", "Partners"], ["shop", "Shop"], ...(me.role === "admin" ? [["products", "Products"]] : []), ["journal", "Journal"], ["website", "Website"], ["journey", "Journey"], ["profit", "Profitability"], ["settings", "Settings"]] : [])];
     app.innerHTML = `<div class="shell">
       <aside class="side">
         <div class="brand">LAVE<small>Atelier OS</small></div>
@@ -2548,6 +2548,179 @@
     });
   }
 
+  /* Partners: outsourcing processors. Profiles and onboarding (phase 1); terms and rate cards are admin-only. */
+
+  const PARTNER_STATUS = { prospect: "Prospect", onboarding: "Onboarding", testing: "Testing", approved: "Approved", paused: "Paused", ended: "Ended" };
+  const PARTNER_ROLE = { primary: "Primary", secondary: "Secondary / continuity", specialist: "Specialist" };
+  const partnerPill = (s) => `<span class="pill ${s === "approved" ? "ok" : s === "paused" || s === "ended" ? "" : "warn"}">${esc(PARTNER_STATUS[s] || s)}</span>`;
+  const shortDate = (iso) => iso ? new Date(iso + (iso.length === 10 ? "T12:00:00" : "")).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+
+  async function viewPartners() {
+    const P = await api("GET", "/api/staff/partners");
+    const c = shell("partners", "Partners", P.admin ? `<button class="btn primary" id="partner-new">Add partner</button>` : "");
+    c.innerHTML = `
+      ${P.expiring.length ? `<div class="notice stack"><strong>Expiring soon</strong>${P.expiring.map((e) =>
+        `<span><a class="link" href="#/partners/${e.partner_id}">${esc(e.partner)}</a>: ${esc(e.what)} ${e.expired ? "expired" : "expires"} ${shortDate(e.expires)}</span>`).join("")}</div>` : ""}
+      <section class="panel"><h2>Processing partners</h2>
+        <p class="small muted">Dry cleaners and specialists LAVE sends items to. Partners never see client details: only LAVE tags. A partner can receive items once it's approved.</p>
+        ${P.partners.length ? `<div class="table-wrap"><table><thead><tr><th>Partner</th><th>Role</th><th>Status</th><th>Onboarding</th><th>Turnaround</th>${P.admin ? "<th>Pricing</th>" : ""}<th>Contact</th></tr></thead><tbody>
+          ${P.partners.map((p) => `<tr><td><a class="link" href="#/partners/${p.id}">${esc(p.name)}</a></td><td>${esc(PARTNER_ROLE[p.role] || p.role)}</td>
+            <td>${partnerPill(p.status)}</td><td>${p.onboarding.done} of ${p.onboarding.of}</td><td>${p.turnaround_days ? `${p.turnaround_days} days` : "–"}</td>
+            ${P.admin ? `<td>${p.percent_bp != null ? `${p.percent_bp / 100}%` : "–"}${p.rates ? ` + ${p.rates} rate${p.rates === 1 ? "" : "s"}` : ""}</td>` : ""}
+            <td>${esc(p.contact || "")}</td></tr>`).join("")}
+        </tbody></table></div>` : `<p class="muted">No partners yet.</p>`}
+      </section>
+      <div id="partner-new-form"></div>`;
+    const btn = document.getElementById("partner-new");
+    if (btn) btn.addEventListener("click", () => {
+      const box = document.getElementById("partner-new-form");
+      box.innerHTML = `<form class="panel stack" id="pnew"><h2>Add partner</h2>
+        <div class="row"><label>Name<input name="name" required></label>
+        <label>Role<select name="role">${Object.entries(PARTNER_ROLE).map(([k, v]) => `<option value="${k}" ${k === "secondary" ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label></div>
+        <div><button class="btn primary">Add</button></div></form>`;
+      box.querySelector("form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try { const p = await api("POST", "/api/staff/partners", { name: e.target.name.value, role: e.target.role.value }); location.hash = `#/partners/${p.id}`; }
+        catch (err) { if (err.message !== "Signed out") toast(err.message, true); }
+      });
+      box.querySelector("input").focus();
+    });
+  }
+
+  async function viewPartner(id) {
+    const p = await api("GET", `/api/staff/partners/${encodeURIComponent(id)}`);
+    const A = p.admin, url = `/api/staff/partners/${p.id}`;
+    const c = shell("partners", p.name, A ? `<select id="partner-status">${Object.entries(PARTNER_STATUS).map(([k, v]) => `<option value="${k}" ${k === p.status ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>
+      <button class="btn" id="partner-status-save">Set status</button>` : "");
+    const field = (name, label, value, attrs = "") => `<label>${esc(label)}<input name="${name}" value="${esc(value ?? "")}" ${attrs}></label>`;
+    const area = (name, label, value, rows = 2) => `<label>${esc(label)}<textarea name="${name}" rows="${rows}">${esc(value || "")}</textarea></label>`;
+    const contacts = [...(p.contacts || []), {}];
+    const byCat = {};
+    (p.services || []).forEach((s) => (byCat[s.category] = byCat[s.category] || []).push(s));
+    const serviceOptions = Object.entries(byCat).map(([cat, list]) => `<optgroup label="${esc(cat)}">${list.map((s) => `<option value="${s.id}">${esc(s.name)} (${money(s.price_pence)})</option>`).join("")}</optgroup>`).join("");
+    c.innerHTML = `
+      <p><a class="link" href="#/partners">← Partners</a></p>
+      <div class="row between"><div class="row">${partnerPill(p.status)} <span class="muted">${esc(PARTNER_ROLE[p.role] || p.role)} · onboarding ${p.onboarding.done} of ${p.onboarding.of}</span></div>
+        <span class="small muted">${p.can_receive ? "Can receive LAVE items." : "Can't receive items until approved."}</span></div>
+      <div class="cols">
+        <div class="stack">
+          <form class="panel stack" id="partner-profile"><h2>Profile</h2>
+            <div class="row">${field("name", "Trading name", p.name, "required")}${field("legal_entity", "Legal entity", p.legal_entity)}${field("company_number", "Company number", p.company_number)}</div>
+            ${field("address", "Processing address", p.address)}
+            ${area("other_sites", "Other sites or subcontractors", p.other_sites)}
+            <fieldset class="stack"><legend class="small muted">Contacts</legend>
+              ${contacts.map((ct, i) => `<div class="row contact-row" data-i="${i}">${field(`c_name_${i}`, "Name", ct.name)}${field(`c_role_${i}`, "Role", ct.role)}${field(`c_phone_${i}`, "Phone", ct.phone)}${field(`c_email_${i}`, "Email", ct.email, 'type="email"')}</div>`).join("")}
+            </fieldset>
+            ${field("accepts", "Categories they take (comma separated)", (p.accepts || []).join(", "))}
+            ${area("refuses", "Refused or assess first", p.refuses)}
+            <div class="row">${field("cutoff", "Hand-off cut-off", p.cutoff)}${field("turnaround_days", "Turnaround (days)", p.turnaround_days, 'type="number" min="0"')}${field("express_days", "Express (days)", p.express_days, 'type="number" min="0"')}</div>
+            ${area("service_notes", "Weekends, bank holidays, blackout dates", p.service_notes)}
+            <div class="row">${field("capacity_week", "Items a normal week", p.capacity_week, 'type="number" min="0"')}${field("capacity_peak", "Items at peak", p.capacity_peak, 'type="number" min="0"')}</div>
+            ${area("notes", "Notes", p.notes, 3)}
+            <div><button class="btn primary">Save profile</button></div>
+          </form>
+          ${A ? `<form class="panel stack" id="partner-terms"><h2>Commercial terms</h2>
+            <p class="small muted">Hybrid pricing: an item on the rate card uses that rate; anything else costs the percentage of its LAVE price (for members, the price-list price). Only admins see this.</p>
+            <div class="row"><label>Share of LAVE price (%)<input name="percent" type="number" min="0" max="100" step="0.1" value="${p.percent_bp != null ? p.percent_bp / 100 : ""}"></label>
+              <label>Invoice cycle<select name="invoice_cycle"><option value="weekly" ${p.invoice_cycle === "weekly" ? "selected" : ""}>Weekly</option><option value="monthly" ${p.invoice_cycle !== "weekly" ? "selected" : ""}>Monthly</option></select></label>
+              ${field("payment_terms_days", "Payment terms (days)", p.payment_terms_days, 'type="number" min="0"')}</div>
+            <label class="check"><input type="checkbox" name="vat_registered" ${p.vat_registered ? "checked" : ""}> VAT registered</label>
+            <div class="row">${field("express_surcharge", "Express surcharge", p.express_surcharge, 'placeholder="e.g. +50% or £3 an item"')}
+              <label>Liability cap per item (£)<input name="liability_cap" type="number" min="0" step="0.01" value="${p.liability_cap_pence != null ? (p.liability_cap_pence / 100).toFixed(2) : ""}"></label></div>
+            ${area("rework_terms", "Rework and incidents", p.rework_terms)}
+            ${area("insurance", "Insurance (provider, cover, exclusions)", p.insurance)}
+            <div class="row">${field("insurance_expires", "Insurance expires", p.insurance_expires, 'type="date"')}${field("agreement_expires", "Agreement expires", p.agreement_expires, 'type="date"')}</div>
+            ${area("commercial_notes", "Other terms (minimum volume, notice for rate changes…)", p.commercial_notes, 3)}
+            <div><button class="btn primary">Save terms</button></div>
+          </form>` : ""}
+        </div>
+        <div class="stack">
+          <section class="panel stack"><h2>Onboarding</h2>
+            <p class="small muted">From the open items in the partner's schedule. ${A ? "Tick each step when it's done; approve once all are ticked." : "Admins tick these off."}</p>
+            <ul class="checklist">${p.checklist.map((s) => `<li><label class="check"><input type="checkbox" data-step="${s.key}" ${s.done ? "checked" : ""} ${A ? "" : "disabled"}> ${esc(s.label)}${s.done ? ` <span class="muted small">${shortDate(s.done)}</span>` : ""}</label></li>`).join("")}</ul>
+          </section>
+          ${A ? `<section class="panel stack"><h2>Rate card</h2>
+            <p class="small muted">Fixed rates that beat the percentage: for one service, or a whole category.</p>
+            ${p.rate_card.length ? `<div class="table-wrap"><table><thead><tr><th>For</th><th>Partner rate</th><th>LAVE price</th><th></th></tr></thead><tbody>
+              ${p.rate_card.map((r) => `<tr><td>${esc(r.label)}</td><td>${money(r.price_pence)}</td><td class="muted">${r.list_price_pence != null ? money(r.list_price_pence) : "–"}</td>
+                <td><button class="btn sm ghost" data-rate="${r.id}">Remove</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">No fixed rates: everything uses the percentage.</p>`}
+            <form class="stack" id="rate-add">
+              <div class="row"><label>Service<select name="service_id"><option value="">A whole category…</option>${serviceOptions}</select></label>
+                <label>or category<input name="category" list="partner-cats" placeholder="e.g. Shirts"></label>
+                <label>Rate (£)<input name="price" type="number" min="0" step="0.01" required></label></div>
+              <datalist id="partner-cats">${Object.keys(byCat).map((k) => `<option value="${esc(k)}">`).join("")}</datalist>
+              <div><button class="btn">Add rate</button></div>
+            </form>
+            <form class="row" id="price-check"><label>Check a price<select name="service_id">${serviceOptions}</select></label><button class="btn ghost">Check</button></form>
+            <p id="price-check-result" class="small"></p>
+          </section>` : ""}
+          <section class="panel stack"><h2>Documents</h2>
+            ${p.documents.length ? `<ul class="plain">${p.documents.map((d) => `<li class="row between"><span>${d.url ? `<a class="link" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a>` : esc(d.title)}${d.expires_on ? ` <span class="muted small">expires ${shortDate(d.expires_on)}</span>` : ""}</span>
+              ${A ? `<button class="btn sm ghost" data-doc="${d.id}">Remove</button>` : ""}</li>`).join("")}</ul>` : `<p class="muted">No documents yet: add the signed schedule, insurance certificate and price list.</p>`}
+            ${A ? `<form class="stack" id="doc-add"><div class="row"><label>Title<input name="title" required placeholder="e.g. OPS-012A signed schedule"></label>
+              <label>Link<input name="url" type="url" placeholder="https://drive.google.com/…"></label><label>Expires<input name="expires_on" type="date"></label></div>
+              <div><button class="btn">Add document</button></div></form>` : ""}
+          </section>
+          <section class="panel stack"><h2>Log</h2>
+            <form class="row" id="log-add"><label class="grow">Note<input name="text" placeholder="A call, a decision, a change of terms…" required></label><button class="btn">Add</button></form>
+            <ul class="plain log">${p.log.map((l) => `<li><span class="muted small">${l.at ? new Date(l.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}${l.by ? " · " + esc(l.by) : ""}</span><br>${esc(l.text)}</li>`).join("")}</ul>
+          </section>
+        </div>
+      </div>`;
+    const num = (v) => v === "" ? null : Number(v);
+    c.querySelector("#partner-profile").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = e.target, body = {};
+      ["name", "legal_entity", "company_number", "address", "other_sites", "accepts", "refuses", "cutoff", "service_notes", "notes"].forEach((k) => (body[k] = f[k].value));
+      ["turnaround_days", "express_days", "capacity_week", "capacity_peak"].forEach((k) => (body[k] = num(f[k].value)));
+      body.contacts = contacts.map((_, i) => ({ name: f[`c_name_${i}`].value, role: f[`c_role_${i}`].value, phone: f[`c_phone_${i}`].value, email: f[`c_email_${i}`].value }));
+      act(() => api("PUT", url, body), "Profile saved")();
+    });
+    const terms = c.querySelector("#partner-terms");
+    if (terms) terms.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = e.target;
+      act(() => api("PUT", url, {
+        percent_bp: f.percent.value === "" ? null : Math.round(Number(f.percent.value) * 100), invoice_cycle: f.invoice_cycle.value,
+        payment_terms_days: num(f.payment_terms_days.value), vat_registered: f.vat_registered.checked, express_surcharge: f.express_surcharge.value,
+        liability_cap_pence: f.liability_cap.value === "" ? null : Math.round(Number(f.liability_cap.value) * 100), rework_terms: f.rework_terms.value,
+        insurance: f.insurance.value, insurance_expires: f.insurance_expires.value || null, agreement_expires: f.agreement_expires.value || null,
+        commercial_notes: f.commercial_notes.value }), "Terms saved")();
+    });
+    if (A) {
+      c.querySelectorAll("[data-step]").forEach((box) => box.addEventListener("change", () =>
+        act(() => api("PUT", `${url}/checklist/${box.dataset.step}`, { done: box.checked }))()));
+      document.getElementById("partner-status-save").addEventListener("click", () =>
+        act(() => api("PUT", `${url}/status`, { status: document.getElementById("partner-status").value }), "Status updated")());
+      c.querySelector("#rate-add").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const f = e.target;
+        act(() => api("POST", `${url}/rates`, { service_id: f.service_id.value ? Number(f.service_id.value) : null, category: f.category.value,
+          price_pence: Math.round(Number(f.price.value) * 100) }), "Rate saved")();
+      });
+      c.querySelectorAll("[data-rate]").forEach((b) => b.addEventListener("click", () => act(() => api("DELETE", `${url}/rates/${b.dataset.rate}`), "Rate removed")()));
+      c.querySelector("#price-check").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const out = c.querySelector("#price-check-result");
+        try {
+          const r = await api("POST", `${url}/price-check`, { service_id: Number(e.target.service_id.value) });
+          out.innerHTML = r.pence == null ? `<span class="muted">${esc(r.detail)}.</span>`
+            : `<strong>${money(r.pence)}</strong> to ${esc(p.name)} (${esc(r.detail)}). LAVE price ${money(r.list_price_pence)}, leaving ${money(r.list_price_pence - r.pence)}.`;
+        } catch (err) { if (err.message !== "Signed out") toast(err.message, true); }
+      });
+      const docForm = c.querySelector("#doc-add");
+      docForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        act(() => api("POST", `${url}/documents`, { title: docForm.title.value, url: docForm.url.value, expires_on: docForm.expires_on.value || null }), "Document added")();
+      });
+      c.querySelectorAll("[data-doc]").forEach((b) => b.addEventListener("click", () => act(() => api("DELETE", `${url}/documents/${b.dataset.doc}`), "Document removed")()));
+    }
+    c.querySelector("#log-add").addEventListener("submit", (e) => {
+      e.preventDefault();
+      act(() => api("POST", `${url}/log`, { text: e.target.text.value }), "Note added")();
+    });
+  }
+
   async function viewJourneyEmail(key) {
     const m = await api("GET", `/api/staff/journey/emails/${encodeURIComponent(key)}`);
     const isAdmin = me.role === "admin";
@@ -2741,6 +2914,8 @@
       else if (parts[0] === "journal") await viewJournal(params);
       else if (parts[0] === "settings") await viewSettings(params);
       else if (parts[0] === "profit") await viewProfit();
+      else if (parts[0] === "partners" && parts[1]) await viewPartner(parts[1]);
+      else if (parts[0] === "partners") await viewPartners();
       else if (parts[0] === "journey" && parts[1] === "emails" && parts[2]) await viewJourneyEmail(parts[2]);
       else if (parts[0] === "journey") await viewJourney();
       else await viewToday(params);

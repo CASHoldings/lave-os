@@ -980,3 +980,91 @@ class ResalePiece(Timestamped, Base):
     status: Mapped[str] = mapped_column(String(12), default="available")  # available | reserved | sold
     show_online: Mapped[bool] = mapped_column(Boolean, default=True)
     sort: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PartnerRole(str, enum.Enum):
+    primary = "primary"
+    secondary = "secondary"
+    specialist = "specialist"
+
+
+class PartnerStatus(str, enum.Enum):
+    prospect = "prospect"
+    onboarding = "onboarding"
+    testing = "testing"
+    approved = "approved"
+    paused = "paused"
+    ended = "ended"
+
+
+class Partner(Timestamped, Base):
+    """An outsourcing processor (SoFresh, Orange Dry Cleaning, …): who they are, what they take, the commercial terms
+    and how far onboarding has got (services/partners.py). Partners never see client details: only LAVE tags."""
+    __tablename__ = "partners"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(160))
+    legal_entity: Mapped[str] = mapped_column(String(200), default="")
+    company_number: Mapped[str] = mapped_column(String(20), default="")
+    address: Mapped[str] = mapped_column(String(300), default="")
+    other_sites: Mapped[str] = mapped_column(Text, default="")  # other locations or subcontractors they use
+    role: Mapped[PartnerRole] = mapped_column(Enum(PartnerRole), default=PartnerRole.secondary)
+    status: Mapped[PartnerStatus] = mapped_column(Enum(PartnerStatus), default=PartnerStatus.prospect)
+    contacts: Mapped[list] = mapped_column(JSON, default=list)  # [{"name", "role", "phone", "email"}]
+    accepts: Mapped[list] = mapped_column(JSON, default=list)  # categories they take, e.g. ["Dry cleaning", "Shirts"]
+    refuses: Mapped[str] = mapped_column(Text, default="")  # refused or assess-first items
+    cutoff: Mapped[str] = mapped_column(String(120), default="")  # hand-off cut-off, e.g. "10:00 weekdays"
+    turnaround_days: Mapped[int | None] = mapped_column(Integer)
+    express_days: Mapped[int | None] = mapped_column(Integer)
+    service_notes: Mapped[str] = mapped_column(Text, default="")  # weekends, bank holidays, blackout dates
+    capacity_week: Mapped[int | None] = mapped_column(Integer)  # items a normal week
+    capacity_peak: Mapped[int | None] = mapped_column(Integer)
+    # Commercial terms (admins only). Hybrid pricing: a rate card entry beats the percentage (services/partners.py).
+    percent_bp: Mapped[int | None] = mapped_column(Integer)  # share of Net Eligible Service Revenue, basis points (2750 = 27.5%)
+    vat_registered: Mapped[bool] = mapped_column(Boolean, default=False)
+    invoice_cycle: Mapped[str] = mapped_column(String(10), default="monthly")  # weekly | monthly
+    payment_terms_days: Mapped[int | None] = mapped_column(Integer)
+    express_surcharge: Mapped[str] = mapped_column(String(60), default="")
+    rework_terms: Mapped[str] = mapped_column(Text, default="")
+    commercial_notes: Mapped[str] = mapped_column(Text, default="")  # minimum volume, rate-change notice, …
+    liability_cap_pence: Mapped[int | None] = mapped_column(Integer)
+    insurance: Mapped[str] = mapped_column(Text, default="")  # provider, cover, exclusions
+    insurance_expires: Mapped[date | None] = mapped_column(Date)
+    agreement_expires: Mapped[date | None] = mapped_column(Date)
+    checklist: Mapped[dict] = mapped_column(JSON, default=dict)  # {"rates": "2026-12-11", …}: onboarding steps done
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+    rates: Mapped[list["PartnerRate"]] = relationship(cascade="all, delete-orphan", order_by="PartnerRate.id")
+    documents: Mapped[list["PartnerDocument"]] = relationship(cascade="all, delete-orphan", order_by="PartnerDocument.id")
+    log: Mapped[list["PartnerLog"]] = relationship(cascade="all, delete-orphan", order_by="PartnerLog.id.desc()")
+
+
+class PartnerRate(Base):
+    """A fixed rate on a partner's rate card, for one service or a whole category. Beats the partner's percentage."""
+    __tablename__ = "partner_rates"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    partner_id: Mapped[int] = mapped_column(ForeignKey("partners.id", ondelete="CASCADE"), index=True)
+    service_id: Mapped[int | None] = mapped_column(ForeignKey("services.id", ondelete="CASCADE"))
+    category: Mapped[str] = mapped_column(String(80), default="")  # a product category, used when service_id is empty
+    price_pence: Mapped[int] = mapped_column(Integer)
+    service: Mapped[Service | None] = relationship()
+
+
+class PartnerDocument(Base):
+    """A partner's agreement, insurance certificate, price list or test result: a link (e.g. to Drive) and its expiry."""
+    __tablename__ = "partner_documents"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    partner_id: Mapped[int] = mapped_column(ForeignKey("partners.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    url: Mapped[str] = mapped_column(String(600), default="")
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    added_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class PartnerLog(Base):
+    """A dated note on a partner: a call, a decision, a change of terms or status."""
+    __tablename__ = "partner_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    partner_id: Mapped[int] = mapped_column(ForeignKey("partners.id", ondelete="CASCADE"), index=True)
+    by: Mapped[str] = mapped_column(String(120), default="")
+    text: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

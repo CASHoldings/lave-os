@@ -1921,6 +1921,131 @@ def journey_email_test(key: str, body: dict | None = None, staff: StaffUser = De
     return {"sent_to": staff.email}
 
 
+# Outsourcing partners (SoFresh, Orange, …): profiles, onboarding, rate cards. Terms and rates are admin-only.
+
+from app.models import Partner  # noqa: E402
+from app.services import partners as partner_svc  # noqa: E402
+
+
+def _partner(db: Session, partner_id: int) -> Partner:
+    p = db.get(Partner, partner_id)
+    if not p:
+        raise HTTPException(404, "Partner not found.")
+    return p
+
+
+def _partner_call(fn):
+    try:
+        return fn()
+    except partner_svc.PartnerError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.get("/partners")
+def partners_list(staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    admin = staff.role == StaffRole.admin
+    rows = db.scalars(select(Partner).order_by(Partner.status, Partner.name)).all()
+    return {"partners": [partner_svc.describe(p, admin) for p in rows], "expiring": partner_svc.expiring(db),
+            "admin": admin}
+
+
+@router.post("/partners", status_code=201)
+def partners_create(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    p = _partner_call(lambda: partner_svc.create(db, body, staff.email))
+    return partner_svc.describe(p, True, full=True)
+
+
+@router.get("/partners/{partner_id}")
+def partner_get(partner_id: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    admin = staff.role == StaffRole.admin
+    out = partner_svc.describe(_partner(db, partner_id), admin, full=True)
+    if admin:
+        out["services"] = [{"id": s.id, "name": s.title, "category": s.product_category, "price_pence": s.price_pence}
+                           for s in db.scalars(select(Service).where(Service.active.is_(True), Service.product_category != "")
+                                               .order_by(Service.product_category, Service.sort, Service.id))]
+    return out | {"admin": admin}
+
+
+@router.put("/partners/{partner_id}")
+def partner_update(partner_id: int, body: dict, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    """Ops staff can update the operational profile; only admins change the role and commercial terms."""
+    admin = staff.role == StaffRole.admin
+    p = _partner(db, partner_id)
+    _partner_call(lambda: partner_svc.update(db, p, body, staff.email, admin=admin))
+    return partner_svc.describe(p, admin, full=True)
+
+
+@router.put("/partners/{partner_id}/checklist/{step}")
+def partner_tick(partner_id: int, step: str, body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    p = _partner(db, partner_id)
+    _partner_call(lambda: partner_svc.tick(db, p, step, bool(body.get("done")), staff.email))
+    return partner_svc.describe(p, True, full=True)
+
+
+@router.put("/partners/{partner_id}/status")
+def partner_status(partner_id: int, body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    p = _partner(db, partner_id)
+    _partner_call(lambda: partner_svc.set_status(db, p, str(body.get("status") or ""), staff.email))
+    return partner_svc.describe(p, True, full=True)
+
+
+@router.post("/partners/{partner_id}/rates", status_code=201)
+def partner_rate_add(partner_id: int, body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    p = _partner(db, partner_id)
+    def go():
+        try:
+            pence = int(body.get("price_pence"))
+        except (TypeError, ValueError):
+            raise partner_svc.PartnerError("Give a price.")
+        return partner_svc.add_rate(db, p, body.get("service_id") or None, body.get("category") or "", pence, staff.email)
+    _partner_call(go)
+    return partner_svc.describe(p, True, full=True)
+
+
+@router.delete("/partners/{partner_id}/rates/{rate_id}")
+def partner_rate_remove(partner_id: int, rate_id: int, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    p = _partner(db, partner_id)
+    _partner_call(lambda: partner_svc.remove_rate(db, p, rate_id, staff.email))
+    return partner_svc.describe(p, True, full=True)
+
+
+@router.post("/partners/{partner_id}/documents", status_code=201)
+def partner_doc_add(partner_id: int, body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    p = _partner(db, partner_id)
+    _partner_call(lambda: partner_svc.add_document(db, p, body.get("title") or "", body.get("url") or "",
+                                                   body.get("expires_on") or None, staff.email))
+    return partner_svc.describe(p, True, full=True)
+
+
+@router.delete("/partners/{partner_id}/documents/{doc_id}")
+def partner_doc_remove(partner_id: int, doc_id: int, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    p = _partner(db, partner_id)
+    _partner_call(lambda: partner_svc.remove_document(db, p, doc_id, staff.email))
+    return partner_svc.describe(p, True, full=True)
+
+
+@router.post("/partners/{partner_id}/log", status_code=201)
+def partner_log(partner_id: int, body: dict, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    p = _partner(db, partner_id)
+    text = str(body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(400, "Write a note first.")
+    partner_svc.note(db, p, text, staff.email)
+    db.commit()
+    return partner_svc.describe(p, staff.role == StaffRole.admin, full=True)
+
+
+@router.post("/partners/{partner_id}/price-check")
+def partner_price_check(partner_id: int, body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    """What one service would cost at this partner, and which rule set it (rate card, category or percentage)."""
+    p = _partner(db, partner_id)
+    service = db.get(Service, body.get("service_id")) if body.get("service_id") else None
+    if not service:
+        raise HTTPException(400, "Choose a service.")
+    c = partner_svc.cost(p, service, service.price_pence)
+    return c | {"list_price_pence": service.price_pence}
+
+
 @router.get("/profit")
 def profit_overview(staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
     from app.services import profit
