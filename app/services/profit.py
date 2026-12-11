@@ -26,8 +26,8 @@ ASSUMPTIONS = {
     "fixed_month_pence": 135000,       # lean overheads (£1,050) plus the storage unit (£300), no lease (DOM-001 s7)
     "target_jobs_per_day": 12,         # rule 14: open another route day at about this
     "min_jobs_per_day": 8,             # the fewest jobs that make a route day worth running
-    "target_order_pence": 4000,
-    "target_contribution_pence": 2800,
+    "target_order_pence": 5000,        # DOM-001 average order (adopted 11 Dec 2026)
+    "target_contribution_pence": 2600, # £50 at 55%, less packaging and card fees
 }
 WEEKS = 8
 

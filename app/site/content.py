@@ -140,10 +140,10 @@ SECTIONS: list[Section] = [
                 ("Fixed collection day", "/memberships/#compare"), ("Repairs and alterations", "/memberships/#compare"),
                 ("Seasonal storage", "/memberships/#compare"), ("Wardrobe visits", "/memberships/#compare")]),
             Column("Wellbeing", WP + "2025/05/LAVE_WELLNESS_Fabric_Care.avif", [
-                ("LAVE Strides", "/memberships/#compare"), ("LAVEYoga", "/memberships/#compare"),
+                ("LAVE Strides", "/memberships/#compare"), ("LAVEYoga (coming soon)", "/memberships/#compare"),
                 ("LAVE Living", "/memberships/living/"), ("LAVEnclave", "/memberships/#compare")]),
             Column("Community", WP + "2025/08/LAVE-Business-Dry-Cleaning-Office-Workers.avif", [
-                ("Founders Lab", "/memberships/#compare"), ("LAVE Family", "/memberships/#eclat"),
+                ("Founders Lab (coming soon)", "/memberships/#compare"), ("LAVE Family (coming soon)", "/memberships/#eclat"),
                 ("Coffee Lounge (coming soon)", "/memberships/#compare")]),
         ]),
         SubNav("Access", [
@@ -152,7 +152,7 @@ SECTIONS: list[Section] = [
             Column("LAVE Experiences", WP + "2025/12/LAVE-Membership.webp", [
                 ("All experiences", "/memberships/access/upcoming-events/"), "Households", "Individuals", "Corporates"]),
             Column("LAVE Family", WP + "2025/05/LAVE_GIRL_Fabric_Care.avif", [
-                ("City visits for children", "/memberships/#eclat"), ("Family LAVEYoga", "/memberships/#eclat")]),
+                ("City visits for children (coming soon)", "/memberships/#eclat"), ("Family LAVEYoga (coming soon)", "/memberships/#eclat")]),
         ]),
     ]),
     Section("laveworld", "LAVEWorld", "/laveworld/", hero=WP + "2025/11/LAVE-Fabric-Care-Sustainability.webp", subnav=[

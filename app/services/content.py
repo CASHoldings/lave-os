@@ -241,6 +241,31 @@ OLD_BRAND_WORDING = [
      '{"label": "LAVE Living", "href": "/memberships/living/"}, {"label": "LAVEnclave", "href": "/memberships/#compare"}]'),
     ("Run Club, yoga, Founders Lab and LAVE Family visits", "LAVE Strides, LAVEYoga, Founders Lab and LAVE Family visits"),
     ("Run Club, yoga and gym members", "LAVE Strides, LAVEYoga and gym members"),
+    # Only LAVE Strides runs today: LAVEYoga, Founders Lab, gym perks, LAVE Family and the guest place show as
+    # coming soon until they are costed and running (Stanley, 11 December 2026).
+    ('{"text": "Monthly LAVEYoga sessions", "soon": false}', '{"text": "Monthly LAVEYoga sessions", "soon": true}'),
+    ('{"text": "LAVE Founders Lab: quarterly evenings for founders and professionals", "soon": false}',
+     '{"text": "LAVE Founders Lab: quarterly evenings for founders and professionals", "soon": true}'),
+    ('{"text": "Partner gym access and perks", "soon": false}', '{"text": "Partner gym access and perks", "soon": true}'),
+    ('{"text": "LAVE Family: city visits for children, such as a tour of Parliament, museums and behind-the-scenes visits to '
+     'London landmarks", "soon": false}',
+     '{"text": "LAVE Family: city visits for children, such as a tour of Parliament, museums and behind-the-scenes visits to '
+     'London landmarks", "soon": true}'),
+    ('{"text": "Family LAVEYoga sessions", "soon": false}', '{"text": "Family LAVEYoga sessions", "soon": true}'),
+    ('{"text": "A guest place at member events", "soon": false}', '{"text": "A guest place at member events", "soon": true}'),
+    ('"LAVE Family visits for the whole household"', '"Wardrobe visits for the whole household"'),
+    ('"label": "LAVEYoga"', '"label": "LAVEYoga (coming soon)"'),
+    ('"label": "Founders Lab"', '"label": "Founders Lab (coming soon)"'),
+    ('"label": "Gym partner perks"', '"label": "Gym partner perks (coming soon)"'),
+    ('"label": "LAVE Family city visits"', '"label": "LAVE Family city visits (coming soon)"'),
+    ('{"label": "LAVE Family", "href": "/memberships/#eclat"}', '{"label": "LAVE Family (coming soon)", "href": "/memberships/#eclat"}'),
+    ('"label": "City visits for children"', '"label": "City visits for children (coming soon)"'),
+    ('"label": "Family LAVEYoga"', '"label": "Family LAVEYoga (coming soon)"'),
+    ("LAVE Strides, LAVEYoga, Founders Lab and LAVE Family visits, with new experiences added through the year.",
+     "LAVE Strides group runs now, with LAVEYoga, Founders Lab and LAVE Family visits coming soon."),
+    ('"groups": "individuals, households", "when": "Monthly"', '"groups": "individuals, households", "when": "Coming soon"'),
+    ('"groups": "individuals", "when": "Quarterly"', '"groups": "individuals", "when": "Coming soon"'),
+    ('"groups": "households", "when": "Through the year"', '"groups": "households", "when": "Coming soon"'),
     ('{"label": "Lifestyle", "href": ""}, {"label": "Sport", "href": ""}, {"label": "Upcoming events", "href": ""}',
      '{"label": "All experiences", "href": "/memberships/access/upcoming-events/"}, {"label": "Households", "href": ""}, '
      '{"label": "Individuals", "href": ""}, {"label": "Corporates", "href": ""}'),

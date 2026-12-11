@@ -54,7 +54,7 @@ def test_founding_numbers_stop_at_the_cap(api, db_session):
 
 def test_membership_page_shows_founding_places(api):
     page = api.get("/memberships/").text
-    assert "<strong>100</strong> of 100 founding places left" in page
+    assert "<strong>50</strong> of 50 founding places left" in page
 
 
 def test_welcome_email_names_the_founding_number():

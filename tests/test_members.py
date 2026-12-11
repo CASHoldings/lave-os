@@ -142,7 +142,7 @@ def test_saved_menus_plans_and_packs_take_the_new_experience_names(db_session):
         assert "LAVE Strides" in text and "LAVEYoga" in text and '"label": "LAVE Living"' in text
         wellbeing = next(c for s in db.get(SiteContent, "menus").value["sections"] for n in s["subnav"] for c in n["columns"]
                          if c["title"] == "Wellbeing")
-        assert [link["label"] for link in wellbeing["links"]] == ["LAVE Strides", "LAVEYoga", "LAVE Living", "LAVEnclave"]
+        assert [link["label"] for link in wellbeing["links"]] == ["LAVE Strides", "LAVEYoga (coming soon)", "LAVE Living", "LAVEnclave"]
         content.update_brand_wording(db)  # a second deploy doesn't add it again
         assert text.count("LAVEnclave") == 1 and json.dumps(db.get(SiteContent, "menus").value).count("LAVEnclave") == 1
         assert db.scalars(select(Pack).where(Pack.slug == "active")).one().note == "LAVE Strides, LAVEYoga and gym members"

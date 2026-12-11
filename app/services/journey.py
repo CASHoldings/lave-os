@@ -21,7 +21,7 @@ from app.services.clock import local_now
 log = logging.getLogger("lave.journey")
 
 # Founding members
-FOUNDING_CAP_DEFAULT = 100
+FOUNDING_CAP_DEFAULT = 50
 
 # Referrals: account credit, in pence. The friend's arrives once they've confirmed their email; the inviter's once
 # the friend's first order is paid. Change them under Settings → Journey.
