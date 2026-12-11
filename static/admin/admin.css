@@ -289,3 +289,8 @@ ul.log li { border-top: 1px solid var(--line, #e6e6e6); padding-top: 8px; }
 .contact-row label { flex: 1; }
 label.grow { flex: 1; }
 fieldset { border: 0; padding: 0; margin: 0; }
+
+/* Partner batches */
+.batch-items { margin-top: 20px; }
+.batch-items a.tag, .batch-items td:nth-child(3) a { white-space: nowrap; }
+.batch-items td details { min-width: 180px; }

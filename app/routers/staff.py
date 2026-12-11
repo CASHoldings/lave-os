@@ -240,6 +240,7 @@ def dashboard(day: date | None = None, staff: StaffUser = anyone, db: Session = 
     counts = dict(db.execute(select(Order.status, func.count()).where(Order.status.not_in([OrderStatus.delivered, OrderStatus.cancelled]))
                              .group_by(Order.status)).all())
     retrievals = db.scalar(select(func.count()).select_from(VaultItem).where(VaultItem.status == VaultStatus.retrieval_requested))
+    from app.services import partner_batches
     unpaid_ready = db.scalar(select(func.count()).select_from(Order).where(Order.status == OrderStatus.ready,
                                                                            Order.payment_status.not_in([PaymentStatus.paid, PaymentStatus.waived])))
     return {
@@ -249,6 +250,7 @@ def dashboard(day: date | None = None, staff: StaffUser = anyone, db: Session = 
         "pipeline": {s.value: counts.get(s, 0) for s in OrderStatus if s not in (OrderStatus.delivered, OrderStatus.cancelled)},
         "vault_retrievals": retrievals,
         "ready_unpaid": unpaid_ready,
+        "partners": partner_batches.due(db, day) if staff.role != StaffRole.driver else None,
         "drivers": [ser.staff(s) for s in db.scalars(select(StaffUser).where(StaffUser.role == StaffRole.driver, StaffUser.active.is_(True)))],
     }
 
@@ -600,12 +602,13 @@ def lookup_tag(code: str, staff: StaffUser = anyone, db: Session = Depends(get_d
     v = db.scalar(select(VaultItem).where(VaultItem.tag_code == code))
     if not g and not v:
         raise HTTPException(404, f"No item with tag {code}.")
-    from app.services import tracking
+    from app.services import partner_batches, tracking
     return {
         "garment": ser.garment(g) if g else None,
         "order": ser.order(g.order, staff_view=True) if g else None,
         "vault_item": ser.vault_item(v, True) if v else None,
         "piece": tracking.piece(db, g) if g else None,
+        "partner": partner_batches.for_garment(db, g) if g else None,
     }
 
 
@@ -621,6 +624,8 @@ def move_item(garment_id: int, body: dict, staff: StaffUser = Depends(ops), db: 
     except ValueError:
         raise HTTPException(400, "Say which stage to move the piece to.")
     tracking.move(db, g, to, staff.id, staff.name)
+    from app.services import partner_batches
+    partner_batches.follow_move(db, g, to)
     db.commit()
     return tracking.piece(db, g)
 
@@ -1945,8 +1950,18 @@ def _partner_call(fn):
 def partners_list(staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
     admin = staff.role == StaffRole.admin
     rows = db.scalars(select(Partner).order_by(Partner.status, Partner.name)).all()
-    return {"partners": [partner_svc.describe(p, admin) for p in rows], "expiring": partner_svc.expiring(db),
-            "admin": admin}
+    from app.models import PartnerBatch, PartnerItem
+    from app.services import partner_batches
+    out_now = dict(db.execute(select(PartnerBatch.partner_id, func.count()).join(PartnerItem)
+                              .where(PartnerItem.status == "at_partner").group_by(PartnerBatch.partner_id)).all())
+    overdue = {}
+    for r in partner_batches.due(db)["overdue"]:
+        overdue[r["ref"]] = r
+    late = {}
+    for b in db.scalars(select(PartnerBatch).where(PartnerBatch.ref.in_(list(overdue)))):
+        late[b.partner_id] = late.get(b.partner_id, 0) + overdue[b.ref]["outstanding"]
+    return {"partners": [partner_svc.describe(p, admin) | {"at_partner": out_now.get(p.id, 0), "overdue": late.get(p.id, 0)}
+                         for p in rows], "expiring": partner_svc.expiring(db), "admin": admin}
 
 
 @router.post("/partners", status_code=201)
@@ -1958,7 +1973,15 @@ def partners_create(body: dict, staff: StaffUser = Depends(admin_only), db: Sess
 @router.get("/partners/{partner_id}")
 def partner_get(partner_id: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
     admin = staff.role == StaffRole.admin
-    out = partner_svc.describe(_partner(db, partner_id), admin, full=True)
+    p = _partner(db, partner_id)
+    out = partner_svc.describe(p, admin, full=True)
+    from app.models import PartnerBatch, PartnerIncident
+    from app.services import partner_batches
+    out["batches"] = [partner_batches.describe(b, admin) for b in db.scalars(
+        select(PartnerBatch).where(PartnerBatch.partner_id == p.id, PartnerBatch.status != "cancelled")
+        .order_by(PartnerBatch.id.desc()).limit(50))]
+    out["incidents"] = [partner_batches.describe_incident(i, admin) for i in db.scalars(
+        select(PartnerIncident).where(PartnerIncident.partner_id == p.id).order_by(PartnerIncident.id.desc()).limit(50))]
     if admin:
         out["services"] = [{"id": s.id, "name": s.title, "category": s.product_category, "price_pence": s.price_pence}
                            for s in db.scalars(select(Service).where(Service.active.is_(True), Service.product_category != "")
@@ -2044,6 +2067,188 @@ def partner_price_check(partner_id: int, body: dict, staff: StaffUser = Depends(
         raise HTTPException(400, "Choose a service.")
     c = partner_svc.cost(p, service, service.price_pence)
     return c | {"list_price_pence": service.price_pence}
+
+
+# Partner batches: sending items out and getting them back (services/partner_batches.py). Ops staff pack, send and
+# check; costs, quotes and incident credits are for admins.
+
+from app.models import PartnerBatch, PartnerIncident, PartnerItem, PartnerStatus  # noqa: E402
+from app.services import partner_batches as batch_svc  # noqa: E402
+
+
+def _batch_call(fn):
+    try:
+        return fn()
+    except (batch_svc.BatchError, partner_svc.PartnerError) as e:
+        raise HTTPException(400, str(e))
+
+
+def _batch(db: Session, batch_id: int) -> PartnerBatch:
+    b = db.get(PartnerBatch, batch_id)
+    if not b:
+        raise HTTPException(404, "Batch not found.")
+    return b
+
+
+def _is_admin(staff: StaffUser) -> bool:
+    return staff.role == StaffRole.admin
+
+
+def _pence(v, what: str) -> int | None:
+    if v in (None, ""):
+        return None
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        raise HTTPException(400, f"Check the {what}.")
+
+
+@router.get("/partner-batches")
+def batches_list(status: str = "", partner_id: int | None = None, staff: StaffUser = Depends(ops),
+                 db: Session = Depends(get_db)):
+    q = select(PartnerBatch)
+    if status == "open":
+        q = q.where(PartnerBatch.status.in_(["draft", "sent"]))
+    elif status:
+        q = q.where(PartnerBatch.status == status)
+    if partner_id:
+        q = q.where(PartnerBatch.partner_id == partner_id)
+    rows = db.scalars(q.order_by(PartnerBatch.id.desc()).limit(200)).all()
+    suggested = batch_svc.suggest_partner(db)
+    return {"batches": [batch_svc.describe(b, _is_admin(staff)) for b in rows],
+            "partners": [{"id": p.id, "name": p.name, "role": p.role.value, "can_receive": partner_svc.can_receive(p)}
+                         for p in db.scalars(select(Partner).where(Partner.status != PartnerStatus.ended).order_by(Partner.name))],
+            "suggested_partner_id": suggested.id if suggested else None,
+            "incidents": [batch_svc.describe_incident(i, _is_admin(staff)) for i in db.scalars(
+                select(PartnerIncident).where(PartnerIncident.status == "open").order_by(PartnerIncident.id.desc()))],
+            "due": batch_svc.due(db), "admin": _is_admin(staff)}
+
+
+@router.post("/partner-batches", status_code=201)
+def batch_create(body: dict, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    p = _partner(db, int(body.get("partner_id") or 0))
+    b = _batch_call(lambda: batch_svc.create(db, p, staff.email, bool(body.get("express")), body.get("notes") or ""))
+    return batch_svc.describe(b, _is_admin(staff), full=True)
+
+
+@router.get("/partner-batches/eligible")
+def batch_eligible(staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    return batch_svc.eligible(db)
+
+
+@router.get("/partner-batches/{batch_id}")
+def batch_get(batch_id: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    out = batch_svc.describe(b, _is_admin(staff), full=True)
+    out["incidents"] = [batch_svc.describe_incident(i, _is_admin(staff)) for i in db.scalars(
+        select(PartnerIncident).join(PartnerItem, PartnerIncident.item_id == PartnerItem.id)
+        .where(PartnerItem.batch_id == b.id).order_by(PartnerIncident.id))]
+    return out | {"admin": _is_admin(staff)}
+
+
+@router.put("/partner-batches/{batch_id}")
+def batch_update(batch_id: int, body: dict, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    _batch_call(lambda: batch_svc.update(db, b, body))
+    return batch_get(batch_id, staff, db)
+
+
+@router.post("/partner-batches/{batch_id}/items", status_code=201)
+def batch_add_item(batch_id: int, body: dict, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    quote = _pence(body.get("quote_pence"), "quote") if _is_admin(staff) else None
+    _, warnings = _batch_call(lambda: batch_svc.add_item(db, b, str(body.get("tag") or ""), str(body.get("bag") or ""),
+                                                         body.get("instructions"), quote))
+    return batch_get(batch_id, staff, db) | {"warnings": warnings}
+
+
+@router.delete("/partner-batches/{batch_id}/items/{item_id}")
+def batch_remove_item(batch_id: int, item_id: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    _batch_call(lambda: batch_svc.remove_item(db, b, item_id))
+    return batch_get(batch_id, staff, db)
+
+
+@router.post("/partner-batches/{batch_id}/bags", status_code=201)
+def batch_add_bag(batch_id: int, body: dict, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    _batch_call(lambda: batch_svc.add_bag(db, b, str(body.get("seal") or "")))
+    return batch_get(batch_id, staff, db)
+
+
+@router.post("/partner-batches/{batch_id}/send")
+def batch_send(batch_id: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    _batch_call(lambda: batch_svc.send(db, b, staff.id, staff.email))
+    return batch_get(batch_id, staff, db)
+
+
+@router.post("/partner-batches/{batch_id}/cancel")
+def batch_cancel(batch_id: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    _batch_call(lambda: batch_svc.cancel(db, b, staff.email))
+    return batch_get(batch_id, staff, db)
+
+
+@router.post("/partner-batches/{batch_id}/confirm")
+def batch_confirm(batch_id: int, body: dict, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    count = _pence(body.get("count"), "count")
+    _batch_call(lambda: batch_svc.confirm(db, b, count, staff.email))
+    return batch_get(batch_id, staff, db)
+
+
+@router.post("/partner-batches/{batch_id}/email")
+def batch_email(batch_id: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    from app.services import mailer
+    b = _batch(db, batch_id)
+    try:
+        to = _batch_call(lambda: batch_svc.email_manifest(db, b, staff.email))
+    except mailer.MailError as e:
+        raise HTTPException(502, f"The email didn't send: {e}")
+    return batch_get(batch_id, staff, db) | {"emailed_to": to}
+
+
+@router.post("/partner-batches/{batch_id}/scan-back")
+def batch_scan_back(batch_id: int, body: dict, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    _batch_call(lambda: batch_svc.scan_back(db, b, str(body.get("tag") or ""), staff.id, staff.name))
+    return batch_get(batch_id, staff, db)
+
+
+@router.post("/partner-batches/{batch_id}/items/{item_id}/refuse")
+def batch_refuse(batch_id: int, item_id: int, body: dict, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    _batch_call(lambda: batch_svc.reject(db, b, item_id, str(body.get("reason") or ""), staff.id, staff.name))
+    return batch_get(batch_id, staff, db)
+
+
+@router.post("/partner-batches/{batch_id}/items/{item_id}/check")
+def batch_check(batch_id: int, item_id: int, body: dict, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    item = _batch_call(lambda: batch_svc._item(b, item_id))
+    _batch_call(lambda: batch_svc.check(db, item, bool(body.get("passed")), staff.id, staff.name,
+                                        str(body.get("note") or ""), body.get("partner_fault", True) is not False))
+    return batch_get(batch_id, staff, db)
+
+
+@router.post("/partner-batches/{batch_id}/items/{item_id}/incident", status_code=201)
+def batch_incident(batch_id: int, item_id: int, body: dict, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    b = _batch(db, batch_id)
+    item = _batch_call(lambda: batch_svc._item(b, item_id))
+    credit = _pence(body.get("credit_pence"), "credit") if _is_admin(staff) else None
+    _batch_call(lambda: batch_svc.report_incident(db, b.partner, item, str(body.get("kind") or ""),
+                                                  str(body.get("description") or ""), credit, staff.id, staff.email))
+    return batch_get(batch_id, staff, db)
+
+
+@router.put("/partner-incidents/{incident_id}")
+def incident_update(incident_id: int, body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    inc = db.get(PartnerIncident, incident_id)
+    if not inc:
+        raise HTTPException(404, "Incident not found.")
+    _batch_call(lambda: batch_svc.update_incident(db, inc, body, staff.email))
+    return batch_svc.describe_incident(inc, True)
 
 
 @router.get("/profit")
