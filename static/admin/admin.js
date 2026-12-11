@@ -2502,7 +2502,7 @@
 
   async function viewJourney() {
     const c = shell("journey", "Customer journey");
-    const J = await api("GET", "/api/staff/journey");
+    const [J, E] = await Promise.all([api("GET", "/api/staff/journey"), api("GET", "/api/staff/journey/emails")]);
     const F = J.feedback, S = J.settings, isAdmin = me.role === "admin";
     const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
     const when = (iso) => iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
@@ -2522,6 +2522,13 @@
             <td><a class="link" href="#/clients/${r.client_id}">${esc(r.client)}</a></td><td title="${r.score} out of 5">${stars(r.score)}</td><td>${esc(r.note || "")}</td></tr>`).join("")}
         </tbody></table></div>` : `<p class="muted">No answers yet.</p>`}
       </section>
+      <section class="panel"><h2>Emails</h2>
+        <p class="small muted">The emails clients get along the way. Open one to change its wording and see how it looks.</p>
+        <div class="table-wrap"><table><thead><tr><th>Email</th><th>Sent</th><th></th></tr></thead><tbody>
+          ${E.emails.map((m) => `<tr><td><a class="link" href="#/journey/emails/${m.key}">${esc(m.name)}</a>${m.edited ? ` <span class="pill">Edited</span>` : ""}</td>
+            <td class="muted">${esc(m.when)}</td><td><a class="btn sm" href="#/journey/emails/${m.key}">${isAdmin ? "Edit" : "View"}</a></td></tr>`).join("")}
+        </tbody></table></div>
+      </section>
       <section class="panel"><h2>Settings</h2>
         <form id="journey-settings" class="stack">
           <div class="row">
@@ -2539,6 +2546,71 @@
       act(() => api("PUT", "/api/staff/journey/settings", { founding_cap: Number(f.founding_cap.value),
         friend_credit_pence: Math.round(Number(f.friend.value) * 100), inviter_credit_pence: Math.round(Number(f.inviter.value) * 100) }), "Saved")();
     });
+  }
+
+  async function viewJourneyEmail(key) {
+    const m = await api("GET", `/api/staff/journey/emails/${encodeURIComponent(key)}`);
+    const isAdmin = me.role === "admin";
+    const c = shell("journey", m.name);
+    const dis = isAdmin ? "" : "disabled";
+    const input = (f) => f.kind === "text"
+      ? `<textarea name="${f.key}" rows="${Math.min(8, Math.max(3, Math.ceil(f.value.length / 70)))}" ${dis}>${esc(f.value)}</textarea>`
+      : `<input name="${f.key}" value="${esc(f.value)}" maxlength="${f.kind === "button" ? 40 : 150}" ${dis}>`;
+    const fillIns = m.fill_ins.length ? `Fill-ins you can use: ${m.fill_ins.map((n) => `<code>{${esc(n)}}</code>`).join(" ")}. ` : "";
+    c.innerHTML = `
+      <p><a class="link" href="#/journey">← Customer journey</a></p>
+      <div class="email-editor">
+        <form id="email-form" class="panel stack">
+          <p class="small muted"><strong>Sent:</strong> ${esc(m.when)}.</p>
+          <p class="small muted">${fillIns}The greeting ("Hello Leo,"), button links, signature and footer are added for you.
+            ${m.note ? esc(m.note) + " " : ""}${m.extra.length ? `Also added automatically: ${m.extra.map(esc).join("; ").toLowerCase()}.` : ""}</p>
+          ${m.fields.map((f) => `<label>${esc(f.label)}${f.only ? ` <span class="muted small">(${esc(f.only).toLowerCase()})</span>` : ""}${input(f)}</label>`).join("")}
+          <p id="email-error" class="error" hidden></p>
+          <div class="row">
+            ${isAdmin ? `<button class="btn primary" type="submit">Save</button>` : ""}
+            <button class="btn" type="button" id="email-test">Send me a test</button>
+            ${isAdmin ? `<button class="btn ghost" type="button" id="email-reset" ${m.edited ? "" : "disabled"}>Reset to default</button>` : ""}
+          </div>
+          <p class="small muted">Tests go to ${esc(m.send_to || "your email")}, with sample details (Leo, order LV-7Q2K).</p>
+        </form>
+        <section class="panel stack email-preview-panel">
+          <h2>Preview</h2>
+          <p class="small"><span class="muted">Subject:</span> <strong id="email-subject"></strong></p>
+          <iframe id="email-preview" title="Email preview" sandbox="allow-same-origin"></iframe>
+        </section>
+      </div>`;
+    const form = c.querySelector("#email-form"), err = c.querySelector("#email-error");
+    const fields = () => Object.fromEntries(m.fields.map((f) => [f.key, form[f.key].value]));
+    let timer = null, seq = 0;
+    const refresh = async () => {
+      const mine = ++seq;
+      try {
+        const r = await api("POST", `/api/staff/journey/emails/${key}/preview`, { fields: fields() });
+        if (mine !== seq) return;
+        err.hidden = true;
+        c.querySelector("#email-subject").textContent = r.subject;
+        const frame = c.querySelector("#email-preview");
+        frame.srcdoc = r.html;
+        frame.onload = () => { try { frame.style.height = frame.contentDocument.documentElement.scrollHeight + "px"; } catch (_) { /* keep the default height */ } };
+      } catch (e) {
+        if (mine !== seq) return;
+        err.textContent = e.message; err.hidden = false;
+      }
+    };
+    form.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(refresh, 350); });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      act(() => api("PUT", `/api/staff/journey/emails/${key}`, { fields: fields() }), "Saved. The next emails use this wording.")();
+    });
+    c.querySelector("#email-test").addEventListener("click", async () => {
+      // Not act(): that reloads the page, which would throw away unsaved wording.
+      try { const r = await api("POST", `/api/staff/journey/emails/${key}/test`, { fields: fields() }); toast(`Test sent to ${r.sent_to}.`); }
+      catch (e) { if (e.message !== "Signed out") toast(e.message, true); }
+    });
+    const resetBtn = c.querySelector("#email-reset");
+    if (resetBtn) resetBtn.addEventListener("click", () =>
+      act(() => api("DELETE", `/api/staff/journey/emails/${key}`), "Back to the original wording.")());
+    refresh();
   }
 
   async function viewProfit() {
@@ -2669,6 +2741,7 @@
       else if (parts[0] === "journal") await viewJournal(params);
       else if (parts[0] === "settings") await viewSettings(params);
       else if (parts[0] === "profit") await viewProfit();
+      else if (parts[0] === "journey" && parts[1] === "emails" && parts[2]) await viewJourneyEmail(parts[2]);
       else if (parts[0] === "journey") await viewJourney();
       else await viewToday(params);
     } catch (e) {

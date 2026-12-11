@@ -1849,6 +1849,78 @@ def journey_settings(body: dict, staff: StaffUser = Depends(admin_only), db: Ses
         raise HTTPException(400, "Use whole numbers.")
 
 
+def _email_key(key: str) -> str:
+    from app.services import email_copy
+    if key not in email_copy.EMAILS:
+        raise HTTPException(404, "No such email.")
+    return key
+
+
+def _edits(body: dict | None) -> dict:
+    fields = (body or {}).get("fields") or {}
+    return {str(k): str(v) for k, v in fields.items()} if isinstance(fields, dict) else {}
+
+
+@router.get("/journey/emails")
+def journey_emails(staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    """The journey emails, with their wording (default or edited), for Admin → Journey → Emails."""
+    from app.services import email_copy
+    return {"emails": email_copy.catalogue(db), "send_to": staff.email}
+
+
+@router.get("/journey/emails/{key}")
+def journey_email(key: str, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    from app.services import email_copy
+    return email_copy.describe(db, _email_key(key)) | {"send_to": staff.email}
+
+
+@router.post("/journey/emails/{key}/preview")
+def journey_email_preview(key: str, body: dict | None = None, staff: StaffUser = Depends(ops),
+                          db: Session = Depends(get_db)):
+    """The email as a client would see it, with sample details, using the unsaved wording in the form."""
+    from app.services import email_copy
+    key = _email_key(key)
+    try:
+        edits = email_copy.check(key, _edits(body))
+    except email_copy.CopyError as e:
+        raise HTTPException(400, str(e))
+    subject, _, html = email_copy.sample(db, key, edits)
+    return {"subject": subject, "html": html}
+
+
+@router.put("/journey/emails/{key}")
+def journey_email_save(key: str, body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import email_copy
+    try:
+        return email_copy.save(db, _email_key(key), _edits(body))
+    except email_copy.CopyError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.delete("/journey/emails/{key}")
+def journey_email_reset(key: str, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import email_copy
+    return email_copy.reset(db, _email_key(key))
+
+
+@router.post("/journey/emails/{key}/test")
+def journey_email_test(key: str, body: dict | None = None, staff: StaffUser = Depends(ops),
+                       db: Session = Depends(get_db)):
+    """Send the previewed email (sample details, unsaved wording) to the signed-in staff member only."""
+    from app.services import email_copy
+    key = _email_key(key)
+    try:
+        edits = email_copy.check(key, _edits(body))
+    except email_copy.CopyError as e:
+        raise HTTPException(400, str(e))
+    subject, text, html = email_copy.sample(db, key, edits)
+    try:
+        mailer.send(staff.email, f"[Test] {subject}", text, html=html, raise_errors=True)
+    except mailer.MailError as e:
+        raise HTTPException(502, str(e))
+    return {"sent_to": staff.email}
+
+
 @router.get("/profit")
 def profit_overview(staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
     from app.services import profit

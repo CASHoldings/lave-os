@@ -290,7 +290,7 @@ def handle_webhook(db: Session, payload: bytes, signature: str | None) -> str:
             if m.status == MembershipStatus.active and not was_active:
                 from app.services import journey, notices
                 founding = journey.make_founding(db, m)
-                notices.welcome_member(client, m.plan.value, founding)
+                notices.welcome_member(client, m.plan.value, founding, db=db)
 
     db.add(ProcessedWebhook(event_id=event.id))
     db.commit()

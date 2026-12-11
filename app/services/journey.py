@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models import (Client, ClientNudge, Membership, MembershipPlan, MembershipStatus, Order, OrderEvent,
                         OrderFeedback, OrderStatus)
-from app.services import letters
+from app.services import email_copy, letters
 from app.services.clock import local_now
 
 log = logging.getLogger("lave.journey")
@@ -154,11 +154,9 @@ def reward_referrals(db: Session) -> int:
             add_credit(db, friend, s["friend_credit_pence"], f"Welcome from {inviter.first_name or 'a LAVE member'}",
                        by="referral")
             _mark(db, friend.id, "referral-welcome")
-            letters.send(friend.email, f"{inviter.first_name or 'A friend'} invited you to LAVE", friend.first_name, [
-                f"{inviter.first_name or 'A LAVE member'} thought you'd like LAVE, so there's {pounds(s['friend_credit_pence'])} "
-                "of credit on your account towards your first collection.",
-                letters.Button("Book your first collection", f"{_site()}/book/"),
-            ], letters.SOON)
+            email_copy.send(db, "referral_friend", friend.email, friend.first_name,
+                            {"inviter": inviter.first_name or "A LAVE member", "credit": pounds(s["friend_credit_pence"])},
+                            {"button": f"{_site()}/book/"})
             done += 1
         if friend.referral_rewarded_at:
             continue
@@ -170,11 +168,9 @@ def reward_referrals(db: Session) -> int:
                            by="referral")
             db.commit()
             if inviter.email and s["inviter_credit_pence"]:
-                letters.send(inviter.email, "Thank you for introducing a friend to LAVE", inviter.first_name, [
-                    f"{friend.first_name or 'Your friend'} has had their first LAVE collection. As a thank you, there's "
-                    f"{pounds(s['inviter_credit_pence'])} of credit on your account, towards an extra bag or a repair.",
-                    letters.Button("Invite someone else", f"{_site()}/account/"),
-                ])
+                email_copy.send(db, "referral_thanks", inviter.email, inviter.first_name,
+                                {"friend": friend.first_name or "Your friend", "credit": pounds(s["inviter_credit_pence"])},
+                                {"button": f"{_site()}/account/"})
             done += 1
     return done
 
@@ -206,12 +202,8 @@ def ask_feedback(db: Session, now: datetime | None = None) -> int:
         db.add(fb)
         db.commit()
         db.refresh(fb)
-        letters.send(order.client.email, "How did we do?", order.client.first_name, [
-            f"Your pieces from order {order.ref} came home yesterday. How did we do? "
-            "Pick a score out of 5; one click is all it takes.",
-            letters.Rating([(str(n), feedback_url(fb, n)) for n in range(5, 0, -1)]),
-            "If anything wasn't right, tell us and we'll put it right.",
-        ])
+        email_copy.send(db, "feedback", order.client.email, order.client.first_name, {"order_ref": order.ref}, {},
+                        extra={"intro": [letters.Rating([(str(n), feedback_url(fb, n)) for n in range(5, 0, -1)])]})
         sent += 1
     return sent
 
@@ -257,12 +249,14 @@ def unsubscribe_url(client: Client) -> str:
     return f"{_site()}/emails/off/{client.id}/{unsubscribe_token(client)}/"
 
 
-def _nudge(db: Session, client: Client, kind: str, period: str, subject: str, blocks: list) -> bool:
+def _nudge(db: Session, client: Client, kind: str, period: str, email: str, values: dict, button_url: str,
+           event: list | None = None) -> bool:
     if client.nudges_off or not client.email or client.deleted_at or _sent(db, client.id, kind, period):
         return False
     _mark(db, client.id, kind, period)
-    letters.send(client.email, subject, client.first_name, [
-        *blocks, f"Prefer not to get notes like this? Stop them here: {unsubscribe_url(client)}"])
+    email_copy.send(db, email, client.email, client.first_name, values, {"button": button_url}, extra={
+        "intro": event or [],
+        "button": [f"Prefer not to get notes like this? Stop them here: {unsubscribe_url(client)}"]})
     return True
 
 
@@ -296,10 +290,8 @@ def allowance_nudges(db: Session, now: datetime | None = None) -> int:
     for m in db.scalars(select(Membership).where(Membership.status == MembershipStatus.active)):
         if not m.is_active or _orders_between(db, m.client_id, start, now + timedelta(days=1)):
             continue
-        if _nudge(db, m.client, "allowance", period, "Your LAVE collection this month", [
-            f"You haven't booked a collection yet this {now.strftime('%B')}, and your {m.plan.value.title()} "
-            "allowance is waiting. It doesn't carry over to next month.",
-            letters.Button("Book a collection", f"{_site()}/book/")]):
+        if _nudge(db, m.client, "allowance", period, "allowance",
+                  {"month": now.strftime("%B"), "plan": m.plan.value.title()}, f"{_site()}/book/"):
             sent += 1
     return sent
 
@@ -321,10 +313,7 @@ def upgrade_nudges(db: Session, now: datetime | None = None) -> int:
                                                                        ClientNudge.kind == "upgrade"))
         if recent and recent > now - UPGRADE_EVERY:
             continue
-        if _nudge(db, m.client, "upgrade", now.strftime("%Y-%m"), "A LAVE plan that fits how you use us", [
-            "You've booked with us at least twice a month lately. Elevate includes weekly collection with one-hour "
-            "windows, 2 bags, a repair and a storage box each month, so it may suit you better than Essence.",
-            letters.Button("Compare plans", f"{_site()}/memberships/#compare")]):
+        if _nudge(db, m.client, "upgrade", now.strftime("%Y-%m"), "upgrade", {}, f"{_site()}/memberships/#compare"):
             sent += 1
     return sent
 
@@ -340,11 +329,8 @@ def winback_nudges(db: Session, now: datetime | None = None) -> int:
         for days in WINBACK_DAYS:
             # Only the step that's due now: a membership that ended long before this was built gets nothing.
             if ended <= now - timedelta(days=days) and ended > now - timedelta(days=days + 7):
-                if _nudge(db, m.client, f"winback-{days}", "", "We've missed caring for your wardrobe", [
-                    "It's been a little while since your LAVE membership ended, and we'd love to look after your "
-                    "pieces again. Your Wardrobe and care preferences are still here, so picking up takes a minute.",
-                    *_next_event_line(db),
-                    letters.Button("Come back to LAVE", f"{_site()}/memberships/")]):
+                if _nudge(db, m.client, f"winback-{days}", "", "winback", {}, f"{_site()}/memberships/",
+                          _next_event_line(db)):
                     sent += 1
     quiet_since = now - timedelta(days=QUIET_DAYS)
     last_orders = db.execute(select(Order.client_id, func.max(Order.created_at)).where(Order.status != OrderStatus.cancelled)
@@ -355,11 +341,8 @@ def winback_nudges(db: Session, now: datetime | None = None) -> int:
         client = db.get(Client, client_id)
         if client.membership and client.membership.status == MembershipStatus.active:
             continue
-        if _nudge(db, client, "quiet", last.strftime("%Y-%m-%d"), "Your LAVE Wardrobe is waiting", [
-            "It's been two months since your last LAVE collection. Everything we've cared for is in your Wardrobe, "
-            "so you can book the same pieces again in a couple of taps.",
-            *_next_event_line(db),
-            letters.Button("Book these again", f"{_site()}/account/wardrobe/")]):
+        if _nudge(db, client, "quiet", last.strftime("%Y-%m-%d"), "quiet", {}, f"{_site()}/account/wardrobe/",
+                  _next_event_line(db)):
             sent += 1
     return sent
 
