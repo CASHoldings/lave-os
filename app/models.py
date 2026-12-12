@@ -13,6 +13,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -1172,3 +1173,35 @@ class PartnerStatement(Timestamped, Base):
     partner: Mapped[Partner] = relationship()
     items: Mapped[list["PartnerItem"]] = relationship(order_by="PartnerItem.back_at", foreign_keys="PartnerItem.statement_id")
     credits: Mapped[list["PartnerIncident"]] = relationship(order_by="PartnerIncident.id", foreign_keys="PartnerIncident.statement_id")
+
+
+class PlanVersion(Base):
+    """A saved version of the business plan (Admin → Plan vs actual): the model's drivers and the green/amber/red
+    bands. Exactly one is live; every comparison, and Profitability's cost figures, use it. Saving makes a new version."""
+    __tablename__ = "plan_versions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[int] = mapped_column(Integer, unique=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    drivers: Mapped[dict] = mapped_column(JSON, default=dict)
+    bands: Mapped[dict] = mapped_column(JSON, default=dict)
+    note: Mapped[str] = mapped_column(Text, default="")
+    live: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_by: Mapped[str] = mapped_column(String(120), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class PlanWatch(Base):
+    """A threshold on one number (services/plan.py METRICS). Checked daily; an email when it is crossed and when it
+    recovers, never every day in between."""
+    __tablename__ = "plan_watches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    metric: Mapped[str] = mapped_column(String(40))
+    op: Mapped[str] = mapped_column(String(2))          # "<" or ">"
+    threshold: Mapped[float] = mapped_column(Float)
+    window: Mapped[str] = mapped_column(String(12))     # "2w", "4w" or "month"
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    crossed: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_value: Mapped[float | None] = mapped_column(Float)
+    checked_on: Mapped[date | None] = mapped_column(Date)
+    changed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    readings: Mapped[list] = mapped_column(JSON, default=list)   # last few [date, value]

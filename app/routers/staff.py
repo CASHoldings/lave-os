@@ -2383,10 +2383,101 @@ def profit_overview(staff: StaffUser = Depends(ops), db: Session = Depends(get_d
 def profit_assumptions(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
     from app.services import profit
     try:
-        profit.save_assumptions(db, body)
+        profit.save_assumptions(db, body, by=staff.name)
     except (TypeError, ValueError):
         raise HTTPException(400, "Check the figures: whole pence, and percentages as numbers.")
     return profit.overview(db)
+
+
+# Plan vs actual ---------------------------------------------------------------------------------------------------
+
+
+def _plan_call(fn):
+    from app.services import plan
+    try:
+        return fn()
+    except plan.PlanError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.get("/plan")
+def plan_overview(staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import plan
+    return plan.overview(db)
+
+
+@router.post("/plan/versions")
+def plan_new_version(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import plan
+    _plan_call(lambda: plan.save_version(db, body.get("drivers"), body.get("bands"), body.get("name", ""),
+                                         body.get("note", ""), by=staff.name))
+    return plan.overview(db)
+
+
+@router.post("/plan/versions/{version_id}/live")
+def plan_make_live(version_id: int, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import plan
+    _plan_call(lambda: plan.make_live(db, version_id))
+    return plan.overview(db)
+
+
+@router.post("/plan/watches")
+def plan_add_watch(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import plan
+    _plan_call(lambda: plan.save_watch(db, body))
+    return plan.overview(db)
+
+
+@router.put("/plan/watches/{watch_id}")
+def plan_edit_watch(watch_id: int, body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.models import PlanWatch
+    from app.services import plan
+    w = db.get(PlanWatch, watch_id)
+    if not w:
+        raise HTTPException(404, "That watch doesn't exist.")
+    _plan_call(lambda: plan.save_watch(db, {**plan.describe_watch(w), **body}, w))
+    return plan.overview(db)
+
+
+@router.delete("/plan/watches/{watch_id}")
+def plan_delete_watch(watch_id: int, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.models import PlanWatch
+    from app.services import plan
+    w = db.get(PlanWatch, watch_id)
+    if w:
+        db.delete(w)
+        db.commit()
+    return plan.overview(db)
+
+
+@router.post("/plan/watches/check")
+def plan_check_now(staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    """Check every watch now (normally once a day), so a new threshold can be tried straight away."""
+    from app.models import PlanWatch
+    from app.services import plan
+    for w in db.scalars(select(PlanWatch)):
+        w.checked_on = None
+    db.commit()
+    sent = plan.check_watches(db)
+    return {**plan.overview(db), "sent": sent}
+
+
+@router.put("/plan/gate")
+def plan_gate_tick(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import plan
+    _plan_call(lambda: plan.tick_gate(db, body.get("key", ""), bool(body.get("done")), staff.name))
+    return plan.overview(db)
+
+
+@router.put("/plan/alert-to")
+def plan_alert_to(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import plan, shop
+    value = ", ".join(a.strip() for a in str(body.get("alert_to", "")).replace(";", ",").split(",") if a.strip())
+    if any("@" not in a for a in value.split(", ") if a):
+        raise HTTPException(400, "Check the email addresses: separate them with commas.")
+    shop.set_setting(db, plan.ALERT_TO_KEY, value)
+    db.commit()
+    return plan.overview(db)
 
 
 @router.get("/area")

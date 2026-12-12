@@ -205,7 +205,7 @@
 
   function shell(active, title, actionsHtml = "") {
     const isOps = me.role !== "driver";
-    const links = [["today", "Today"], ...(isOps ? [["orders", "Orders"], ["clients", "Clients"], ["vault", "Vault"], ["partners", "Partners"], ["shop", "Shop"], ...(me.role === "admin" ? [["products", "Products"]] : []), ["journal", "Journal"], ["website", "Website"], ["journey", "Journey"], ["profit", "Profitability"], ["settings", "Settings"]] : [])];
+    const links = [["today", "Today"], ...(isOps ? [["orders", "Orders"], ["clients", "Clients"], ["vault", "Vault"], ["partners", "Partners"], ["shop", "Shop"], ...(me.role === "admin" ? [["products", "Products"]] : []), ["journal", "Journal"], ["website", "Website"], ["journey", "Journey"], ["profit", "Profitability"], ...(me.role === "admin" ? [["plan", "Plan vs actual"]] : []), ["settings", "Settings"]] : [])];
     app.innerHTML = `<div class="shell">
       <aside class="side">
         <div class="brand">LAVE<small>Atelier OS</small></div>
@@ -3200,7 +3200,7 @@
       ${ROUTE_DAY_NOTE}
 
       <form id="assumptions" class="panel stack"><h2>Cost figures</h2>
-        <p class="small muted">Your estimates. Change them as real costs come in; everything on this page follows.</p>
+        <p class="small muted">These come from the live plan${isAdmin ? ' (<a class="link" href="#/plan">Plan vs actual</a>)' : ""}. Saving here makes a new plan version, so the two never disagree.</p>
         <div class="form-grid">
           <label>Item margin after cleaning (%)<input name="margin_pct" type="number" min="0" max="100" value="${a.margin_pct}" ${isAdmin ? "" : "disabled"}></label>
           <label>Route day: driver and van hire (£)<input name="route_day_pence" data-pence value="${(a.route_day_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
@@ -3230,6 +3230,151 @@
       e.target.querySelectorAll("input").forEach((i) => { body[i.name] = i.dataset.pence !== undefined ? toPence(i.value) : Number(i.value); });
       return api("PUT", "/api/staff/profit/assumptions", body);
     }, "Figures saved"));
+  }
+
+  /* Plan vs actual (admins): the live plan version against what LAVE OS records, the launch gate and the watchlist. */
+
+  async function viewPlan(params) {
+    const c = shell("plan", "Plan vs actual");
+    if (me.role !== "admin") { c.innerHTML = `<p class="muted">Only admins see the plan.</p>`; return; }
+    const P = await api("GET", "/api/staff/plan");
+    const L = P.live, d = L.drivers, G = P.gate;
+    const mode = params.get("view") === "monthly" ? "monthly" : "weekly";
+    const signed = (p) => (p < 0 ? "−" : "") + money(Math.abs(p));
+    const fmt = (unit, v) => v == null ? "–" : unit === "pence" ? signed(Math.round(v)) : unit === "pct" ? `${+(+v).toFixed(1)}%` : `${+(+v).toFixed(1)}`;
+    const RAG = { green: "pill ok", amber: "pill warn", red: "pill err" };
+    const ragCell = (unit, x) => x.actual == null ? `<span class="muted">–</span>` : x.rag ? `<span class="${RAG[x.rag]}">${fmt(unit, x.actual)}</span>` : fmt(unit, x.actual);
+    const when = (iso) => iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+    const rows = P.compare[mode];
+    const periods = rows[0].periods;
+    const gateRow = (p, s) => `<tr><td>${esc(p.label)}</td>
+      <td class="num">${fmt(p.unit, p.value)}</td><td class="num">${fmt(s.unit, s.value)}</td><td class="num">${fmt(p.unit, p.needs)}</td>
+      <td>${s.met ? `<span class="pill ok">Met</span>` : `<span class="pill err">Not met</span>`}</td></tr>`;
+    const groups = [...new Set(P.drivers.map((x) => x.group))];
+    const driverInput = (x) => {
+      const v = d[x.key];
+      if (x.unit === "month") return `<label>${esc(x.label)}<input name="${x.key}" data-unit="month" type="month" value="${esc(v)}"></label>`;
+      if (x.unit === "pence") return `<label>${esc(x.label)} (£)<input name="${x.key}" data-unit="pence" value="${(v / 100).toFixed(2)}"></label>`;
+      return `<label>${esc(x.label)}${x.unit === "pct" ? " (%)" : ""}<input name="${x.key}" data-unit="${x.unit}" type="number" step="any" min="0" value="${v}"></label>`;
+    };
+    const B = L.bands;
+    const bandInput = (k) => {
+      const m = P.metrics.find((x) => x.key === k), b = B[k], pence = m.unit === "pence";
+      const show = (v) => pence ? (v / 100).toFixed(2) : v;
+      return `<fieldset class="form-grid"><legend>${esc(m.label)}${pence ? " (£)" : m.unit === "pct" ? " (%)" : ""}, ${b.better === "higher" ? "higher is better" : "lower is better"}</legend>
+        <label>Green ${b.better === "higher" ? "from" : "up to"}<input name="${k}.green" data-pence="${pence ? 1 : ""}" value="${show(b.green)}"></label>
+        <label>Amber ${b.better === "higher" ? "from" : "up to"}<input name="${k}.amber" data-pence="${pence ? 1 : ""}" value="${show(b.amber)}"></label></fieldset>`;
+    };
+    const months = P.months;
+    const monthRow = (label, fn, unit = "pence") => `<tr><td>${label}</td>${months.map((m) => `<td class="num">${fmt(unit, fn(m))}</td>`).join("")}<td class="num"><strong>${unit === "pence" ? fmt(unit, months.reduce((n, m) => n + fn(m), 0)) : ""}</strong></td></tr>`;
+    const metricOptions = (sel) => P.metrics.map((m) => `<option value="${m.key}" ${m.key === sel ? "selected" : ""}>${esc(m.label)}</option>`).join("");
+    const windowOptions = (sel) => Object.entries(P.windows).map(([k, l]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(l)}</option>`).join("");
+    const unitOf = (k) => P.metrics.find((m) => m.key === k)?.unit;
+    const thresholdShown = (w) => unitOf(w.metric) === "pence" ? (w.threshold / 100).toFixed(2) : w.threshold;
+
+    c.innerHTML = `
+      <p class="small muted">Measured against <strong>${esc(L.name)}</strong>, saved ${when(L.created_at)}${L.created_by ? ` by ${esc(L.created_by)}` : ""}.
+        The plan starts ${new Date(P.compare.plan_starts).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}. The Google Sheet is for trying scenarios; this is the plan LAVE is measured against.</p>
+
+      <section class="panel stack"><h2>Launch gate: ${G.met} of 4 met${G.ready ? ", ready to launch" : ""}</h2>
+        <p class="small muted">DOM-001's four gates. "As signed" works month one out with the ${G.members_signed.total} paying members signed so far
+          (${G.members_signed.essence} Essence, ${G.members_signed.elevate} Elevate, ${G.members_signed.eclat} Éclat), against the plan's ${G.members_planned.total}.
+          Founding places: ${G.founding.taken} of ${G.founding.cap} taken; pre-sale target ${G.presale_target}.</p>
+        <div class="table-wrap"><table><thead><tr><th>Gate</th><th class="num">Plan, month one</th><th class="num">As signed</th><th class="num">Needs</th><th>As signed</th></tr></thead>
+          <tbody>${G.plan.map((p, i) => gateRow(p, G.signed[i])).join("")}</tbody></table></div>
+        <h3>Operations ready</h3>
+        <div class="stack">${G.items.map((i) => `<label class="check"><input type="checkbox" data-gate="${i.key}" ${i.done ? "checked" : ""}> ${esc(i.label)}
+          ${i.done && i.by ? `<span class="small muted">ticked by ${esc(i.by)}, ${when(i.at)}</span>` : ""}${i.hint ? ` <span class="small muted">${esc(i.hint)}</span>` : ""}</label>`).join("")}</div>
+      </section>
+
+      <section class="panel stack"><h2>Plan vs actual</h2>
+        <div class="row"><a class="btn sm ${mode === "weekly" ? "primary" : ""}" href="#/plan?view=weekly">Week by week</a>
+          <a class="btn sm ${mode === "monthly" ? "primary" : ""}" href="#/plan?view=monthly">Month by month</a></div>
+        <div class="table-wrap"><table><thead><tr><th>Number</th><th class="num">Plan</th>${periods.map((x) => `<th class="num">${esc(x.label)}${x.current ? "<br><span class=\"small muted\">so far</span>" : ""}</th>`).join("")}</tr></thead>
+          <tbody>${rows.map((r) => { const last = r.periods[r.periods.length - 1]; const planShown = last.plan ?? r.periods.map((x) => x.plan).filter((v) => v != null).pop();
+            return `<tr><td>${esc(r.label)}</td><td class="num muted">${fmt(r.unit, planShown)}</td>${r.periods.map((x) => `<td class="num" title="Plan ${fmt(r.unit, x.plan)}">${ragCell(r.unit, x)}</td>`).join("")}</tr>`; }).join("")}</tbody></table></div>
+        <p class="small muted">Green is on plan, amber is worth watching, red needs action. Hover a figure to see its plan.
+          Members, new members and orders are counted against the plan's month (a week is the month × 12 ÷ 52), so they show no colour before the plan starts.
+          "Members who booked" stands in for allowance use until bag-by-bag use is recorded; the plan assumes ${d.allowance_use_pct}% use.
+          Operating profit is an estimate: membership allowances at the plan's cost, business accounts left out.</p>
+      </section>
+
+      <section class="panel stack"><h2>Watchlist</h2>
+        <p class="small muted">Checked every morning. An email goes to ${P.alert_recipients.map(esc).join(" and ")} when a number crosses its threshold, and again when it recovers. Never every day in between.</p>
+        <div class="table-wrap"><table><thead><tr><th>On</th><th>Number</th><th>Alert when</th><th>Over</th><th class="num">Last reading</th><th>State</th><th></th></tr></thead>
+          <tbody>${P.watches.map((w) => `<tr data-watch="${w.id}">
+            <td><input type="checkbox" name="active" ${w.active ? "checked" : ""}></td>
+            <td><select name="metric">${metricOptions(w.metric)}</select></td>
+            <td class="row"><select name="op"><option value="<" ${w.op === "<" ? "selected" : ""}>under</option><option value=">" ${w.op === ">" ? "selected" : ""}>over</option></select>
+              <input name="threshold" size="7" value="${thresholdShown(w)}"></td>
+            <td><select name="window">${windowOptions(w.window)}</select></td>
+            <td class="num">${fmt(w.unit, w.last_value)}${w.checked_on ? `<br><span class="small muted">${when(w.checked_on)}</span>` : ""}</td>
+            <td>${!w.active ? `<span class="pill">Off</span>` : w.crossed ? `<span class="pill err">Crossed</span>` : w.checked_on && w.last_value == null ? `<span class="pill">No data yet</span>` : w.checked_on ? `<span class="pill ok">OK</span>` : `<span class="pill">Not checked</span>`}</td>
+            <td class="row"><button class="btn sm" data-save>Save</button><button class="btn sm danger" data-delete>Remove</button></td></tr>`).join("")}</tbody></table></div>
+        <form id="watch-add" class="row"><select name="metric">${metricOptions("")}</select>
+          <select name="op"><option value="<">under</option><option value=">">over</option></select><input name="threshold" size="7" placeholder="Threshold" required>
+          <select name="window">${windowOptions("4w")}</select><button class="btn sm">Add a watch</button>
+          <button class="btn sm" type="button" id="watch-check">Check all now</button></form>
+        <form id="alert-to" class="row"><label>Also email<input name="alert_to" size="40" value="${esc(P.alert_to)}"></label><button class="btn sm">Save</button></form>
+        <p class="small muted">Money thresholds are in pounds; shares in %.</p>
+      </section>
+
+      <section class="panel"><h2>The plan's twelve months</h2><div class="table-wrap"><table>
+        <thead><tr><th></th>${months.map((m) => `<th class="num">${esc(m.label)}</th>`).join("")}<th class="num">Year</th></tr></thead>
+        <tbody>
+          ${monthRow("Members", (m) => m.members.total, "num")}
+          ${monthRow("Orders", (m) => m.orders, "num")}
+          ${monthRow("Total contribution", (m) => m.contribution_pence)}
+          ${monthRow("Route cost", (m) => m.route_cost_pence)}
+          ${monthRow("One-hour windows", (m) => m.one_hour_cost_pence)}
+          ${monthRow("Fixed costs", (m) => -m.fixed_pence)}
+          ${monthRow("<strong>Operating profit</strong>", (m) => m.operating_profit_pence)}
+          ${monthRow("Closing cash", (m) => m.closing_cash_pence)}
+        </tbody></table></div></section>
+
+      <form id="plan-form" class="panel stack"><h2>Plan figures</h2>
+        <p class="small muted">Saving makes a new version and measures against it from then on; earlier versions stay below. Profitability's cost figures come from here too.</p>
+        ${groups.map((g) => `<fieldset class="form-grid"><legend>${esc(g)}</legend>${P.drivers.filter((x) => x.group === g).map(driverInput).join("")}</fieldset>`).join("")}
+        <h3>Green, amber and red</h3>
+        ${Object.keys(B).filter((k) => typeof B[k] === "object").map(bandInput).join("")}
+        <label>Members, new members and orders: amber within (% below plan)<input name="count_tolerance_pct" type="number" step="any" min="0" value="${B.count_tolerance_pct}"></label>
+        <div class="form-grid"><label>Version name<input name="name" placeholder="Plan v${P.versions[0].number + 1}"></label><label>What changed<input name="note"></label></div>
+        <div><button class="btn primary">Save as a new version</button></div>
+      </form>
+
+      <section class="panel"><h2>Versions</h2><div class="table-wrap"><table><thead><tr><th>Version</th><th>Saved</th><th>By</th><th>Note</th><th></th></tr></thead>
+        <tbody>${P.versions.map((v) => `<tr><td>${esc(v.name)}${v.live ? ` <span class="pill ok">Live</span>` : ""}</td><td>${when(v.created_at)}</td><td>${esc(v.created_by)}</td>
+          <td class="small">${esc(v.note)}</td><td>${v.live ? "" : `<button class="btn sm" data-live="${v.id}">Make live</button>`}</td></tr>`).join("")}</tbody></table></div></section>`;
+
+    c.querySelectorAll("[data-gate]").forEach((box) => box.addEventListener("change",
+      act(() => api("PUT", "/api/staff/plan/gate", { key: box.dataset.gate, done: box.checked }), "Saved")));
+    const watchBody = (el) => {
+      const metric = el.querySelector("[name=metric]").value, raw = el.querySelector("[name=threshold]").value;
+      return { metric, op: el.querySelector("[name=op]").value, window: el.querySelector("[name=window]").value,
+        threshold: unitOf(metric) === "pence" ? toPence(raw) : Number(raw), active: el.querySelector("[name=active]")?.checked ?? true };
+    };
+    c.querySelectorAll("tr[data-watch]").forEach((tr) => {
+      tr.querySelector("[data-save]").addEventListener("click", act(() => api("PUT", `/api/staff/plan/watches/${tr.dataset.watch}`, watchBody(tr)), "Watch saved"));
+      tr.querySelector("[data-delete]").addEventListener("click", act(() => api("DELETE", `/api/staff/plan/watches/${tr.dataset.watch}`), "Watch removed"));
+    });
+    c.querySelector("#watch-add").addEventListener("submit", act((e) => { e.preventDefault(); return api("POST", "/api/staff/plan/watches", watchBody(e.target)); }, "Watch added"));
+    c.querySelector("#watch-check").addEventListener("click", act(async () => {
+      const r = await api("POST", "/api/staff/plan/watches/check");
+      toast(r.sent.length ? `${r.sent.length} alert email${r.sent.length === 1 ? "" : "s"} sent` : "Checked: no change since the last emails");
+    }));
+    c.querySelector("#alert-to").addEventListener("submit", act((e) => { e.preventDefault(); return api("PUT", "/api/staff/plan/alert-to", { alert_to: e.target.alert_to.value }); }, "Saved"));
+    c.querySelectorAll("[data-live]").forEach((b) => b.addEventListener("click", act(() => api("POST", `/api/staff/plan/versions/${b.dataset.live}/live`), "That version is live")));
+    c.querySelector("#plan-form").addEventListener("submit", act((e) => {
+      e.preventDefault();
+      const f = e.target, drivers = {}, bands = {};
+      f.querySelectorAll("input[data-unit]").forEach((i) => { drivers[i.name] = i.dataset.unit === "pence" ? toPence(i.value) : i.dataset.unit === "month" ? i.value : Number(i.value); });
+      f.querySelectorAll("input[name*='.']").forEach((i) => {
+        const [k, which] = i.name.split(".");
+        (bands[k] = bands[k] || {})[which] = i.dataset.pence ? toPence(i.value) : Number(i.value);
+      });
+      bands.count_tolerance_pct = Number(f.count_tolerance_pct.value);
+      return api("POST", "/api/staff/plan/versions", { drivers, bands, name: f.name.value, note: f.note.value });
+    }, "New plan version saved"));
   }
 
   /* Router */
@@ -3268,6 +3413,7 @@
       else if (parts[0] === "journal") await viewJournal(params);
       else if (parts[0] === "settings") await viewSettings(params);
       else if (parts[0] === "profit") await viewProfit();
+      else if (parts[0] === "plan") await viewPlan(params);
       else if (parts[0] === "partners" && parts[1] === "statements" && parts[2]) await viewStatement(parts[2]);
       else if (parts[0] === "partners" && parts[1] === "statements") await viewStatements(params);
       else if (parts[0] === "partners" && parts[1] === "batches" && parts[2]) await viewBatch(parts[2]);
