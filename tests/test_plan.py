@@ -135,3 +135,26 @@ def test_only_admins_see_the_plan(api):
 def test_profit_weeks_unchanged_by_the_period_refactor(api, staff_headers):
     weeks = api.get("/api/staff/profit", headers=staff_headers).json()["weeks"]
     assert len(weeks) == profit.WEEKS and set(weeks[0]) >= {"week", "route_days", "jobs_per_route_day", "after_fixed_pence", "current"}
+
+
+def test_try_a_change_saves_nothing(api, staff_headers):
+    base = api.get("/api/staff/plan", headers=staff_headers).json()
+    assert base["sensitivity"]["month_one_profit_pence"] == plan.monthly(plan.DEFAULTS)[0]["operating_profit_pence"]
+    r = api.post("/api/staff/plan/try", headers=staff_headers, json={"changes": {"min_route_days": 9}}).json()
+    assert r["base"]["gate_route_met"] and not r["tried"]["gate_route_met"]
+    assert r["base"]["month_one_profit_pence"] - r["tried"]["month_one_profit_pence"] == 2 * 16500
+    assert r["drivers"] == {"min_route_days": 9.0}
+    # Pre-sale at 120% of plan: 48 founding members.
+    r = api.post("/api/staff/plan/try", headers=staff_headers, json={"changes": {"presale_pct": 120}}).json()
+    assert r["tried"]["members_month_one"] == 48 and r["drivers"]["founding_essence"] == 30
+    assert api.get("/api/staff/plan", headers=staff_headers).json()["live"]["number"] == 1
+
+
+def test_cash_view_and_runway(api, staff_headers):
+    c = api.get("/api/staff/plan", headers=staff_headers).json()["cash"]
+    assert c["runway"] is None and c["last_30"]["fixed_pence"] == -135000
+    c = api.put("/api/staff/plan/bank", headers=staff_headers, json={"pence": 500000, "on": "2026-10-01"}).json()["cash"]
+    r = c["runway"]
+    assert r["balance_pence"] == 500000 and r["fixed_weeks_covered"] == round(500000 / (135000 * 12 / 52), 1)
+    assert r["weeks"] is not None and not r["cash_positive"]
+    assert api.put("/api/staff/plan/bank", headers=staff_headers, json={"pence": "lots"}).status_code == 400

@@ -3271,6 +3271,38 @@
     const windowOptions = (sel) => Object.entries(P.windows).map(([k, l]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(l)}</option>`).join("");
     const unitOf = (k) => P.metrics.find((m) => m.key === k)?.unit;
     const thresholdShown = (w) => unitOf(w.metric) === "pence" ? (w.threshold / 100).toFixed(2) : w.threshold;
+    function sliderText(s, v) { return s.unit === "pence" ? money(Number(v)) : s.unit === "pct" ? `${v}%` : `${v}`; }
+    function monthName(n) { return n == null ? "Not within 12 months" : months[n - 1].label; }
+    function tryRows(b, x) {
+      const row = (label, f) => `<tr><td>${label}</td><td class="num">${f(b)}</td><td class="num"><strong>${f(x)}</strong></td></tr>`;
+      const yes = (v) => v ? `<span class="pill ok">Met</span>` : `<span class="pill err">Not met</span>`;
+      return [row("Month-one operating profit", (s) => signed(s.month_one_profit_pence)), row("Year-one operating profit", (s) => signed(s.year_profit_pence)),
+        row("First month in profit", (s) => monthName(s.first_profitable_month)), row("Cumulative profit turns positive (after kits and acquisition)", (s) => monthName(s.payback_month)),
+        row("Lowest cash in the year", (s) => signed(s.lowest_cash_pence)), row("Cash at month 12", (s) => signed(s.month_twelve_cash_pence)),
+        row("Paid orders per route day, month one", (s) => s.orders_per_route_day ?? "–"), row("Gate 1: committed margin", (s) => yes(s.gate_margin_met)),
+        row("Gate 2: paid orders per route day", (s) => yes(s.gate_route_met))].join("");
+    }
+    function cashHtml(C) {
+      const line = (label, v) => `<tr><td>${label}</td><td class="num">${signed(v || 0)}</td></tr>`;
+      const R = C.runway;
+      return `<div class="stat-tiles">
+          <div class="stat-tile"><strong>${R ? signed(R.balance_pence) : "–"}</strong><span>Bank balance</span><small class="muted">${R ? `on ${when(R.on)}` : "Not entered yet"}</small></div>
+          <div class="stat-tile"><strong class="${R && R.in_90_days_pence < 0 ? "warn-text" : ""}">${R ? signed(R.in_90_days_pence) : "–"}</strong><span>Expected in 90 days</span></div>
+          <div class="stat-tile"><strong>${!R ? "–" : R.cash_positive ? "Cash-positive" : `${R.weeks} weeks`}</strong><span>Runway</span><small class="muted">${R && !R.cash_positive ? `burning ${signed(R.weekly_burn_pence)} a week` : ""}</small></div>
+          <div class="stat-tile"><strong>${R && R.fixed_weeks_covered != null ? R.fixed_weeks_covered + " weeks" : "–"}</strong><span>Fixed costs covered</span></div>
+        </div>
+        <div class="grid-2">
+          <div class="table-wrap"><table><thead><tr><th>Last 30 days</th><th class="num"></th></tr></thead><tbody>
+            ${line("Card payments for orders", C.last_30.orders_pence)}${line("Shop", C.last_30.shop_pence)}${line(`Membership fees (${C.members.total} members)`, C.last_30.membership_pence)}
+            ${line("Partner statements paid", C.last_30.partners_pence)}${line("Route days", C.last_30.routes_pence)}${line("Fixed costs", C.last_30.fixed_pence)}</tbody>
+            <tfoot>${line("<strong>Net</strong>", C.last_30.net_pence)}</tfoot></table></div>
+          <div class="table-wrap"><table><thead><tr><th>Next 90 days (expected)</th><th class="num"></th></tr></thead><tbody>
+            ${line("Membership fees", C.next_90.membership_pence)}${line("Orders", C.next_90.orders_pence)}${line("Shop", C.next_90.shop_pence)}
+            ${line(`Partner statements already open (${C.statements_due.length})`, C.next_90.partners_open_pence)}${line("More partner costs", C.next_90.partners_more_pence)}
+            ${line("Route days", C.next_90.routes_pence)}${line("Fixed costs", C.next_90.fixed_pence)}</tbody>
+            <tfoot>${line("<strong>Net</strong>", C.next_90.net_pence)}</tfoot></table></div>
+        </div>`;
+    }
 
     c.innerHTML = `
       <p class="small muted">Measured against <strong>${esc(L.name)}</strong>, saved ${when(L.created_at)}${L.created_by ? ` by ${esc(L.created_by)}` : ""}.
@@ -3319,6 +3351,22 @@
         <p class="small muted">Money thresholds are in pounds; shares in %.</p>
       </section>
 
+      <section class="panel stack" id="try"><h2>Try a change</h2>
+        <p class="small muted">Move a figure to see what it does to the plan. Nothing is saved unless you choose to.</p>
+        <div class="form-grid">${P.sliders.map((s) => `<label>${esc(s.label)}: <strong data-show="${s.key}">${sliderText(s, s.value)}</strong>
+          <input type="range" data-slider="${s.key}" min="${s.low}" max="${s.high}" step="${s.step}" value="${s.value}" data-start="${s.value}"></label>`).join("")}</div>
+        <div class="table-wrap"><table><thead><tr><th></th><th class="num">Live plan</th><th class="num">With your change</th></tr></thead><tbody id="try-rows">${tryRows(P.sensitivity, P.sensitivity)}</tbody></table></div>
+        <div class="row"><button class="btn sm" type="button" id="try-reset">Reset</button><button class="btn sm primary" type="button" id="try-save" disabled>Save as a new version</button></div>
+      </section>
+
+      <section class="panel stack"><h2>Cash and runway</h2>
+        ${cashHtml(P.cash)}
+        <form id="bank" class="row"><label>Bank balance (£)<input name="pounds" data-pence value="${P.cash.bank ? (P.cash.bank.pence / 100).toFixed(2) : ""}" required></label>
+          <label>On<input name="on" type="date" value="${P.cash.bank ? P.cash.bank.on : new Date().toISOString().slice(0, 10)}"></label><button class="btn sm">Save balance</button></form>
+        <p class="small muted">LAVE OS can't see the bank, so type the balance in (the 1st of each month works well). Money in counts card payments for orders and the shop, and membership fees at today's members.
+          Money out counts partner statements, route days at the plan's cost and fixed costs. The next 90 days repeat the last 30, plus statements already open.</p>
+      </section>
+
       <section class="panel"><h2>The plan's twelve months</h2><div class="table-wrap"><table>
         <thead><tr><th></th>${months.map((m) => `<th class="num">${esc(m.label)}</th>`).join("")}<th class="num">Year</th></tr></thead>
         <tbody>
@@ -3364,6 +3412,37 @@
     }));
     c.querySelector("#alert-to").addEventListener("submit", act((e) => { e.preventDefault(); return api("PUT", "/api/staff/plan/alert-to", { alert_to: e.target.alert_to.value }); }, "Saved"));
     c.querySelectorAll("[data-live]").forEach((b) => b.addEventListener("click", act(() => api("POST", `/api/staff/plan/versions/${b.dataset.live}/live`), "That version is live")));
+    let tried = {};
+    const changes = () => {
+      const out = {};
+      c.querySelectorAll("[data-slider]").forEach((r) => { if (r.value !== r.dataset.start) out[r.dataset.slider] = Number(r.value); });
+      return out;
+    };
+    let timer = null;
+    c.querySelectorAll("[data-slider]").forEach((r) => r.addEventListener("input", () => {
+      const s = P.sliders.find((x) => x.key === r.dataset.slider);
+      c.querySelector(`[data-show="${s.key}"]`).textContent = sliderText(s, r.value);
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          const ch = changes(), res = await api("POST", "/api/staff/plan/try", { changes: ch });
+          tried = res.drivers;
+          c.querySelector("#try-rows").innerHTML = tryRows(res.base, res.tried);
+          c.querySelector("#try-save").disabled = !Object.keys(tried).length;
+        } catch (ex) { toast(ex.message, true); }
+      }, 250);
+    }));
+    c.querySelector("#try-reset").addEventListener("click", () => {
+      c.querySelectorAll("[data-slider]").forEach((r) => { r.value = r.dataset.start; r.dispatchEvent(new Event("input")); });
+    });
+    c.querySelector("#try-save").addEventListener("click", act(() => {
+      const note = "From Try a change: " + Object.keys(tried).map((k) => P.drivers.find((x) => x.key === k)?.label || k).join(", ");
+      return api("POST", "/api/staff/plan/versions", { drivers: tried, note });
+    }, "New plan version saved"));
+    c.querySelector("#bank").addEventListener("submit", act((e) => {
+      e.preventDefault();
+      return api("PUT", "/api/staff/plan/bank", { pence: toPence(e.target.pounds.value), on: e.target.on.value });
+    }, "Balance saved"));
     c.querySelector("#plan-form").addEventListener("submit", act((e) => {
       e.preventDefault();
       const f = e.target, drivers = {}, bands = {};

@@ -2469,6 +2469,20 @@ def plan_gate_tick(body: dict, staff: StaffUser = Depends(admin_only), db: Sessi
     return plan.overview(db)
 
 
+@router.post("/plan/try")
+def plan_try(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    """A sensitivity: the live plan with some figures moved. Nothing is saved."""
+    from app.services import plan
+    return _plan_call(lambda: plan.try_changes(db, body.get("changes") or {}))
+
+
+@router.put("/plan/bank")
+def plan_bank(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import plan
+    _plan_call(lambda: plan.set_bank(db, body.get("pence"), body.get("on"), staff.name))
+    return plan.overview(db)
+
+
 @router.put("/plan/alert-to")
 def plan_alert_to(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
     from app.services import plan, shop
