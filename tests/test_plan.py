@@ -95,8 +95,8 @@ def test_watch_emails_when_crossed_and_when_it_recovers(api, db_session, staff_h
 
 def test_watches_can_be_added_changed_and_removed(api, staff_headers):
     p = api.post("/api/staff/plan/watches", headers=staff_headers,
-                 json={"metric": "booked_share", "op": ">", "threshold": 90, "window": "month"}).json()
-    w = next(x for x in p["watches"] if x["metric"] == "booked_share")
+                 json={"metric": "allowance_use", "op": ">", "threshold": 90, "window": "month"}).json()
+    w = next(x for x in p["watches"] if x["metric"] == "allowance_use")
     p = api.put(f"/api/staff/plan/watches/{w['id']}", headers=staff_headers, json={"threshold": 95, "active": False}).json()
     w = next(x for x in p["watches"] if x["id"] == w["id"])
     assert w["threshold"] == 95 and not w["active"]

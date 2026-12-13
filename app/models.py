@@ -335,7 +335,9 @@ class Order(Timestamped, Base):
     @property
     def minimum_top_up_pence(self) -> int:
         """What's added to bring counted items up to the minimum order. Nothing until the items are counted."""
-        return max(0, (self.minimum_pence or 0) - self.items_total_pence) if self.items else 0
+        # Items covered by the membership allowance count towards the minimum at the value covered.
+        covered = sum(i.allowance_pence or 0 for i in self.items)
+        return max(0, (self.minimum_pence or 0) - self.items_total_pence - covered) if self.items else 0
 
     @property
     def missed_visits_pence(self) -> int:
@@ -426,6 +428,10 @@ class Garment(Timestamped, Base):
     send_to_vault: Mapped[bool] = mapped_column(Boolean, default=False)
     # The piece in the client's Wardrobe this garment is; the same coat cleaned twice shares one Wardrobe item.
     wardrobe_item_id: Mapped[int | None] = mapped_column(ForeignKey("wardrobe_items.id", ondelete="SET NULL"), index=True)
+    # Covered by the member's monthly allowance (services/allowance.py): "bag", "repair" or "bedding", and how much of
+    # the list price was covered. price_pence is what the member pays after that.
+    allowance_kind: Mapped[str] = mapped_column(String(12), default="", server_default="")
+    allowance_pence: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     order: Mapped[Order] = relationship(back_populates="items")
     service: Mapped[Service | None] = relationship()

@@ -552,10 +552,11 @@
                 <td>${itemsEditable ? `<select data-item-svc="${i.id}" aria-label="Service">${svcOptions(i.service?.id)}</select>` : esc(i.service?.name || "–")}</td>
                 <td>${pill(i.status)}</td>
                 <td>${itemsEditable ? `<input type="checkbox" data-item-vault="${i.id}" ${i.send_to_vault ? "checked" : ""} aria-label="Send to Vault">` : i.send_to_vault ? "Yes" : ""}</td>
-                <td class="num">${itemsEditable ? `<input data-item-price="${i.id}" value="${(i.price_pence / 100).toFixed(2)}" size="6" aria-label="Price" style="text-align:right">` : money(i.price_pence)}</td>
+                <td class="num">${itemsEditable ? `<input data-item-price="${i.id}" value="${(i.price_pence / 100).toFixed(2)}" size="6" aria-label="Price" style="text-align:right">` : money(i.price_pence)}${i.allowance_pence ? `<br><span class="pill ok" title="Covered by this month's membership allowance">Allowance ${money(i.allowance_pence)}</span>` : ""}</td>
                 <td>${removable ? `<button class="link small" data-item-del="${i.id}">Remove</button>` : ""}</td></tr>`).join("")}</tbody>
               <tfoot>
                 <tr><td colspan="5">Items</td><td class="num">${money(o.items_total_pence)}</td><td></td></tr>
+                ${o.items.some((i) => i.allowance_pence) ? `<tr><td colspan="5" class="small muted">Covered by the membership allowance, not charged</td><td class="num small muted">${money(o.items.reduce((t, i) => t + (i.allowance_pence || 0), 0))}</td><td></td></tr>` : ""}
                 ${o.minimum_pence ? `<tr><td colspan="5">Minimum order top-up <span class="small muted">minimum ${paid ? money(o.minimum_pence) : `<input id="minimum" value="${(o.minimum_pence / 100).toFixed(2)}" size="5" style="text-align:right" aria-label="Minimum order">`}; set 0 to waive</span></td><td class="num">${money(o.minimum_top_up_pence)}</td><td></td></tr>` : ""}
                 ${o.missed_visits_pence ? `<tr><td colspan="5">Missed visits <span class="small muted">first one free, then the collection and delivery charge</span></td><td class="num">${money(o.missed_visits_pence)}</td><td></td></tr>` : ""}
                 <tr><td colspan="5">Collection and delivery${o.delivery_basis?.manual ? ' <span class="small muted">set by hand</span>' : ""}</td><td class="num">${paid ? money(o.fees_pence) : `<input id="fees" value="${(o.fees_pence / 100).toFixed(2)}" size="6" style="text-align:right" aria-label="Fees">`}</td><td></td></tr>

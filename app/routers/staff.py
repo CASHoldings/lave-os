@@ -556,6 +556,8 @@ def add_item(order_id: int, body: GarmentIn, staff: StaffUser = Depends(ops), db
     g = Garment(order_id=o.id, tag_code=order_svc.next_tag_code(o), **data)
     db.add(g)
     db.flush()
+    from app.services import allowance
+    allowance.apply(db, o, g)
     wardrobe_svc.link_garment(db, o, g, body.wardrobe_item_id)
     order_svc.log(db, o, "item_added", f"{g.tag_code} {g.description}", staff.id, garment_id=g.id, visible=False)
     db.commit()
@@ -575,8 +577,21 @@ def patch_item(garment_id: int, body: GarmentPatch, staff: StaffUser = Depends(o
     g = _garment(db, garment_id)
     if g.order.payment_status == PaymentStatus.paid and body.price_pence is not None and body.price_pence != g.price_pence:
         raise HTTPException(409, "This order is paid; prices can't change.")
-    for k, v in body.model_dump(exclude_unset=True).items():
+    changes = body.model_dump(exclude_unset=True)
+    service_changed = "service_id" in changes and changes["service_id"] != g.service_id
+    for k, v in changes.items():
         setattr(g, k, v)
+    if "price_pence" in changes:
+        # A price typed by hand is what the member pays; the allowance no longer applies to it.
+        g.allowance_kind, g.allowance_pence = "", 0
+    if service_changed and g.order.payment_status != PaymentStatus.paid:
+        from app.services import allowance
+        db.flush()
+        db.refresh(g)
+        if "price_pence" not in changes and g.service:
+            g.allowance_kind, g.allowance_pence = "", 0
+            g.price_pence = g.service.price_pence
+        allowance.apply(db, g.order, g)
     db.commit()
     return ser.order(g.order, staff_view=True, detail=True)
 

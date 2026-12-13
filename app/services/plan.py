@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (Booking, BookingKind, BookingMode, BookingStatus, Membership, MembershipPlan, MembershipStatus,
                         Partner, PartnerItem, PlanVersion, PlanWatch, SiteSetting, WindowType)
+from app.services import allowance
 from app.services.clock import local_now
 
 TIERS = ("essence", "elevate", "eclat")
@@ -90,7 +91,7 @@ BANDS = {
     "contribution_per_order": {"better": "higher", "green": 2600, "amber": 2300},
     "partner_share": {"better": "lower", "green": 45, "amber": 48},
     "jobs_per_route_day": {"better": "higher", "green": 12, "amber": 8},
-    "booked_share": {"better": "lower", "green": 80, "amber": 95},
+    "allowance_use": {"better": "lower", "green": 80, "amber": 95},
     "one_hour_share": {"better": "lower", "green": 25, "amber": 35},
     "left_rate": {"better": "lower", "green": 3, "amber": 4},
     "count_tolerance_pct": 10,   # members, new members and orders: amber within this much below plan
@@ -107,7 +108,7 @@ METRICS = [
     ("contribution_per_order", "Contribution per order", "pence", "band"),
     ("partner_share", "Partner cost share", "pct", "band"),
     ("jobs_per_route_day", "Paid jobs per route day", "num", "band"),
-    ("booked_share", "Members who booked (allowance use)", "pct", "band"),
+    ("allowance_use", "Allowance use (items covered of those included)", "pct", "band"),
     ("one_hour_share", "One-hour share, Elevate and Éclat", "pct", "band"),
     ("operating_profit", "Operating profit (estimate)", "pence", "profit"),
 ]
@@ -361,21 +362,24 @@ def actual(db: Session, first: date, end: date) -> dict:
                                             Booking.client_id.in_(weekly_clients))).all()
     hour_legs = sum(1 for b in legs if b.window_type == WindowType.hour)
 
-    active_ids = set(db.scalars(select(Membership.client_id).where(
-        Membership.status.in_([MembershipStatus.active, MembershipStatus.past_due]), Membership.created_at < _dt(end))))
-    booked = set(db.scalars(select(Booking.client_id).where(
-        Booking.kind == BookingKind.collection, Booking.status != BookingStatus.cancelled, Booking.order_id.is_not(None),
-        Booking.starts_at >= _dt(first), Booking.starts_at < _dt(end), Booking.client_id.in_(active_ids or {-1}))))
+    # Allowance use: items covered at check-in (app/services/allowance.py) against what active members were entitled to.
+    use = allowance.month_use(db, _dt(first), _dt(end))
+    share = months = (end - first).days / (365 / 12)
+    entitled = use["entitled"] * months
+    use_pct = round(100 * use["used"] / entitled) if entitled else None
 
-    # Operating profit, estimated: order contribution, membership fees less the allowance at the plan's cost and use,
+    # Operating profit, estimated: order contribution, membership fees less the allowance (at the plan's cost per tier,
+    # scaled by the real use where items were covered, the plan's use where nothing was recorded yet),
     # less card fees on membership, route days, one-hour legs and fixed costs for the period. Business accounts
     # aren't recorded in LAVE OS yet, so they're left out.
-    share = (end - first).days / (365 / 12)
     fees = sum(end_counts[t] * d[f"price_{t}"] for t in TIERS) * share
-    allowance = sum(end_counts[t] * d[f"allow_{t}"] for t in TIERS) * d["allowance_use_pct"] / 100 * share
+    def tier_use(t):
+        v = use["by_tier"].get(t, {})
+        return v["used"] / (v["entitled"] * months) if v.get("entitled") and months and use["used"] else d["allowance_use_pct"] / 100
+    allowance_cost = sum(end_counts[t] * d[f"allow_{t}"] * min(tier_use(t), 1) for t in TIERS) * share
     card = (fees * d["card_fee_pct"] / 100 + members * d["card_fee_fixed_pence"] * share)
     fixed = (d["overheads_pence"] + d["storage_unit_pence"] + d["founder_salary_pence"] + d["experiences_pence"]) * share
-    operating = f["contribution_pence"] + fees - allowance - card - f["route_cost_pence"] - hour_legs * d["one_hour_leg_pence"] - fixed
+    operating = f["contribution_pence"] + fees - allowance_cost - card - f["route_cost_pence"] - hour_legs * d["one_hour_leg_pence"] - fixed
     has_activity = bool(f["orders"] or f["route_days"] or members)
     return {
         "members": members, "members_by_tier": end_counts, "new_members": new,
@@ -383,7 +387,7 @@ def actual(db: Session, first: date, end: date) -> dict:
         "orders": f["orders"], "average_order": f["average_order_pence"], "contribution_per_order": f["contribution_per_order_pence"],
         "partner_share": round(100 * cost / revenue, 1) if revenue else None,
         "jobs_per_route_day": f["jobs_per_route_day"],
-        "booked_share": round(100 * len(booked) / len(active_ids)) if active_ids else None,
+        "allowance_use": use_pct, "allowance_items": use["used"],
         "one_hour_share": round(100 * hour_legs / len(legs)) if legs else None,
         "operating_profit": round(operating) if has_activity else None,
         "route_days": f["route_days"], "partner_items": len(items), "weekly_member_legs": len(legs),
@@ -410,7 +414,7 @@ def plan_value(d: dict, months: list[dict], metric: str, day: date, weekly: bool
         return 100 - d["margin_pct"]
     if metric == "jobs_per_route_day":
         return d["min_jobs_per_day"]
-    if metric == "booked_share":
+    if metric == "allowance_use":
         return d["allowance_use_pct"]
     if metric == "one_hour_share":
         return d["one_hour_share_pct"]
