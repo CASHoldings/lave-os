@@ -76,6 +76,10 @@ def contribution(a: dict, items_pence: int, top_up_pence: int = 0, fees_pence: i
         - card_fee(a, charged) - a["packaging_pence"]
 
 
+def allowance_only(o: Order) -> bool:
+    return bool(o.items) and all(i.allowance_pence and not i.price_pence for i in o.items)
+
+
 def order_value(o: Order) -> int:
     """Counted items once itemised; until then, the fixed-price items booked."""
     if o.items:
@@ -117,8 +121,9 @@ def period(db: Session, a: dict, first: date, end: date) -> dict:
                         .options(selectinload(Booking.order).selectinload(Order.items))).all()
     days = {b.starts_at.date() for b in stops}
     orders = {b.order.id: b.order for b in firsts if b.order.status != OrderStatus.cancelled}
-    # Orders booked without a list have no value until they're itemised: left out of the averages until then.
-    valued = [o for o in orders.values() if o.items or order_value(o)]
+    # Orders booked without a list have no value until they're itemised: left out of the averages until then. So are
+    # orders the membership allowance covered in full: nothing was paid, and the allowance is costed separately.
+    valued = [o for o in orders.values() if (o.items or order_value(o)) and not allowance_only(o)]
     values = [order_value(o) for o in valued]
     contribs = [contribution(a, order_value(o), o.minimum_top_up_pence, o.fees_pence, o.discount_pence) for o in valued]
     jobs = len(stops) / 2

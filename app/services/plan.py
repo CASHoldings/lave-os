@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (Booking, BookingKind, BookingMode, BookingStatus, Membership, MembershipPlan, MembershipStatus,
                         Partner, PartnerItem, PlanVersion, PlanWatch, SiteSetting, WindowType)
+from app.services import allowance
 from app.services.clock import local_now
 
 TIERS = ("essence", "elevate", "eclat")
@@ -90,7 +91,7 @@ BANDS = {
     "contribution_per_order": {"better": "higher", "green": 2600, "amber": 2300},
     "partner_share": {"better": "lower", "green": 45, "amber": 48},
     "jobs_per_route_day": {"better": "higher", "green": 12, "amber": 8},
-    "booked_share": {"better": "lower", "green": 80, "amber": 95},
+    "allowance_use": {"better": "lower", "green": 80, "amber": 95},
     "one_hour_share": {"better": "lower", "green": 25, "amber": 35},
     "left_rate": {"better": "lower", "green": 3, "amber": 4},
     "count_tolerance_pct": 10,   # members, new members and orders: amber within this much below plan
@@ -107,7 +108,7 @@ METRICS = [
     ("contribution_per_order", "Contribution per order", "pence", "band"),
     ("partner_share", "Partner cost share", "pct", "band"),
     ("jobs_per_route_day", "Paid jobs per route day", "num", "band"),
-    ("booked_share", "Members who booked (allowance use)", "pct", "band"),
+    ("allowance_use", "Allowance use (items covered of those included)", "pct", "band"),
     ("one_hour_share", "One-hour share, Elevate and Éclat", "pct", "band"),
     ("operating_profit", "Operating profit (estimate)", "pence", "profit"),
 ]
@@ -361,21 +362,24 @@ def actual(db: Session, first: date, end: date) -> dict:
                                             Booking.client_id.in_(weekly_clients))).all()
     hour_legs = sum(1 for b in legs if b.window_type == WindowType.hour)
 
-    active_ids = set(db.scalars(select(Membership.client_id).where(
-        Membership.status.in_([MembershipStatus.active, MembershipStatus.past_due]), Membership.created_at < _dt(end))))
-    booked = set(db.scalars(select(Booking.client_id).where(
-        Booking.kind == BookingKind.collection, Booking.status != BookingStatus.cancelled, Booking.order_id.is_not(None),
-        Booking.starts_at >= _dt(first), Booking.starts_at < _dt(end), Booking.client_id.in_(active_ids or {-1}))))
+    # Allowance use: items covered at check-in (app/services/allowance.py) against what active members were entitled to.
+    use = allowance.month_use(db, _dt(first), _dt(end))
+    share = months = (end - first).days / (365 / 12)
+    entitled = use["entitled"] * months
+    use_pct = round(100 * use["used"] / entitled) if entitled else None
 
-    # Operating profit, estimated: order contribution, membership fees less the allowance at the plan's cost and use,
+    # Operating profit, estimated: order contribution, membership fees less the allowance (at the plan's cost per tier,
+    # scaled by the real use where items were covered, the plan's use where nothing was recorded yet),
     # less card fees on membership, route days, one-hour legs and fixed costs for the period. Business accounts
     # aren't recorded in LAVE OS yet, so they're left out.
-    share = (end - first).days / (365 / 12)
     fees = sum(end_counts[t] * d[f"price_{t}"] for t in TIERS) * share
-    allowance = sum(end_counts[t] * d[f"allow_{t}"] for t in TIERS) * d["allowance_use_pct"] / 100 * share
+    def tier_use(t):
+        v = use["by_tier"].get(t, {})
+        return v["used"] / (v["entitled"] * months) if v.get("entitled") and months and use["used"] else d["allowance_use_pct"] / 100
+    allowance_cost = sum(end_counts[t] * d[f"allow_{t}"] * min(tier_use(t), 1) for t in TIERS) * share
     card = (fees * d["card_fee_pct"] / 100 + members * d["card_fee_fixed_pence"] * share)
     fixed = (d["overheads_pence"] + d["storage_unit_pence"] + d["founder_salary_pence"] + d["experiences_pence"]) * share
-    operating = f["contribution_pence"] + fees - allowance - card - f["route_cost_pence"] - hour_legs * d["one_hour_leg_pence"] - fixed
+    operating = f["contribution_pence"] + fees - allowance_cost - card - f["route_cost_pence"] - hour_legs * d["one_hour_leg_pence"] - fixed
     has_activity = bool(f["orders"] or f["route_days"] or members)
     return {
         "members": members, "members_by_tier": end_counts, "new_members": new,
@@ -383,7 +387,7 @@ def actual(db: Session, first: date, end: date) -> dict:
         "orders": f["orders"], "average_order": f["average_order_pence"], "contribution_per_order": f["contribution_per_order_pence"],
         "partner_share": round(100 * cost / revenue, 1) if revenue else None,
         "jobs_per_route_day": f["jobs_per_route_day"],
-        "booked_share": round(100 * len(booked) / len(active_ids)) if active_ids else None,
+        "allowance_use": use_pct, "allowance_items": use["used"],
         "one_hour_share": round(100 * hour_legs / len(legs)) if legs else None,
         "operating_profit": round(operating) if has_activity else None,
         "route_days": f["route_days"], "partner_items": len(items), "weekly_member_legs": len(legs),
@@ -410,7 +414,7 @@ def plan_value(d: dict, months: list[dict], metric: str, day: date, weekly: bool
         return 100 - d["margin_pct"]
     if metric == "jobs_per_route_day":
         return d["min_jobs_per_day"]
-    if metric == "booked_share":
+    if metric == "allowance_use":
         return d["allowance_use_pct"]
     if metric == "one_hour_share":
         return d["one_hour_share_pct"]
@@ -672,4 +676,145 @@ def overview(db: Session) -> dict:
         "alert_to": shop.setting(db, ALERT_TO_KEY, ALERT_TO_DEFAULT),
         "alert_recipients": alert_recipients(db),
         "gate": gate(db),
+        "sliders": sliders(db),
+        "sensitivity": try_changes(db, {})["base"],
+        "cash": cash(db),
     }
+
+
+# Sensitivities (phase 2) -----------------------------------------------------------------------------------------
+
+# The sliders: driver, low, high, step. Each moves one figure from the live plan; nothing is saved until the
+# founder saves a new version.
+SLIDERS = [
+    ("margin_pct", 45, 65, 1),
+    ("min_jobs_per_day", 6, 14, 1),
+    ("order_value_pence", 4000, 6000, 100),
+    ("route_day_pence", 14000, 19000, 500),
+    ("one_hour_share_pct", 0, 50, 5),
+    ("allowance_use_pct", 60, 100, 5),
+    ("min_route_days", 4, 12, 1),
+    ("presale_pct", 60, 140, 10),
+]
+
+
+def summary(d: dict) -> dict:
+    """The figures a sensitivity moves: month one, the year, when the plan breaks even, and month-12 cash."""
+    months = monthly(d)
+    first_profit = next((m["month"] for m in months if m["operating_profit_pence"] > 0), None)
+    payback = next((m["month"] for m in months if m["cumulative_pence"] >= 0), None)
+    m1 = months[0]
+    return {
+        "month_one_profit_pence": m1["operating_profit_pence"],
+        "year_profit_pence": sum(m["operating_profit_pence"] for m in months),
+        "first_profitable_month": first_profit, "payback_month": payback,
+        "month_twelve_cash_pence": months[-1]["closing_cash_pence"],
+        "lowest_cash_pence": min(m["closing_cash_pence"] for m in months),
+        "orders_per_route_day": m1["orders_per_route_day"],
+        "gate_route_met": (m1["orders_per_route_day"] or 0) >= d["min_jobs_per_day"],
+        "gate_margin_met": m1["committed_margin_pence"] >= m1["fixed_pence"],
+        "members_month_one": m1["members"]["total"],
+    }
+
+
+def try_changes(db: Session, changes: dict) -> dict:
+    """The live plan with `changes` applied, against the live plan as it is. "presale_pct" scales the founding members."""
+    base = live_drivers(db)
+    changes = dict(changes or {})
+    pct = changes.pop("presale_pct", None)
+    d = {**base, **_clean_drivers(changes)}
+    if pct is not None:
+        for t in TIERS:
+            d[f"founding_{t}"] = _round(base[f"founding_{t}"] * float(pct) / 100)
+    return {"base": summary(base), "tried": summary(d), "drivers": {k: d[k] for k in DEFAULTS if d[k] != base[k]}}
+
+
+def sliders(db: Session) -> list[dict]:
+    d = live_drivers(db)
+    labels = dict((k, label) for k, label, _, _, _ in DRIVERS)
+    out = []
+    for key, low, high, step in SLIDERS:
+        if key == "presale_pct":
+            out.append({"key": key, "label": "Founding pre-sale achieved (% of plan)", "unit": "pct", "low": low, "high": high,
+                        "step": step, "value": 100})
+        else:
+            out.append({"key": key, "label": labels[key], "unit": UNITS[key], "low": low, "high": high, "step": step, "value": d[key]})
+    return out
+
+
+# Cash view (phase 2) ---------------------------------------------------------------------------------------------
+
+BANK_KEY = "plan.bank"
+CASH_DAYS = 90
+
+
+def bank(db: Session) -> dict | None:
+    row = db.get(SiteSetting, BANK_KEY)
+    return json.loads(row.value) if row and row.value else None
+
+
+def set_bank(db: Session, pence, on: str | None, by: str) -> dict:
+    try:
+        value = int(round(float(pence)))
+        day = date.fromisoformat(on) if on else local_now().date()
+    except (TypeError, ValueError) as e:
+        raise PlanError("Give the balance in pounds and the date it was on.") from e
+    data = {"pence": value, "on": day.isoformat(), "by": by[:120], "at": local_now().isoformat(timespec="minutes")}
+    row = db.get(SiteSetting, BANK_KEY) or SiteSetting(key=BANK_KEY)
+    row.value = json.dumps(data)
+    db.add(row)
+    db.commit()
+    return data
+
+
+def cash(db: Session, today: date | None = None) -> dict:
+    """Money in and out over the last 30 days, what's expected over the next 90, and the runway from the bank balance
+    typed in. LAVE OS can't see the bank, so the balance is the founder's figure on a date."""
+    from app.models import OrderPayment, PartnerStatement, ShopOrder
+    today = today or local_now().date()
+    d = live_drivers(db)
+    since = _dt(today - timedelta(days=30))
+    orders_in = db.scalar(select(func.coalesce(func.sum(OrderPayment.amount_pence), 0)).where(
+        OrderPayment.status == "succeeded", OrderPayment.created_at >= since)) or 0
+    shop_in = db.scalar(select(func.coalesce(func.sum(ShopOrder.total_pence), 0)).where(
+        ShopOrder.paid_at.is_not(None), ShopOrder.paid_at >= since)) or 0
+    members = _members_now(db)
+    month_fees = sum(members[t] * d[f"price_{t}"] for t in TIERS)
+    fixed_month = d["overheads_pence"] + d["storage_unit_pence"] + d["founder_salary_pence"] + d["experiences_pence"]
+    recent = actual(db, today - timedelta(days=30), today + timedelta(days=1))
+    route_month = recent["route_days"] * d["route_day_pence"]
+    partner_paid = db.scalar(select(func.coalesce(func.sum(PartnerStatement.gross_pence), 0)).where(
+        PartnerStatement.paid_on.is_not(None), PartnerStatement.paid_on >= today - timedelta(days=30))) or 0
+    last_30 = {"orders_pence": orders_in, "shop_pence": shop_in, "membership_pence": month_fees,
+               "partners_pence": -partner_paid, "routes_pence": -route_month, "fixed_pence": -fixed_month}
+    last_30["net_pence"] = sum(last_30.values())
+
+    horizon = today + timedelta(days=CASH_DAYS)
+    open_statements = db.scalars(select(PartnerStatement).where(PartnerStatement.status == "open")).all()
+    due = [{"ref": s.ref, "partner": s.partner.name, "due_on": s.due_on.isoformat() if s.due_on else None,
+            "gross_pence": s.gross_pence} for s in open_statements if not s.due_on or s.due_on <= horizon]
+    months_ahead = CASH_DAYS / (365 / 12)
+    # The next 90 days repeat the last 30 (orders, shop, partners, route days); membership fees and fixed costs at
+    # today's members and the plan's costs; partner statements already open at what they say.
+    ahead = {
+        "membership_pence": round(month_fees * months_ahead),
+        "orders_pence": round(orders_in * months_ahead), "shop_pence": round(shop_in * months_ahead),
+        "partners_open_pence": -sum(s["gross_pence"] for s in due),
+        "partners_more_pence": -round(partner_paid * months_ahead),
+        "routes_pence": -round(route_month * months_ahead), "fixed_pence": -round(fixed_month * months_ahead),
+    }
+    ahead["net_pence"] = sum(ahead.values())
+    b = bank(db)
+    runway = None
+    if b:
+        weekly_out = (fixed_month + route_month + partner_paid) * 12 / 52
+        weekly_in = (month_fees + orders_in + shop_in) * 12 / 52
+        burn = weekly_out - weekly_in
+        runway = {"balance_pence": b["pence"], "on": b["on"],
+                  "in_90_days_pence": b["pence"] + ahead["net_pence"],
+                  "weekly_burn_pence": round(burn),
+                  "weeks": round(b["pence"] / burn, 1) if burn > 0 else None,
+                  "cash_positive": burn <= 0,
+                  "fixed_weeks_covered": round(b["pence"] / (fixed_month * 12 / 52), 1) if fixed_month else None}
+    return {"last_30": last_30, "next_90": ahead, "statements_due": due, "bank": b, "runway": runway,
+            "members": {**members, "total": sum(members.values())}}

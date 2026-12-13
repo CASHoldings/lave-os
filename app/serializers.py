@@ -98,6 +98,7 @@ def garment(g: Garment) -> dict:
         "id": g.id, "tag_code": g.tag_code, "description": g.description, "brand": g.brand, "colour": g.colour,
         "fibre": g.fibre, "condition_notes": g.condition_notes, "price_pence": g.price_pence,
         "status": g.status.value, "send_to_vault": g.send_to_vault,
+        "allowance_kind": g.allowance_kind or "", "allowance_pence": g.allowance_pence or 0,
         "service": service(g.service) if g.service else None,
         "photo_ids": [p.id for p in g.photos],
     }
