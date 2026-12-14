@@ -43,10 +43,10 @@
   <h2>Collection and delivery</h2>
   <details><summary>How quickly will I get my clothes back?</summary>
     <p>We collect and deliver Monday to Saturday, 6am to 10pm. Most cleaning, wash &amp; fold and pressing comes back from {{ terms.turnaround }} hours after we collect: book a 6–7am collection on Monday and we can return it from 7am on Wednesday. Specialist pieces, alterations, repairs, curtains and rugs take longer; we'll confirm a date once we've seen them. If your return would fall on a Sunday or bank holiday, it moves to the next day we're open.</p></details>
-  <details><summary>Is collection and delivery free?</summary>
-    <p>Yes, in a 3-hour Saver window on orders from {{ terms.threshold }}. Under {{ terms.threshold }} it's {{ terms.under }}. A one-hour window is {{ terms.hour }}. Members always get Saver free; one-hour is {{ terms.essence_hour }} for Essence and included for Elevate and Éclat. One charge covers both collection and return.</p></details>
-  <details><summary>Is there a minimum order?</summary>
-    <p>Yes. For a home collection, your items need to come to {{ terms.home_minimum }} or more; members dropping off at a LAVE atelier need {{ terms.dropoff_minimum }}. Specialist pieces count at their "from" price, and bundles can always be booked on their own. If you book without a list and your items come to less once we've counted them, we charge the minimum.</p></details>
+  {# One answer for both: the minimum order and free Saver delivery are the same figure (Stanley, 14 Dec 2026). #}
+  <details><summary>Is there a minimum order, and is delivery free?</summary>
+    <p>For a home collection, your items need to come to {{ terms.home_minimum }} or more{% if terms.home_minimum == terms.threshold %}, and every order that does gets free collection and delivery in a 3-hour Saver window{% else %}. Collection and delivery in a 3-hour Saver window is free on orders from {{ terms.threshold }}, and {{ terms.under }} under that{% endif %}. A one-hour window is {{ terms.hour }}. Members always get Saver free; one-hour is {{ terms.essence_hour }} for Essence and included for Elevate and Éclat. One charge covers both collection and return.</p>
+    <p>Members dropping off at a LAVE atelier need {{ terms.dropoff_minimum }}. Specialist pieces count at their "from" price, and bundles can always be booked on their own. If you book without a list and your items come to less once we've counted them, we charge the minimum.</p></details>
   <details><summary>Where do you collect from?</summary>
     <p>We currently collect and deliver across SW11, Nine Elms and Battersea Power Station. We're expanding across south-west London, so join the waitlist if we're not with you yet.</p></details>
   <details><summary>Do you work on Sundays?</summary>

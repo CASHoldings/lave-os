@@ -75,4 +75,11 @@ def test_something_else_to_quote_is_on_the_price_list(api, db_session):
 
 def test_minimum_spend_is_40(api):
     from app.services import repository
-    assert repository.MINIMUM_DEFAULTS["home_minimum_pence"] == 4000
+    assert repository.MINIMUM_DEFAULTS["home_minimum_pence"] == 4500
+
+
+def test_price_faq_one_answer_for_minimum_and_free_delivery(api):
+    page = api.get("/atelier/prices/").text
+    assert "Is there a minimum order, and is delivery free?" in page
+    assert "Is collection and delivery free?" not in page
+    assert "every order that does gets free collection and delivery" in page  # £45 and £45

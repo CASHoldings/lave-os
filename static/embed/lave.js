@@ -685,7 +685,7 @@
 
     get collected() { return this.state.mode === "atelier" ? !!this.state.dropoff?.day : !!this.state.collection; }
 
-    /* Checkout opens once services reach the minimum (Stanley, 14 Dec 2026: £40). Wardrobe pieces sent again count
+    /* Checkout opens once services reach the minimum (Stanley, 14 Dec 2026: £45, same as free delivery). Wardrobe pieces sent again count
        on the server. */
     checkoutShort() {
       const m = this.terms.minimum || {};

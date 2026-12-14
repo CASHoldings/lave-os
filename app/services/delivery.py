@@ -6,7 +6,7 @@
 - Membership is read when the booking is placed and kept on the order (Order.delivery_basis).
 - Returns open 48 hours after the collection window ends, on operating days only (Monday–Saturday, not bank holidays
   or days the founder closes). Atelier drop-offs count as collected at the end of the next Saver window.
-- Minimum order (items): £40 for a home collection (Stanley, 14 Dec 2026), £20 for an atelier drop-off (repository.py, "Minimum order").
+- Minimum order (items): £45 for a home collection, the same as the free-delivery threshold (Stanley, 14 Dec 2026), £20 for an atelier drop-off (repository.py, "Minimum order").
 - Every amount here is editable in /admin → Settings → Collection & delivery, without a deploy.
 """
 import json
@@ -148,12 +148,15 @@ def settle(db: Session, order: Order) -> str | None:
     if not basis or basis.get("manual"):
         return None
     before = order.fees_pence
-    after = recompute(db, order, order.items_total_pence)
+    # A minimum-order top-up counts too: anyone paying the minimum has paid for the order, and with the minimum and
+    # the free-delivery threshold both at £45 (Stanley, 14 Dec 2026) every collected order then travels free.
+    counted = order.items_total_pence + order.minimum_top_up_pence
+    after = recompute(db, order, counted)
     if after == before:
         return None
-    note = (f"Your order came to {pounds(order.items_total_pence)}, so Saver collection and delivery is free."
+    note = (f"Your order came to {pounds(counted)}, so Saver collection and delivery is free."
             if after == 0 else
-            f"Your order came to {pounds(order.items_total_pence)}, under the "
+            f"Your order came to {pounds(counted)}, under the "
             f"{pounds(config(db)['free_saver_threshold_pence'])} for free Saver collection and delivery, "
             f"so collection and delivery is {pounds(after)}.")
     from app.services import orders as order_svc
