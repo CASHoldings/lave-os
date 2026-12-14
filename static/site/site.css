@@ -971,4 +971,9 @@ html { font-size: 100%; }
 .cc-form .btn { min-height: 44px; padding: 0 16px; }
 .cc-form.busy .btn { opacity: .5; }
 .cc-small { padding: 0 14px 10px; font-size: 0.6875rem; color: var(--muted); line-height: 1.4; }
+@media (max-width: 600px) {
+  .concierge { right: 12px; bottom: 12px; }
+  .cc-open { min-height: 40px; padding: 0 16px; }
+  .cc-panel { position: fixed; inset: 0; width: auto; height: auto; border: 0; z-index: 70; }
+}
 @media print { .concierge { display: none; } }
