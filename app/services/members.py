@@ -309,9 +309,13 @@ def celebrate(db: Session, today: date | None = None) -> dict:
     if due:
         lines = [f"{g.on_day:%A %d %B}: {_who(g.client)['full_name']} ({(g.client.membership.plan.value if g.client.membership else '').capitalize()})\n"
                  f"  Suggested: {g.title}. {g.detail}\n  Why: {'; '.join(g.reasons or [])}" for g in due]
-        mailer.send(get_settings().contact_address, f"Members' birthdays coming up ({len(due)})",
-                    "These birthdays are coming up. Approve the suggested gesture, choose another, or skip, in "
-                    f"LAVE OS → Today:\n{get_settings().site_url}/admin#/today\n\n" + "\n\n".join(lines))
+        from app.services import digest
+        collected = [digest.note("Birthdays to approve", line.split("\n", 1)[0], line.split("\n", 1)[1].replace("\n  ", " ").strip())
+                     for line in lines]
+        if not all(collected):
+            mailer.send(get_settings().contact_address, f"Members' birthdays coming up ({len(due)})",
+                        "These birthdays are coming up. Approve the suggested gesture, choose another, or skip, in "
+                        f"LAVE OS → Today:\n{get_settings().site_url}/admin#/today\n\n" + "\n\n".join(lines))
         for g in due:
             g.reminded_at = local_now()
     sent = 0

@@ -240,7 +240,7 @@ def dashboard(day: date | None = None, staff: StaffUser = anyone, db: Session = 
     counts = dict(db.execute(select(Order.status, func.count()).where(Order.status.not_in([OrderStatus.delivered, OrderStatus.cancelled]))
                              .group_by(Order.status)).all())
     retrievals = db.scalar(select(func.count()).select_from(VaultItem).where(VaultItem.status == VaultStatus.retrieval_requested))
-    from app.services import partner_batches
+    from app.services import needs_you, partner_batches
     unpaid_ready = db.scalar(select(func.count()).select_from(Order).where(Order.status == OrderStatus.ready,
                                                                            Order.payment_status.not_in([PaymentStatus.paid, PaymentStatus.waived])))
     return {
@@ -251,6 +251,7 @@ def dashboard(day: date | None = None, staff: StaffUser = anyone, db: Session = 
         "vault_retrievals": retrievals,
         "ready_unpaid": unpaid_ready,
         "partners": partner_batches.due(db, day) if staff.role != StaffRole.driver else None,
+        "needs_you": needs_you.lines(db, local_now().date(), staff.role == StaffRole.admin) if staff.role != StaffRole.driver else [],
         "drivers": [ser.staff(s) for s in db.scalars(select(StaffUser).where(StaffUser.role == StaffRole.driver, StaffUser.active.is_(True)))],
     }
 

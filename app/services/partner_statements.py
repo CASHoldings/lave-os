@@ -214,7 +214,7 @@ def mark_paid(db: Session, st: PartnerStatement, paid_on: str | None, ref: str, 
 
 
 def daily(db: Session, today: date | None = None) -> dict:
-    from app.services import alerts, shop
+    from app.services import alerts, digest, shop
     today = today or local_now().date()
     drawn, reminded = [], []
     for p in db.scalars(select(Partner).where(Partner.status != PartnerStatus.prospect)).all():
@@ -224,9 +224,10 @@ def daily(db: Session, today: date | None = None) -> dict:
         if not exists and (unbilled_items(db, p, end) or unbilled_credits(db, p, end)):
             st = draw_up(db, p, start)
             drawn.append(st.ref)
-            alerts.report(f"Partner statement {st.ref} ready",
-                          f"{p.name}: £{st.gross_pence / 100:,.2f} for {start:%d %b} to {end:%d %b %Y}, due {st.due_on:%d %b}. "
-                          "Check their invoice against it in Admin → Partners → Statements.")
+            detail = (f"{p.name}: £{st.gross_pence / 100:,.2f} for {start:%d %b} to {end:%d %b %Y}, due {st.due_on:%d %b}. "
+                      "Check their invoice against it in Admin → Partners → Statements.")
+            if not digest.note("Partners", f"Statement {st.ref} ready", detail):
+                alerts.report(f"Partner statement {st.ref} ready", detail)
     for st in db.scalars(select(PartnerStatement).where(PartnerStatement.status == "open",
                                                         PartnerStatement.due_on <= today + DUE_SOON)).all():
         key = f"partner_statement_due:{st.id}:{st.due_on}"
@@ -234,8 +235,9 @@ def daily(db: Session, today: date | None = None) -> dict:
             continue
         shop.set_setting(db, key, today.isoformat())
         db.commit()
-        alerts.report(f"Partner statement {st.ref} due {st.due_on:%d %b}",
-                      f"{st.partner.name}: £{st.gross_pence / 100:,.2f} due {st.due_on:%d %b %Y}. Mark it paid in Admin → Partners.")
+        detail = f"{st.partner.name}: £{st.gross_pence / 100:,.2f} due {st.due_on:%d %b %Y}. Mark it paid in Admin → Partners."
+        if not digest.note("Payments due", f"Statement {st.ref} due {st.due_on:%d %b}", detail):
+            alerts.report(f"Partner statement {st.ref} due {st.due_on:%d %b}", detail)
         reminded.append(st.ref)
     return {"drawn": drawn, "reminded": reminded}
 

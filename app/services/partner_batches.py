@@ -392,8 +392,8 @@ def due(db: Session, today: date | None = None) -> dict:
 
 
 def remind_overdue(db: Session, today: date | None = None) -> int:
-    """Daily: email the founder once about each batch that's past its due date with items still out."""
-    from app.services import alerts, shop
+    """Daily: tell the founder once about each batch that's past its due date with items still out."""
+    from app.services import alerts, digest, shop
     today = today or local_now().date()
     sent = 0
     for r in due(db, today)["overdue"]:
@@ -402,8 +402,9 @@ def remind_overdue(db: Session, today: date | None = None) -> int:
             continue
         shop.set_setting(db, key, today.isoformat())
         db.commit()
-        alerts.report(f"Partner batch {r['ref']} overdue",
-                      f"{r['partner']}: batch {r['ref']} was due back {r['due_on']}; {r['outstanding']} item(s) still out.")
+        detail = f"{r['partner']}: batch {r['ref']} was due back {r['due_on']}; {r['outstanding']} item(s) still out."
+        if not digest.note("Partners", f"Batch {r['ref']} overdue", detail):
+            alerts.report(f"Partner batch {r['ref']} overdue", detail)
         sent += 1
     return sent
 
