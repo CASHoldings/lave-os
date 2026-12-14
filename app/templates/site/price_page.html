@@ -1,0 +1,28 @@
+{% extends "site/base.html" %}
+{% from "site/_prices.html" import price_tile, list_bar with context %}
+{% block title %}{{ shelf.name }} prices | LAVE Atelier, London{% endblock %}
+{% block description %}{{ shelf.name }}: LAVE Atelier prices for collection and delivery in London. Add what you're sending and we confirm each piece before we charge.{% endblock %}
+{% block main %}
+<section class="welcome tight">
+  <p class="eyebrow"><a href="/atelier/prices/">Shop services</a></p>
+  <h1>{{ shelf.name }}</h1>
+  <p>{{ shelf["items"]|length }} service{{ "s" if shelf["items"]|length != 1 }}. Add what you're sending; we confirm each piece when it arrives, before we charge. Minimum order {{ terms.home_minimum }}.</p>
+</section>
+
+<div class="price-tools" data-price-tools>
+  <form class="price-search" action="/atelier/prices/" method="get" role="search"><label><span class="sr">Search every service</span>
+    <input type="search" name="q" placeholder="Search every service" autocomplete="off"></label></form>
+  <nav class="price-depts" aria-label="Shortcuts"><a href="/atelier/prices/">All services</a><a href="/atelier/packs/">Bundles</a><a href="/atelier/list/">Your list</a></nav>
+</div>
+
+<section class="shop-tiles" aria-label="{{ shelf.name }}">
+  {% for s in shelf["items"] %}{{ price_tile(s, price_of, in_list, "/atelier/prices/" ~ shelf.slug ~ "/#" ~ s.slug) }}{% endfor %}
+</section>
+
+<nav class="shop-pager" aria-label="More services">
+  {% if before %}<a class="shop-pager-prev" href="/atelier/prices/{{ before.slug }}/"><span>Previous</span>{{ before.name }}</a>{% else %}<span></span>{% endif %}
+  <a class="btn" href="/atelier/prices/">All services</a>
+  {% if after %}<a class="shop-pager-next" href="/atelier/prices/{{ after.slug }}/"><span>Next</span>{{ after.name }}</a>{% else %}<span></span>{% endif %}
+</nav>
+{{ list_bar(summary) }}
+{% endblock %}

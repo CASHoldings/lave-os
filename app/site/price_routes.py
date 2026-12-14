@@ -69,11 +69,39 @@ def packs_short():
 
 
 @router.get("/atelier/prices/", response_class=HTMLResponse)
-def prices(request: Request, lave_list: str | None = Cookie(default=None), db: Session = Depends(get_db)):
+def prices(request: Request, q: str = "", lave_list: str | None = Cookie(default=None), db: Session = Depends(get_db)):
+    """Shop services: a card per page (Bundles first), with a search across every item."""
     atelier, clean = _atelier(request)
     entries = _list_entries(lave_list)
-    return render(request, "site/prices.html", section=atelier, subnav=clean, crumb="Prices", departments=repo.catalogue(db),
-                  price_of=repo.client_price, rules=repo.rules(db), terms=delivery.public_terms(db), in_list=entries, summary=repo.summarise(db, entries))
+    return render(request, "site/prices.html", section=atelier, subnav=clean, crumb="Shop services", pages=repo.shop_pages(db),
+                  price_of=repo.client_price, shop_url=repo.shop_url, rules=repo.rules(db), terms=delivery.public_terms(db),
+                  in_list=entries, summary=repo.summarise(db, entries), query=q[:60])
+
+
+@router.get("/atelier/prices/item/{slug}/")
+def price_item(slug: str, db: Session = Depends(get_db)):
+    """One item's place in the shop (links from Admin and old anchors)."""
+    s = db.scalar(select(Service).where(Service.slug == slug, Service.active.is_(True), Service.show_online.is_(True)))
+    if not s or not s.product_category:
+        return RedirectResponse("/atelier/prices/", status_code=302)
+    return RedirectResponse(repo.shop_url(s), status_code=302)
+
+
+@router.get("/atelier/prices/{slug}/", response_class=HTMLResponse)
+def price_page(slug: str, request: Request, lave_list: str | None = Cookie(default=None), db: Session = Depends(get_db)):
+    atelier, clean = _atelier(request)
+    pages = repo.shop_pages(db)
+    at = next((i for i, p in enumerate(pages) if p["slug"] == slug), None)
+    if at is None:
+        raise HTTPException(404)
+    entries = _list_entries(lave_list)
+    page = pages[at]
+    crumbs = [("Home", "/"), (atelier.title, atelier.path), (clean.title, f"{atelier.path}{clean.slug}/"),
+              ("Shop services", "/atelier/prices/"), (page["name"], request.url.path)]
+    return render(request, "site/price_page.html", section=atelier, subnav=clean, crumbs=crumbs, shelf=page, pages=pages,
+                  before=pages[at - 1] if at else None, after=pages[at + 1] if at + 1 < len(pages) else None,
+                  price_of=repo.client_price, rules=repo.rules(db), terms=delivery.public_terms(db), in_list=entries,
+                  summary=repo.summarise(db, entries))
 
 
 @router.get("/atelier/packs/", response_class=HTMLResponse)

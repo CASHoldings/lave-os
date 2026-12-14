@@ -1,13 +1,36 @@
 {% extends "site/base.html" %}
 {% from "site/_prices.html" import price_row, list_bar with context %}
-{% block title %}Prices | LAVE Atelier, London{% endblock %}
+{% block title %}Shop services and prices | LAVE Atelier, London{% endblock %}
 {% block description %}Every LAVE Atelier price before you book: dry cleaning, laundry, home textiles, pressing, alterations and repairs in London.{% endblock %}
 {% block main %}
 <section class="welcome tight">
   <p class="eyebrow">LAVE Atelier</p>
-  <h1>Prices</h1>
-  <p>Every price, before you book. Add what you're sending to your list and we'll bring it to your collection; we confirm each piece when it arrives, before we charge.</p>
-  <div class="ctas"><a class="btn" href="/atelier/packs/">See our bundles</a><a class="btn dark" href="/book/">Book a collection</a></div>
+  <h1>Shop services</h1>
+  <p>Choose a category, add what you're sending, and we'll bring it to your collection. We confirm each piece when it arrives, before we charge.</p>
+</section>
+
+<div class="price-tools" data-price-tools>
+  <label class="price-search"><span class="sr">Search every service</span>
+    <input type="search" placeholder="Search: shirt, duvet, silk, zip…" value="{{ query }}" data-price-search autocomplete="off"></label>
+  <nav class="price-depts" aria-label="Shortcuts"><a href="/atelier/packs/">Bundles</a><a href="/atelier/list/">Your list</a></nav>
+</div>
+
+{# Large cards, five across, Bundles first; each opens its own short page (Stanley, 14 Dec 2026). #}
+<section class="price-cards" aria-label="Browse by category" data-shop-cards>
+  <div class="cards product-cards" data-count="5">
+    <a class="card" href="/atelier/packs/"><img src="/static/site/bundles.webp" alt="" loading="lazy" decoding="async"><span class="card-label">Bundles</span><span class="card-count">Curated sets</span></a>
+    {% for p in pages %}
+    <a class="card" href="/atelier/prices/{{ p.slug }}/">{% if p.image %}<img src="{{ p.image|small }}" alt="" loading="lazy" decoding="async">{% else %}<img class="card-mark" src="{{ footer.anagram }}" alt="" loading="lazy">{% endif %}<span class="card-label">{{ p.name }}</span><span class="card-count">{{ p["items"]|length }} service{{ "s" if p["items"]|length != 1 }}</span></a>
+    {% endfor %}
+  </div>
+</section>
+
+{# Every item, for the search box (shown only while searching) and for old #item links. #}
+<section class="price-results" data-search-results hidden>
+  <ul class="price-list">
+    {% for p in pages %}{% for s in p["items"] %}{{ price_row(s, price_of, in_list, "/atelier/prices/?q=" ~ (query|urlencode), False, shop_url(s)) }}{% endfor %}{% endfor %}
+  </ul>
+  <p class="price-empty" data-price-empty hidden>Nothing matches that search. Try another word, add "Something else? We'll quote it", or <a href="/contact/">ask us</a>.</p>
 </section>
 
 <ul class="price-notes" aria-label="How pricing works">
@@ -15,44 +38,6 @@
   <li><strong>Collection and delivery</strong>Free Saver collection and delivery on orders from {{ terms.threshold }}, in a 3-hour window. Orders under {{ terms.threshold }}: {{ terms.under }}. Prefer a one-hour window? {{ terms.hour }}. Members: Saver always included. One-hour {{ terms.essence_hour }} for Essence, included for Elevate and Éclat.</li>
   <li><strong>Quoted with care</strong>Specialist pieces show a "from" price. We quote after inspection, and nothing is charged until you approve.</li>
 </ul>
-
-{# Large cards, five across, Bundles first (Stanley, 14 Dec 2026). #}
-<section class="price-cards" aria-label="Browse by category">
-  <div class="cards product-cards" data-count="5">
-    <a class="card" href="/atelier/packs/"><img src="/static/site/bundles.webp" alt="" loading="lazy" decoding="async"><span class="card-label">Bundles</span><span class="card-count">Curated sets</span></a>
-    {% for d in departments %}{% for c in d.categories %}{% if c.image %}
-    <a class="card" href="#{{ c.slug }}"><img src="{{ c.image|small }}" alt="" loading="lazy" decoding="async"><span class="card-label">{{ c.name }}</span><span class="card-count">{{ c["items"]|length }} service{{ "s" if c["items"]|length != 1 }}</span></a>
-    {% endif %}{% endfor %}{% endfor %}
-  </div>
-</section>
-
-<div class="price-tools" data-price-tools>
-  <label class="price-search"><span class="sr">Search prices</span>
-    <input type="search" placeholder="Search: shirt, duvet, silk, zip…" data-price-search autocomplete="off"></label>
-  <nav class="price-depts" aria-label="Departments">
-    {% for d in departments %}<a href="#{{ d.key }}">{{ d.title }}</a>{% endfor %}<a href="/atelier/packs/">Bundles</a>
-  </nav>
-</div>
-
-{% for d in departments %}
-<section class="price-dept" id="{{ d.key }}" data-dept>
-  <header class="price-dept-head">
-    <h2>{{ d.title }}</h2>
-    <p>{{ d.blurb }}</p>
-    <nav class="price-cats" aria-label="{{ d.title }} categories">{% for c in d.categories %}<a href="#{{ c.slug }}">{{ c.name }}</a>{% endfor %}</nav>
-  </header>
-  {% for c in d.categories %}
-  <section class="price-cat" id="{{ c.slug }}" data-cat>
-    {% if c.image %}<div class="price-cat-head"><img src="{{ c.image|small }}" alt="" loading="lazy" decoding="async"><div><h3>{{ c.name }}</h3><p class="price-cat-count">{{ c["items"]|length }} item{{ "s" if c["items"]|length != 1 }}</p></div></div>
-    {% else %}<h3>{{ c.name }}</h3>{% endif %}
-    <ul class="price-list">
-      {% for s in c["items"] %}{{ price_row(s, price_of, in_list, "/atelier/prices/#" ~ s.slug, c.thumbs) }}{% endfor %}
-    </ul>
-  </section>
-  {% endfor %}
-</section>
-{% endfor %}
-<p class="price-empty" data-price-empty hidden>Nothing matches that search. Try another word, or <a href="/contact/">ask us</a>.</p>
 
 <section class="price-faq" aria-label="Questions about collection and delivery">
   <h2>Collection and delivery</h2>

@@ -59,7 +59,7 @@ def test_figures_match_the_sheet(db_session):
 def test_price_list_shows_prices_but_never_costs(api):
     page = api.get("/atelier/prices/").text
     for text in ["Shirt, non-member hung", "£5.99", "5 for £29.95", "Best value in packs of 5", "Leather jacket", "from</span> £109.99",
-                 "Quoted after inspection", "per m²", "Wardrobe", "Home", "Pressing, alterations &amp; repairs", "Free Saver collection and delivery on orders from £45"]:
+                 "Quoted after inspection", "per m²", "Bundles", "Shirts &amp; tops", "Pressing only", "Bathroom", "Intimates", "Free Saver collection and delivery on orders from £45"]:
         assert text in page, text
     for secret in ["American Standard", "SoFresh", "Market reference", "Margin", "American basis", "£1.40"]:
         assert secret not in page, secret
@@ -248,7 +248,9 @@ def test_bundled_photos_go_to_the_library_and_the_price_list(db_session, api, st
         assert "Curtains & blinds" not in repo.category_images(db)  # no clean photo, so no banner
 
     page = api.get("/atelier/prices/").text
-    assert 'class="price-cards"' in page and "/static/site/bundles.webp" in page and "/media/lave-lave166.webp" in page and 'class="price-thumb"' in page
+    assert 'class="price-cards"' in page and "/static/site/bundles.webp" in page and "/media/lave-lave166.webp" in page
+    shirts = api.get("/atelier/prices/shirts-and-tops/").text
+    assert 'class="shop-tile"' in shirts and "/media/" in shirts and "Shirt, non-member hung" in shirts and "Dress, plain short" not in shirts
     packs_page = api.get("/atelier/packs/").text
     assert "/media/lave-lave184.webp" in packs_page  # The Work Week flat-lay
     assert "/media/pack-the-weekend.webp" in packs_page  # built from its items' studio shots
@@ -268,3 +270,38 @@ def test_bundled_photos_are_sent_from_the_code(api):
     assert r.headers["cache-control"] == "public, max-age=86400"
     assert api.get("/media/../app/config.py").status_code == 404
     assert api.get("/media/nothing-here.webp").status_code == 404
+
+
+def test_shop_services_pages(api, db_session):
+    """Shop services: a card per page with Bundles first, each opening its own short page (Stanley, 14 Dec 2026)."""
+    landing = api.get("/atelier/prices/").text
+    cards = [m for m in ("/atelier/packs/", "/atelier/prices/shirts-and-tops/", "/atelier/prices/suits-and-formal/",
+                         "/atelier/prices/dresses/", "/atelier/prices/coats/", "/atelier/prices/alterations/") if m in landing]
+    assert len(cards) == 6
+    assert landing.index('class="card" href="/atelier/packs/"') < landing.index('href="/atelier/prices/shirts-and-tops/"')
+    for slug in ("repairs", "pressing-only", "wash-and-fold-bags", "bathroom", "intimates", "carpets-and-rugs",
+                 "curtains-and-blinds", "table-and-kitchen-linen"):
+        assert f'href="/atelier/prices/{slug}/"' in landing, slug
+
+    bathroom = api.get("/atelier/prices/bathroom/").text
+    assert "Bath towel" in bathroom and "Bath robe" in bathroom and "Bra" not in bathroom and "Bag wash" not in bathroom
+    intimates = api.get("/atelier/prices/intimates/").text
+    assert "Underwear" in intimates and "Socks (pair)" in intimates and "Bath towel" not in intimates
+    assert "Bag wash 6-8 pcs" in api.get("/atelier/prices/wash-and-fold-bags/").text
+    assert "Dog blanket" in api.get("/atelier/prices/pets/").text
+    assert "Dog blanket" not in api.get("/atelier/prices/duvets-and-pillows/").text
+    assert api.get("/atelier/prices/no-such-page/").status_code == 404
+
+    # Old item links find the item's page; the landing page can still search every item.
+    r = api.get("/atelier/prices/item/bath-towel/", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/atelier/prices/bathroom/#bath-towel"
+    assert 'data-href="/atelier/prices/bathroom/#bath-towel"' in landing
+    assert 'value="silk"' in api.get("/atelier/prices/", params={"q": "silk"}).text
+    assert api.get("/sitemap.xml").text.count("/atelier/prices/bathroom/") == 1
+
+    # Every item shown online sits on exactly one page.
+    from app.services import repository as repo
+    with db_session() as db:
+        pages = repo.shop_pages(db)
+        shown = [x for x in repo.items(db, active_only=True) if x.show_online]
+    assert sorted(x.id for p in pages for x in p["items"]) == sorted(x.id for x in shown)

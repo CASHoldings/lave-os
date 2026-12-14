@@ -62,16 +62,26 @@
     btn.disabled = false;
   }));
 
+  // Shop services: an old /atelier/prices/#item link goes to the page that item is on now.
+  const target = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (target && target.dataset.href) location.replace(target.dataset.href);
+
   const search = document.querySelector("[data-price-search]");
   if (search) {
     const rows = [...document.querySelectorAll(".price-row")];
-    search.addEventListener("input", () => {
+    const results = document.querySelector("[data-search-results]");
+    const cards = document.querySelector("[data-shop-cards]");
+    const run = () => {
       const q = search.value.trim().toLowerCase();
       rows.forEach((r) => { r.hidden = q && !r.dataset.name.includes(q); });
+      if (results) { results.hidden = !q; if (cards) cards.hidden = !!q; }
       document.querySelectorAll("[data-cat]").forEach((c) => { c.hidden = !c.querySelector(".price-row:not([hidden])"); });
       document.querySelectorAll("[data-dept]").forEach((d) => { d.hidden = !d.querySelector("[data-cat]:not([hidden])"); });
-      document.querySelector("[data-price-empty]").hidden = !!document.querySelector(".price-row:not([hidden])");
-    });
+      const empty = document.querySelector("[data-price-empty]");
+      if (empty) empty.hidden = !q || !!document.querySelector(".price-row:not([hidden])");
+    };
+    search.addEventListener("input", run);
+    if (search.value) run();
   }
 })();
 

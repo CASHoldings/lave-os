@@ -1918,7 +1918,7 @@
 
   async function viewProducts(params) {
     const tab = params.get("tab") || "items";
-    const c = shell("products", "Products", `<a class="btn ghost sm" href="/atelier/prices/" target="_blank">Client view: prices</a><a class="btn ghost sm" href="/atelier/packs/" target="_blank">Client view: packs</a>`);
+    const c = shell("products", "Products", `<a class="btn ghost sm" href="/atelier/prices/" target="_blank">Client view: shop services</a><a class="btn ghost sm" href="/atelier/packs/" target="_blank">Client view: packs</a>`);
     if (me.role !== "admin") { c.innerHTML = `<p class="notice">The product repository includes costs and margins, so only admins can open it.</p>`; return; }
     c.innerHTML = `<div class="row">${[["items", "Items"], ["packs", "Packs"], ["import", "Import & export"], ["rules", "Pricing rules"]]
       .map(([k, l]) => `<a class="btn ${k === tab ? "primary" : ""}" href="#/products?tab=${k}">${l}</a>`).join("")}</div><div id="pane"><p class="loading">Loading…</p></div>`;
@@ -2019,7 +2019,7 @@
         </fieldset>
         ${isNew ? "" : `<label class="check-label"><input type="checkbox" name="active" ${s.active ? "checked" : ""}> Available (untick to retire: hidden everywhere, kept on past orders)</label>`}
         <div class="row"><button class="btn primary" type="submit">${isNew ? "Create item" : "Save"}</button><button type="button" class="btn ghost" data-close>Cancel</button>
-          ${isNew ? "" : `<a class="small" href="/atelier/prices/#${esc(s.slug)}" target="_blank">See it on the price list</a>`}</div>
+          ${isNew ? "" : `<a class="small" href="/atelier/prices/item/${esc(s.slug)}/" target="_blank">See it on the price list</a>`}</div>
       </form></div>`;
     document.body.appendChild(box);
     const f = box.querySelector("#item-form"), close = () => box.remove();
