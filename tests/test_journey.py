@@ -264,3 +264,16 @@ def test_welcome_wording_edit_and_founding_line_only_for_founders(api, db_sessio
     first, second = mailer.last_to("w1@example.com")["text"], mailer.last_to("w2@example.com")["text"]
     assert "Welcome aboard, Elevate member." in first and "founding member no. 3" in first
     assert "Welcome aboard" in second and "founding member" not in second
+
+
+def test_about_you_invite_comes_after_a_members_first_order(db_session):
+    with db_session() as s:
+        c = _client(s, "first@example.com")
+        _member(s, c)
+        _delivered(s, c, NOW - timedelta(hours=30))
+        journey.ask_feedback(s, NOW)
+        assert "/account/about/" in mailer.last_to("first@example.com")["text"]
+        other = _client(s, "guest@example.com")  # not a member: no invite
+        _delivered(s, other, NOW - timedelta(hours=30))
+        journey.ask_feedback(s, NOW)
+        assert "/account/about/" not in mailer.last_to("guest@example.com")["text"]

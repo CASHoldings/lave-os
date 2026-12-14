@@ -187,6 +187,21 @@ def feedback_url(fb: OrderFeedback, score: int | None = None) -> str:
     return f"{_site()}/feedback/{fb.order.ref}/?key={fb.key}" + (f"&score={score}" if score else "")
 
 
+def _about_invite(db: Session, order: Order) -> list:
+    """A member's first order home: now invite "Tell us about you" (moved out of the welcome email, 14 Dec 2026).
+    The wording is the welcome email's "About you" lines, still editable in Admin → Journey → Emails."""
+    from app.config import get_settings
+    c = order.client
+    if not (c.membership and c.membership.is_active) or c.birthday_day or c.about_completed_at:
+        return []
+    earlier = db.scalar(select(func.count()).select_from(Order).where(
+        Order.client_id == c.id, Order.status == OrderStatus.delivered, Order.id != order.id))
+    if earlier:
+        return []
+    words = email_copy.wording(db, "welcome")
+    return [words["about"], letters.Button(words["about_button"], f"{get_settings().site_url}/account/about/")]
+
+
 def ask_feedback(db: Session, now: datetime | None = None) -> int:
     """Once per order, 24 hours after delivery: "How did we do?" with five one-click scores."""
     now = now or local_now()
@@ -202,8 +217,11 @@ def ask_feedback(db: Session, now: datetime | None = None) -> int:
         db.add(fb)
         db.commit()
         db.refresh(fb)
-        email_copy.send(db, "feedback", order.client.email, order.client.first_name, {"order_ref": order.ref}, {},
-                        extra={"intro": [letters.Rating([(str(n), feedback_url(fb, n)) for n in range(5, 0, -1)])]})
+        extra = {"intro": [letters.Rating([(str(n), feedback_url(fb, n)) for n in range(5, 0, -1)])]}
+        about = _about_invite(db, order)
+        if about:
+            extra["after"] = about
+        email_copy.send(db, "feedback", order.client.email, order.client.first_name, {"order_ref": order.ref}, {}, extra=extra)
         sent += 1
     return sent
 

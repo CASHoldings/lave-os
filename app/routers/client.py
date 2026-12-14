@@ -215,6 +215,12 @@ def my_credit(client: Client = Depends(current_client), db: Session = Depends(ge
 def delivery_terms(lave_list: str | None = Cookie(default=None), client: Client = Depends(current_client),
                    db: Session = Depends(get_db)):
     """What collection & delivery costs this client right now, for the booking screen's labels and notes."""
+    return terms_for(db, client, lave_list)
+
+
+def terms_for(db: Session, client: Client | None, lave_list: str | None) -> dict:
+    """Booking terms for a client, or for someone booking before they have an account (client None: not a member,
+    no credit)."""
     from app.services import repository as repo
     planned = repo.summarise(db, repo.parse_list(lave_list))
     cfg = delivery.config(db)
@@ -233,7 +239,7 @@ def delivery_terms(lave_list: str | None = Cookie(default=None), client: Client 
         # Paid at booking: fixed-price items now (quotes after inspection), after any LAVE account credit.
         "items_fixed_pence": estimate,
         "priced_later": sum(line.qty for line in planned.lines if line.priced_later),
-        "credit_pence": billing.credit_balance(db, client),
+        "credit_pence": billing.credit_balance(db, client) if client else 0,
         # Minimum order (items): a list under it can't be booked; no list, and it's topped up at review.
         "minimum": {"home_pence": cfg["home_minimum_pence"], "dropoff_pence": cfg["dropoff_minimum_pence"],
                     "applies": not any(line.kind == "pack" for line in planned.lines), "has_list": bool(planned.lines),
@@ -247,6 +253,11 @@ def delivery_terms(lave_list: str | None = Cookie(default=None), client: Client 
 @router.get("/earliest-return")
 def earliest_return(collection_end: datetime | None = None, atelier_id: int | None = None, day: date | None = None,
                     client: Client = Depends(current_client), db: Session = Depends(get_db)):
+    return earliest_return_for(db, collection_end, atelier_id, day)
+
+
+def earliest_return_for(db: Session, collection_end: datetime | None, atelier_id: int | None = None,
+                        day: date | None = None) -> dict:
     """When items are ready to come back: 48 hours after the collection window ends (or the drop-off counts as
     collected)."""
     if atelier_id and day:

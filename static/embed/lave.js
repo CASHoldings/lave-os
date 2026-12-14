@@ -239,7 +239,11 @@
           // On lavelondon.com itself: the httpOnly session cookie authenticates every call.
           this.sameOrigin = true;
           try { this.client = await this.call("GET", "/api/me"); }
-          catch (e) { if (e.status === 401) return this.renderGuest(); throw e; }
+          catch (e) {
+            if (e.status === 401 && this.hasAttribute("guest") && this.startGuest) return await this.startGuest();
+            if (e.status === 401) return this.renderGuest();
+            throw e;
+          }
           return await this.start();
         }
         const wpToken = this.getAttribute("token");
@@ -366,9 +370,11 @@
 
   /* Week grid of slots, shared by booking and Vault returns. */
   class SlotPicker {
-    constructor(owner, el, { mode, windowType = "hour", after = null, onPick, allowWindowChoice = true, note = () => "", priced = true }) {
-      Object.assign(this, { owner, el, mode, windowType, after, onPick, allowWindowChoice, note, priced });
-      const base = after ? parse(after) : new Date();
+    constructor(owner, el, { mode, windowType = "hour", after = null, onPick, allowWindowChoice = true, note = () => "", priced = true,
+                             autoPick = false, preselect = null }) {
+      Object.assign(this, { owner, el, mode, windowType, after, onPick, allowWindowChoice, note, priced, autoPick, preselect });
+      if (preselect?.window_type) this.windowType = preselect.window_type;
+      const base = preselect ? parse(preselect.day) : after ? parse(after) : new Date();
       this.weekStart = new Date(base.getFullYear(), base.getMonth(), base.getDate());
       this.selected = null;
       this.mobileDay = null;
@@ -385,6 +391,12 @@
         this.el.innerHTML = `<div class="error">${esc(e.message)}</div>`;
         return;
       }
+      // A time chosen before (kept while signing in), or the earliest one when asked to choose for them.
+      const want = this.preselect, pick = !this.selected && (want
+        ? this.slots.find((x) => x.available && x.template_id === want.template_id && x.day === want.day)
+        : this.autoPick && this.slots.find((x) => x.available));
+      this.preselect = null;
+      if (pick) { this.selected = pick; this.mobileDay = pick.day; this.render(); this.onPick(pick); return; }
       this.render();
     }
 
@@ -551,6 +563,55 @@
     draw();
   }
 
+  /* Booking before there's an account: the postcode first ("do we collect from you?"), then the address lines.
+     Nothing is saved until the person gives their details at the end (app/routers/guest.py). */
+  function guestAddressBlock(owner, el, { postcode = "", onChange }) {
+    const a = { label: "Home", postcode, line1: "", line2: "", city: "London", instructions: "" };
+    let checked = null, waitDone = "";
+    const ready = () => checked?.in_zone && a.line1.trim() ? { ...a, one_line: [a.line1, a.line2, a.city, checked.postcode].filter(Boolean).join(", ") } : null;
+    const check = async () => {
+      const pc = a.postcode.trim();
+      if (!pc) return;
+      try { checked = await owner.call("GET", "/api/area/check?postcode=" + encodeURIComponent(pc), null, false); a.postcode = checked.postcode; }
+      catch (e) { checked = { in_zone: false, postcode: pc, message: e.message }; }
+      draw(); onChange(ready());
+      if (checked.in_zone) el.querySelector("input[name=line1]")?.focus();
+    };
+    const draw = () => {
+      el.innerHTML = `
+        <form class="row center" data-pc novalidate style="flex-wrap:wrap">
+          <label style="max-width:220px">Your postcode<input name="postcode" value="${esc(a.postcode)}" required autocomplete="postal-code" maxlength="12" placeholder="SW4 0AA"></label>
+          <button class="btn" type="submit" style="align-self:flex-end">${checked ? "Change" : "Check"}</button>
+        </form>
+        ${checked?.in_zone ? `<p class="chosen center"><span class="check">${ICON.check}</span> We collect from ${esc(checked.postcode)}</p>
+          <div class="grid">
+            <label class="full">Address line 1<input name="line1" value="${esc(a.line1)}" required autocomplete="address-line1"></label>
+            <label class="full">Address line 2<input name="line2" value="${esc(a.line2)}" autocomplete="address-line2"></label>
+            <label>City<input name="city" value="${esc(a.city)}" autocomplete="address-level2"></label>
+            <label class="full">Access notes for the driver (optional)<textarea name="instructions" placeholder="Concierge, door code, safe place…">${esc(a.instructions)}</textarea></label>
+          </div>` : ""}
+        ${checked && !checked.in_zone ? (waitDone ? `<p class="notice center">${esc(waitDone)}</p>` : `<p class="notice">${esc(checked.message || "We don't collect from there yet.")}</p>
+          <form class="grid" data-wait novalidate>
+            <label>Name<input name="name" required autocomplete="name"></label>
+            <label>Email<input name="email" type="email" required autocomplete="email"></label>
+            <div class="full row"><button class="btn primary" type="submit">Tell me when you reach me</button></div>
+            <p class="full error" hidden></p>
+          </form>`) : ""}`;
+      el.querySelector("[data-pc]").addEventListener("submit", (e) => { e.preventDefault(); a.postcode = e.target.postcode.value; check(); });
+      el.querySelectorAll(".grid input, .grid textarea").forEach((i) => i.addEventListener("input", () => { a[i.name] = i.value; onChange(ready()); }));
+      el.querySelector("[data-wait]")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const body = { ...Object.fromEntries(new FormData(e.target).entries()), postcode: checked.postcode, phone: "", services: [] };
+        try { waitDone = (await owner.call("POST", "/api/area/waitlist", body, false)).message; draw(); }
+        catch (ex) { const err = e.target.querySelector(".error"); err.textContent = ex.message; err.hidden = false; }
+      });
+    };
+    draw();
+    if (a.postcode) check();
+  }
+
+  const SAVED_KEY = "lave-booking-choices";
+
   /* Under the return calendar: one charge covers both legs, so say what (if anything) the return changes. */
   function returnChargeNote(t, collectedHour, windowType, knowSaver = true) {
     const saver = t.amounts?.saver || 0, hour = t.amounts?.hour || 0;
@@ -562,6 +623,26 @@
   const DATE_HOURS = (d) => `${DAY_LONG.format(parse(d.day))}, ${hour(d.day + "T" + d.opens)}–${hour(d.day + "T" + d.closes)}`;
 
   class LaveBooking extends LaveBase {
+    /* Not signed in: choose times first, give details at the end (app/routers/guest.py). */
+    async startGuest() {
+      this.guest = true;
+      this.client = { addresses: [], phone: "", has_card_on_file: false, membership: null };
+      try { this.terms = await this.call("GET", "/api/guest/terms", null, false); }
+      catch (_) { this.terms = { labels: {}, amounts: { saver: 0, hour: 0 } }; }
+      this.ateliers = [];
+      const m = this.terms.minimum || {};
+      this.homeShort = m.applies ? m.home_short_pence || 0 : 0;
+      if (this.homeShort) {
+        this.view.innerHTML = `<div class="card stack center"><p class="notice">${esc(this.shortText(this.homeShort, "home"))}</p>
+          <div class="row center"><a class="btn primary" href="/atelier/list/">Add to your list</a></div></div>`;
+        return;
+      }
+      this.state = { mode: "lave_collects", addressId: null, guestAddress: null, collection: null, dropoff: null, ready: null,
+                     delivery: null, arrangeLater: false, returnPref: this.terms.longer_items?.length ? "together" : "",
+                     bag: [], notes: "", pieces: [], you: {} };
+      this.renderFlow();
+    }
+
     async start() {
       await this.loadTerms();
       this.ateliers = this.terms.dropoff ? await this.call("GET", "/api/me/ateliers?days=" + this.config.booking_horizon_days).catch(() => []) : [];
@@ -581,6 +662,19 @@
       this.state = { mode: wantsDropoff ? "atelier" : "lave_collects", addressId: def?.id ?? null, collection: null,
                      dropoff: null, ready: null, delivery: null, arrangeLater: false,
                      returnPref: this.terms.longer_items?.length ? "together" : "", bag: [], notes: "", pieces: [] };
+      // Choices made before signing in (someone who already had an account, back from their emailed link).
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(SAVED_KEY) || "null");
+        sessionStorage.removeItem(SAVED_KEY);
+        if (saved && !wantsDropoff) {
+          Object.assign(this.state, { notes: saved.notes || "", bag: saved.bag || [], returnPref: saved.returnPref || this.state.returnPref });
+          this.preselect = saved.collection;
+          if (!this.state.addressId && saved.address?.line1) {
+            const a = await this.call("POST", "/api/me/addresses", saved.address).catch(() => null);
+            if (a && inZone(a)) { this.client = await this.call("GET", "/api/me"); this.state.addressId = a.id; }
+          }
+        }
+      } catch (_) { /* nothing saved */ }
       const wanted = (this.getAttribute("items") || "").split(",").map(Number).filter(Boolean);
       if (wanted.length) {
         try {
@@ -639,19 +733,35 @@
           </div>
           <div id="deliver" class="stack"></div>
         </section>
-        <section class="stack" id="details" ${this.collected ? "" : "hidden"}>
-          <div class="section-head"><p class="eyebrow">Your items</p><p>What are you sending? This helps us prepare. We itemise and price everything when it arrives.</p></div>
-          ${s.pieces.length ? `<div class="pieces" id="pieces"></div>` : ""}
-          <div class="chips">${BAG.map(([k, l]) => `<button class="chip" data-bag="${k}" aria-pressed="${s.bag.includes(k)}">${l}</button>`).join("")}</div>
-          ${this.client.phone ? "" : `<label style="max-width:640px;margin:0 auto;width:100%">Your mobile number
+        <section class="stack" id="you" ${this.collected ? "" : "hidden"}>
+          ${this.guest ? `<div class="section-head"><p class="eyebrow">Your details</p><p>So we can confirm your booking and text you when the driver is on the way. No password needed.</p></div>
+            <form class="grid" id="you-form" novalidate>
+              <label>First name<input name="first_name" required autocomplete="given-name" value="${esc(s.you.first_name || "")}"></label>
+              <label>Last name<input name="last_name" autocomplete="family-name" value="${esc(s.you.last_name || "")}"></label>
+              <label>Email<input name="email" type="email" required autocomplete="email" value="${esc(s.you.email || "")}"></label>
+              <label>Mobile<input name="phone" type="tel" required autocomplete="tel" placeholder="07700 900123" value="${esc(s.you.phone || "")}"></label>
+              <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+            </form>
+            <p class="center muted small">By booking, you agree to our <a href="/policies/terms/">Terms</a>. Our <a href="/policies/privacy/">Privacy policy</a> explains how we use your details.</p>`
+          : this.client.phone ? "" : `<label style="max-width:640px;margin:0 auto;width:100%">Your mobile number
             <input id="phone" type="tel" autocomplete="tel" placeholder="07700 900123" value="${esc(s.phone || "")}" required></label>
             <p class="center muted small">We text you when your driver is on the way.</p>`}
-          <label style="max-width:640px;margin:0 auto;width:100%">Notes for the atelier
-            <textarea id="notes" maxlength="2000" placeholder="Stains, delicate trims, a date you need something back by…">${esc(s.notes)}</textarea></label>
         </section>
-        <section class="stack" id="pay" ${this.collected && needsCard ? "" : "hidden"}>
+        <section class="stack" id="pay" ${this.collected && needsCard && !this.guest ? "" : "hidden"}>
           <div class="section-head"><p class="eyebrow">Payment</p><p>Add a card for your booking. We keep it safely with Stripe for any difference after our atelier has checked your items.</p></div>
           <div id="card-mount"></div>
+        </section>
+        <section class="stack" id="details" ${this.collected ? "" : "hidden"}>
+          <details ${s.pieces.length || s.bag.length || s.notes ? "open" : ""} style="max-width:640px;margin:0 auto;width:100%">
+            <summary class="center muted">What are you sending? (optional)</summary>
+            <div class="stack" style="margin-top:12px">
+              <p class="center muted small">It helps us prepare. We count and price everything when it arrives.</p>
+              ${s.pieces.length ? `<div class="pieces" id="pieces"></div>` : ""}
+              <div class="chips">${BAG.map(([k, l]) => `<button class="chip" data-bag="${k}" aria-pressed="${s.bag.includes(k)}">${l}</button>`).join("")}</div>
+              <label>Notes for the atelier
+                <textarea id="notes" maxlength="2000" placeholder="Stains, delicate trims, a date you need something back by…">${esc(s.notes)}</textarea></label>
+            </div>
+          </details>
         </section>
         <section class="stack" id="confirm" ${this.collected ? "" : "hidden"}>
           <dl class="summary" id="summary"></dl>
@@ -686,6 +796,7 @@
       });
       this.$("#notes").addEventListener("input", (e) => { s.notes = e.target.value; });
       this.$("#phone")?.addEventListener("input", (e) => { s.phone = e.target.value; });
+      this.$$("#you-form input").forEach((i) => i.addEventListener("input", () => { s.you[i.name] = i.value; }));
       if (s.pieces.length) this.drawPieces();
       this.$("#book").addEventListener("click", () => this.submit());
 
@@ -694,15 +805,21 @@
         addressBlock(this, this.$("#return-address"), { selectedId: s.addressId, purpose: "deliver", onChange: onAddress });
         this.drawDropoff();
       } else {
-        addressBlock(this, this.$("#address"), { selectedId: s.addressId, onChange: onAddress });
+        if (this.guest) {
+          guestAddressBlock(this, this.$("#address"), { postcode: this.getAttribute("postcode") || "",
+            onChange: (a) => { s.guestAddress = a; this.drawSummary(); } });
+        } else {
+          addressBlock(this, this.$("#address"), { selectedId: s.addressId, onChange: onAddress });
+        }
         if (this.homeShort) {
           this.$("#collect").innerHTML = `<p class="notice center">${esc(this.shortText(this.homeShort, "home"))} Or drop off at a LAVE atelier.</p>
             <div class="row center"><a class="btn" href="/atelier/list/">Add to your list</a></div>`;
           return;
         }
         this.collectPicker = new SlotPicker(this, this.$("#collect"), {
-          mode: "lave_collects", onPick: (slot) => { s.collection = slot; this.collectionChanged(); },
+          mode: "lave_collects", preselect: this.preselect, onPick: (slot) => { s.collection = slot; this.collectionChanged(); },
         });
+        this.preselect = null;
       }
       if (this.collected) { this.drawDelivery(); this.drawSummary(); }
     }
@@ -737,15 +854,15 @@
       this.showLater();
       if (!this.collected) return;
       const q = s.mode === "atelier" ? `atelier_id=${s.dropoff.atelier_id}&day=${s.dropoff.day}` : `collection_end=${encodeURIComponent(s.collection.ends_at)}`;
-      try { s.ready = await this.call("GET", "/api/me/earliest-return?" + q); }
+      try { s.ready = await this.call("GET", (this.guest ? "/api/guest/earliest-return?" : "/api/me/earliest-return?") + q, null, !this.guest); }
       catch (_) { s.ready = null; }
       this.drawDelivery(); this.ensureCard(); this.drawSummary();
     }
 
     showLater() {
       const on = this.collected, needsCard = !!this.config.stripe_publishable_key && !this.client.has_card_on_file;
-      ["#return-section", "#details", "#confirm"].forEach((id) => { this.$(id).hidden = !on; });
-      this.$("#pay").hidden = !(on && needsCard);
+      ["#return-section", "#you", "#details", "#confirm"].forEach((id) => { this.$(id).hidden = !on; });
+      this.$("#pay").hidden = !(on && needsCard && !this.guest);
     }
 
     drawPieces() {
@@ -778,7 +895,7 @@
         `<p class="muted small">${esc(returnChargeNote(t, collectedHour, windowType))}</p>`,
       ].join("");
       new SlotPicker(this, el, {
-        mode: "lave_collects", after: s.ready?.earliest_return || null, note, priced: false,
+        mode: "lave_collects", after: s.ready?.earliest_return || null, note, priced: false, autoPick: true,
         windowType: s.mode === "lave_collects" ? s.collection.window_type : "saver",
         onPick: (slot) => { s.delivery = slot; this.drawSummary(); },
       });
@@ -815,7 +932,7 @@
       const s = this.state, t = this.terms, el = this.$("#summary");
       if (!el || !this.collected) return;
       const due = this.dueNow();
-      const addr = this.client.addresses.find((a) => a.id === s.addressId && inZone(a));
+      const addr = this.guest ? s.guestAddress : this.client.addresses.find((a) => a.id === s.addressId && inZone(a));
       const loc = this.ateliers.find((a) => a.id === s.dropoff?.atelier_id);
       const date = loc?.dates.find((d) => d.day === s.dropoff?.day);
       const together = s.returnPref === "together";
@@ -830,10 +947,49 @@
         <dt>To pay now</dt><dd><strong>${money(due.pay)}</strong></dd>
         ${this.client.membership?.status === "active" ? `<dt>Membership</dt><dd>${esc(this.client.membership.plan_name)}</dd>` : ""}`;
       const btn = this.$("#book");
-      if (btn && !btn.disabled) btn.textContent = due.pay ? `Pay ${money(due.pay)} and book` : "Confirm booking";
+      const cardNext = this.guest && !!this.config.stripe_publishable_key;
+      if (btn && !btn.disabled) btn.textContent = cardNext ? "Continue to payment" : due.pay ? `Pay ${money(due.pay)} and book` : "Confirm booking";
+    }
+
+    /* The end of booking for someone new: open their account quietly, then carry on as a signed-in booking. */
+    async startAccount() {
+      const s = this.state, err = this.$("#book-error"), btn = this.$("#book"), y = s.you;
+      err.hidden = true;
+      const fail = (m) => { err.textContent = m; err.hidden = false; };
+      if (!s.guestAddress) return fail("Enter your postcode and the first line of your address at the top.");
+      if (!s.returnPref && !s.arrangeLater && !s.delivery) return fail("Choose a return time, or pick “Arrange later”.");
+      if (!(y.first_name || "").trim() || !(y.email || "").includes("@")) return fail("Add your first name and email under Your details.");
+      if (!(y.phone || "").trim()) return fail("Add your mobile number, so your driver can text you when they're on the way.");
+      btn.disabled = true; btn.textContent = "One moment…";
+      const { one_line, ...address } = s.guestAddress;
+      try {
+        await this.call("POST", "/api/guest/start", { ...y, website: this.$("#you-form [name=website]")?.value || "",
+          t: this.getAttribute("form-token") || "", address }, false);
+      } catch (e) {
+        btn.disabled = false; this.drawSummary();
+        if (e.status === 409) {
+          // Already a customer: keep their choices on this device for when they come back from the emailed link.
+          sessionStorage.setItem(SAVED_KEY, JSON.stringify({ collection: s.collection && { template_id: s.collection.template_id, day: s.collection.day,
+            window_type: s.collection.window_type }, notes: s.notes, bag: s.bag, returnPref: s.returnPref, address }));
+        }
+        return fail(e.message);
+      }
+      this.client = await this.call("GET", "/api/me");
+      this.guest = false;
+      s.addressId = (this.client.addresses.find((a) => a.is_default) || this.client.addresses[0])?.id ?? null;
+      await this.loadTerms();
+      this.$("#you").innerHTML = `<p class="chosen center"><span class="check">${ICON.check}</span> Booking as ${esc(this.client.full_name || y.first_name)} · ${esc(this.client.email)}</p>`;
+      btn.disabled = false;
+      const needsCard = !!this.config.stripe_publishable_key && !this.client.has_card_on_file;
+      if (!needsCard) return this.submit();
+      this.$("#pay").hidden = false;
+      await this.ensureCard();
+      this.drawSummary();
+      this.$("#pay").scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     async submit() {
+      if (this.guest) return this.startAccount();
       const s = this.state, err = this.$("#book-error"), btn = this.$("#book");
       err.hidden = true;
       const fail = (m) => { err.textContent = m; err.hidden = false; };

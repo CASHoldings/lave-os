@@ -386,8 +386,8 @@ def change_status(order_id: int, body: OrderStatusChange, staff: StaffUser = Dep
         result = billing.settle(db, o, staff.id)
     db.commit()
     if body.status == OrderStatus.inspected:
-        notices.items_counted(o)
-        notices.receipt(db, o)
+        if not notices.receipt(db, o):
+            notices.items_counted(o)
     if body.status == OrderStatus.ready:
         notices.order_ready(db, o)
     return {**ser.order(o, staff_view=True, detail=True), "review": result}

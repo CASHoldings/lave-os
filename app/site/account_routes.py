@@ -224,12 +224,14 @@ def account_tab(request: Request, tab: str, client: Client | None = Depends(curr
 
 
 @router.get("/book/", response_class=HTMLResponse)
-def book(request: Request, mode: str = "", items: str = "", client: Client | None = Depends(current_site_client),
+def book(request: Request, mode: str = "", items: str = "", postcode: str = "", client: Client | None = Depends(current_site_client),
          db: Session = Depends(get_db)):
     items = ",".join(i for i in items.split(",") if i.isdigit())[:200]
-    if not client:
+    if not client and (mode == "drop_off" or items):
+        # Drop-offs (members) and Wardrobe pieces sent again need the account first.
         query = "&".join(q for q in [f"mode={mode}" if mode == "drop_off" else "", f"items={items}" if items else ""] if q)
         return _to_login("/book/" + (f"?{query}" if query else ""))
+    # Not signed in: book first, account last (app/routers/guest.py).
     from app.services import delivery, repository as repo
     planned = repo.summarise(db, repo.parse_list(request.cookies.get(repo.LIST_COOKIE)))
     # Under the home minimum, the list can still go to a drop-off (members, at an atelier) if it reaches that minimum.
@@ -237,4 +239,4 @@ def book(request: Request, mode: str = "", items: str = "", client: Client | Non
     # (Wardrobe pieces sent again also count; the booking screen and the server check those.)
     short = not items and planned.short_pence("home") and (not can_drop or planned.short_pence("dropoff"))
     return render(request, "site/book.html", crumbs=[("Home", "/"), ("Atelier", "/atelier/"), ("Book a collection", "/book/")], client=client, mode="drop_off" if mode == "drop_off" or (can_drop and planned.short_pence("home")) else "",
-                  items=items, planned=planned, short=short)
+                  items=items, planned=planned, short=short, postcode=postcode[:12])

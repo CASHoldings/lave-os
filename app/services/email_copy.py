@@ -48,7 +48,7 @@ EMAILS: dict[str, Email] = {e.key: e for e in [
         Field("care", "Care preferences", TEXT, "Tell us how you like your shirts, starch and fragrance once, and "
               "we'll care for every piece that way."),
         Field("care_button", "Care preferences button", BUTTON, "Set your care preferences"),
-        Field("about", "About you", TEXT, "To make your membership yours, tell us a little about you: your birthday, "
+        Field("about", "About you (sent after their first order)", TEXT, "To make your membership yours, tell us a little about you: your birthday, "
               "how you like us to be in touch, the pieces that matter most and anything you're preparing for. Every "
               "answer is optional, and you can change or delete them at any time."),
         Field("about_button", "About you button", BUTTON, "Tell us about you"),

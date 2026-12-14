@@ -10,7 +10,7 @@
   <div class="two"><label>First name<input name="first_name" value="{{ form.first_name or '' }}" required autocomplete="given-name"></label>
   <label>Last name<input name="last_name" value="{{ form.last_name or '' }}" autocomplete="family-name"></label></div>
   <label>Email<input name="email" type="email" value="{{ form.email or '' }}" required autocomplete="email"></label>
-  <label>Password<input name="password" type="password" required minlength="10" autocomplete="new-password"><span class="hint">At least 10 characters.</span></label>
+  <p class="muted small">No password needed: we'll email you a link to confirm, and a fresh link whenever you want to sign in.</p>
   {# Bot checks: a field people never see, when the form was shown, and Cloudflare Turnstile if switched on. #}
   <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
   <input type="hidden" name="t" value="{{ form_token() }}">

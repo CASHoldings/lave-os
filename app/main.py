@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import get_settings
-from app.routers import client, public, staff
+from app.routers import client, guest, public, staff
 from app.site import account_routes as site_accounts
 from app.site import routes as site
 from app.site import journal_routes as site_journal
@@ -173,6 +173,7 @@ def create_app() -> FastAPI:
 
     app.include_router(public.router)
     app.include_router(client.router)
+    app.include_router(guest.router)
     app.include_router(staff.router)
 
     @app.get("/healthz", include_in_schema=False)

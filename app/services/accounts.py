@@ -118,12 +118,13 @@ def register(db: Session, first_name: str, last_name: str, email: str, password:
     email = normalise_email(email)
     if not first_name.strip() or not valid_email(email):
         raise AccountError("Enter your first name and a valid email address.")
-    if len(password) < MIN_PASSWORD:
+    # No password by default (Stanley, 14 Dec 2026): sign-in is by emailed link. One can still be set later.
+    if password and len(password) < MIN_PASSWORD:
         raise AccountError(f"Choose a password of at least {MIN_PASSWORD} characters.")
     client = db.scalar(select(Client).where(Client.email == email))
     if client is None:
         client = Client(email=email, first_name=first_name.strip()[:120], last_name=last_name.strip()[:120],
-                        password_hash=hash_password(password))
+                        password_hash=hash_password(password) if password else None)
         db.add(client)
         db.commit()
         link = issue_link(db, client, "verify", next_path)
@@ -213,7 +214,8 @@ def send_signin_link(db: Session, email: str, next_path: str, purpose: str = "si
 
 
 def set_password(db: Session, client: Client, password: str) -> None:
-    if len(password) < MIN_PASSWORD:
+    # No password by default (Stanley, 14 Dec 2026): sign-in is by emailed link. One can still be set later.
+    if password and len(password) < MIN_PASSWORD:
         raise AccountError(f"Choose a password of at least {MIN_PASSWORD} characters.")
     client.password_hash = hash_password(password)
     db.commit()
