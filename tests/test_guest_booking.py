@@ -55,3 +55,13 @@ def test_checks(api):
     assert _start(api, phone="12").status_code in (400, 422)
     assert _start(api, address={"line1": "1 Road", "postcode": "M1 1AA"}).status_code == 400  # not in the area
     assert _start(api, website="http://spam").status_code == 400
+
+
+def test_guest_booking_works_with_cloudflare_check_switched_on(api, monkeypatch):
+    """The booking form never shows the Cloudflare check, so it mustn't be asked for one (live bug, 14 Dec 2026)."""
+    from app.config import get_settings
+    s = get_settings()
+    monkeypatch.setattr(s, "turnstile_site_key", "0x4AAA")
+    monkeypatch.setattr(s, "turnstile_secret", "0x4BBB")
+    r = _start(api)
+    assert r.status_code == 200, r.text

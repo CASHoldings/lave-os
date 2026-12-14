@@ -70,15 +70,19 @@ def _turnstile_ok(response: str, ip: str) -> bool:
         return True  # never lock real customers out because Cloudflare is down
 
 
-def caught(*, honeypot: str, token: str, names: tuple[str, ...] = (), turnstile: str = "", ip: str = "") -> str | None:
-    """Why this looks like a bot, or None if it looks like a person."""
+def caught(*, honeypot: str, token: str, names: tuple[str, ...] = (), turnstile: str | None = None, ip: str = "") -> str | None:
+    """Why this looks like a bot, or None if it looks like a person.
+
+    turnstile is the Cloudflare answer from a form that shows the Cloudflare check (sign-up). Forms that don't show
+    it (guest booking, emailed sign-in links) pass None and skip that check: asking them for an answer they can never
+    have turned every real customer away whenever Cloudflare keys were set (14 Dec 2026)."""
     if honeypot:
         reason = "hidden field filled in"
     elif not _token_ok(token):
         reason = "sent too fast, or an old or missing form"
     elif any(gibberish(n) for n in names):
         reason = "name looks like random letters"
-    elif not _turnstile_ok(turnstile, ip):
+    elif turnstile is not None and not _turnstile_ok(turnstile, ip):
         reason = "failed the Cloudflare check"
     else:
         return None
