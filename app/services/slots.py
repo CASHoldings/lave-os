@@ -1,3 +1,5 @@
+import secrets
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
@@ -11,6 +13,7 @@ from app.models import (
     BookingKind,
     BookingMode,
     BookingStatus,
+    SlotHold,
     SlotTemplate,
     WindowType,
 )
@@ -33,7 +36,24 @@ class Slot:
         return f"{self.template_id}@{self.day.isoformat()}"
 
 
+HOLD_MINUTES = 60
+HOLD_COOKIE = "lave_hold"
+# The visitor's own hold, set per request from their cookie: their held places don't count against them.
+OWN_HOLD: ContextVar[str | None] = ContextVar("own_hold", default=None)
+
+
 def _booked_counts(db: Session, start: datetime, end: datetime) -> dict[tuple[int, datetime], int]:
+    counts = _booking_counts(db, start, end)
+    q = (select(SlotHold.template_id, SlotHold.starts_at, func.count())
+         .where(SlotHold.starts_at >= start, SlotHold.starts_at < end, SlotHold.expires_at > local_now()))
+    if OWN_HOLD.get():
+        q = q.where(SlotHold.token != OWN_HOLD.get())
+    for tid, at, n in db.execute(q.group_by(SlotHold.template_id, SlotHold.starts_at)).all():
+        counts[(tid, at)] = counts.get((tid, at), 0) + n
+    return counts
+
+
+def _booking_counts(db: Session, start: datetime, end: datetime) -> dict[tuple[int, datetime], int]:
     rows = db.execute(
         select(Booking.template_id, Booking.starts_at, func.count())
         .where(
@@ -141,3 +161,44 @@ def reserve_slot(
     db.add(booking)
     db.flush()
     return booking
+
+
+# Holding a slot for an hour while the customer shops
+
+def current_hold(db: Session, token: str | None) -> list[SlotHold]:
+    if not token:
+        return []
+    return list(db.scalars(select(SlotHold).where(SlotHold.token == token, SlotHold.expires_at > local_now())
+                           .order_by(SlotHold.starts_at)))
+
+
+def hold(db: Session, token: str | None, collection: tuple[int, date], delivery: tuple[int, date] | None) -> tuple[str, list[SlotHold]]:
+    """Keep these slots for HOLD_MINUTES, replacing any earlier hold by the same visitor. Caller commits."""
+    token = token or secrets.token_urlsafe(24)
+    release(db, token)
+    OWN_HOLD.set(token)
+    expires = local_now() + timedelta(minutes=HOLD_MINUTES)
+    rows = []
+    not_before = None
+    for leg, pick in (("collection", collection), ("delivery", delivery)):
+        if not pick:
+            continue
+        template = db.get(SlotTemplate, pick[0])
+        if not template or not template.active or template.weekday != pick[1].weekday():
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "That time slot isn't offered on this day.")
+        match = next((s for s in available_slots(db, pick[1], 1, template.window_type, template.mode, not_before)
+                      if s.template_id == template.id), None)
+        if not match or match.remaining <= 0:
+            raise HTTPException(status.HTTP_409_CONFLICT, "That slot has just been taken. Pick another time.")
+        rows.append(SlotHold(token=token, leg=leg, template_id=template.id, starts_at=match.starts_at,
+                             ends_at=match.ends_at, expires_at=expires))
+        not_before = match.ends_at
+    db.add_all(rows)
+    db.flush()
+    return token, rows
+
+
+def release(db: Session, token: str | None) -> None:
+    if token:
+        db.query(SlotHold).filter(SlotHold.token == token).delete()
+    db.query(SlotHold).filter(SlotHold.expires_at < local_now() - timedelta(days=1)).delete()  # tidy old ones

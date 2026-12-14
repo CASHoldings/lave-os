@@ -7,26 +7,30 @@
   <p class="eyebrow">LAVE Atelier</p>
   <h1>Prices</h1>
   <p>Every price, before you book. Add what you're sending to your list and we'll bring it to your collection; we confirm each piece when it arrives, before we charge.</p>
-  <div class="ctas"><a class="btn" href="/atelier/packs/">See our packs</a><a class="btn dark" href="/book/">Book a collection</a></div>
+  <div class="ctas"><a class="btn" href="/atelier/packs/">See our bundles</a><a class="btn dark" href="/book/">Book a collection</a></div>
 </section>
 
 <ul class="price-notes" aria-label="How pricing works">
-  <li><strong>Minimum order {{ terms.home_minimum }}</strong>For a home collection, your items come to {{ terms.home_minimum }} or more ({{ terms.dropoff_minimum }} for members dropping off at a LAVE atelier). Everyday staples are best value in packs of 5. Curated packs can always be booked on their own.</li>
+  <li><strong>Minimum order {{ terms.home_minimum }}</strong>For a home collection, your items come to {{ terms.home_minimum }} or more ({{ terms.dropoff_minimum }} for members dropping off at a LAVE atelier). Everyday staples are best value in packs of 5. Bundles can always be booked on their own.</li>
   <li><strong>Collection and delivery</strong>Free Saver collection and delivery on orders from {{ terms.threshold }}, in a 3-hour window. Orders under {{ terms.threshold }}: {{ terms.under }}. Prefer a one-hour window? {{ terms.hour }}. Members: Saver always included. One-hour {{ terms.essence_hour }} for Essence, included for Elevate and Éclat.</li>
   <li><strong>Quoted with care</strong>Specialist pieces show a "from" price. We quote after inspection, and nothing is charged until you approve.</li>
 </ul>
 
-<section class="cat-index" aria-label="Browse by category">
-  {% for d in departments %}{% for c in d.categories %}{% if c.image %}
-  <a href="#{{ c.slug }}"><img src="{{ c.image|small }}" alt="" loading="lazy" decoding="async"><span>{{ c.name }}</span></a>
-  {% endif %}{% endfor %}{% endfor %}
+{# Large cards, five across, Bundles first (Stanley, 14 Dec 2026). #}
+<section class="price-cards" aria-label="Browse by category">
+  <div class="cards product-cards" data-count="5">
+    <a class="card" href="/atelier/packs/"><img src="/static/site/bundles.webp" alt="" loading="lazy" decoding="async"><span class="card-label">Bundles</span><span class="card-count">Curated sets</span></a>
+    {% for d in departments %}{% for c in d.categories %}{% if c.image %}
+    <a class="card" href="#{{ c.slug }}"><img src="{{ c.image|small }}" alt="" loading="lazy" decoding="async"><span class="card-label">{{ c.name }}</span><span class="card-count">{{ c["items"]|length }} service{{ "s" if c["items"]|length != 1 }}</span></a>
+    {% endif %}{% endfor %}{% endfor %}
+  </div>
 </section>
 
 <div class="price-tools" data-price-tools>
   <label class="price-search"><span class="sr">Search prices</span>
     <input type="search" placeholder="Search: shirt, duvet, silk, zip…" data-price-search autocomplete="off"></label>
   <nav class="price-depts" aria-label="Departments">
-    {% for d in departments %}<a href="#{{ d.key }}">{{ d.title }}</a>{% endfor %}<a href="/atelier/packs/">Packs</a>
+    {% for d in departments %}<a href="#{{ d.key }}">{{ d.title }}</a>{% endfor %}<a href="/atelier/packs/">Bundles</a>
   </nav>
 </div>
 
@@ -57,7 +61,7 @@
   <details><summary>Is collection and delivery free?</summary>
     <p>Yes, in a 3-hour Saver window on orders from {{ terms.threshold }}. Under {{ terms.threshold }} it's {{ terms.under }}. A one-hour window is {{ terms.hour }}. Members always get Saver free; one-hour is {{ terms.essence_hour }} for Essence and included for Elevate and Éclat. One charge covers both collection and return.</p></details>
   <details><summary>Is there a minimum order?</summary>
-    <p>Yes. For a home collection, your items need to come to {{ terms.home_minimum }} or more; members dropping off at a LAVE atelier need {{ terms.dropoff_minimum }}. Specialist pieces count at their "from" price, and curated packs can always be booked on their own. If you book without a list and your items come to less once we've counted them, we charge the minimum.</p></details>
+    <p>Yes. For a home collection, your items need to come to {{ terms.home_minimum }} or more; members dropping off at a LAVE atelier need {{ terms.dropoff_minimum }}. Specialist pieces count at their "from" price, and bundles can always be booked on their own. If you book without a list and your items come to less once we've counted them, we charge the minimum.</p></details>
   <details><summary>Where do you collect from?</summary>
     <p>We currently collect and deliver across SW11, Nine Elms and Battersea Power Station. We're expanding across south-west London, so join the waitlist if we're not with you yet.</p></details>
   <details><summary>Do you work on Sundays?</summary>

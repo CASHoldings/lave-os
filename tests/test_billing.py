@@ -40,6 +40,13 @@ class FakeStripe:
         self.v1 = SimpleNamespace(payment_intents=Intents(), refunds=Refunds())
 
 
+@pytest.fixture(autouse=True)
+def _old_minimum(monkeypatch):
+    """These tests were written for a £29.95 minimum; the default is now £40 (test_slot_holds checks it)."""
+    from app.services import repository as _repo
+    monkeypatch.setitem(_repo.MINIMUM_DEFAULTS, "home_minimum_pence", 2995)
+
+
 @pytest.fixture
 def stripe_on(monkeypatch, db_session):
     fake = FakeStripe()
@@ -87,12 +94,12 @@ def test_list_under_the_home_minimum_is_blocked_everywhere(api, client_headers, 
     _list(api, (shirt, 3))
     short = 2995 - 3 * price
     page = api.get("/atelier/list/").text
-    assert "more to book a home collection: the minimum order is £29.95" in page and 'aria-disabled="true"' in page
+    assert "Please meet the £29.95 minimum spend" in page and 'aria-disabled="true"' in page
     assert ">+ Shirt" in page and ">+ Knitwear" in page  # quick-add
     terms = api.get("/api/me/delivery-terms", headers=client_headers).json()["minimum"]
     assert terms["home_short_pence"] == short and terms["home_pence"] == 2995 and terms["dropoff_pence"] == 2000
     r = _book(api, client_headers)
-    assert r.status_code == 409 and "the minimum order is £29.95" in r.json()["detail"]
+    assert r.status_code == 409 and "Please meet the £29.95 minimum spend" in r.json()["detail"]
     _list(api, (shirt, 3), (knit, 3))
     assert "minimum order" not in api.get("/atelier/list/").text
     r = _book(api, client_headers)

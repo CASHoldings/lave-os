@@ -9,6 +9,13 @@ from app.models import Order, Pack, Service, SiteSetting
 from app.services import repository as repo
 
 
+@pytest.fixture(autouse=True)
+def _old_minimum(monkeypatch):
+    """These tests were written for a £29.95 minimum; the default is now £40 (test_slot_holds checks it)."""
+    from app.services import repository as _repo
+    monkeypatch.setitem(_repo.MINIMUM_DEFAULTS, "home_minimum_pence", 2995)
+
+
 def _item(db_session, name):
     with db_session() as db:
         return db.scalar(select(Service).where(Service.name == name))
@@ -23,7 +30,7 @@ def _admin_overview(api, staff_headers):
 def test_repository_replaces_the_starting_price_list(db_session):
     with db_session() as db:
         items = repo.items(db)
-        assert len(items) == 329
+        assert len(items) == 330
         assert len(repo.packs(db)) == 71
         # The old placeholder list and WordPress listings are retired, and old listings point at their replacement.
         old = db.scalar(select(Service).where(Service.slug == "silk-chiffon-dress-dry-cleaning"))
@@ -79,7 +86,7 @@ def test_client_list_estimate_and_rules(api, db_session):
     with db_session() as db:
         week = db.scalar(select(Pack).where(Pack.name == "The Work Week"))
     r = _add(api, "item", shirt.id, 2)
-    assert r["count"] == 2 and r["estimate_pence"] == 1198 and "the minimum order is £29.95" in r["warnings"][0]
+    assert r["count"] == 2 and r["estimate_pence"] == 1198 and "Please meet the £29.95 minimum spend" in r["warnings"][0]
     r = _add(api, "item", shirt.id, 3)
     assert r["qty"] == 5 and not r["warnings"]  # a 5-shirt pack (£29.95) meets the minimum
     r = _add(api, "item", jacket.id)  # quoted after inspection: not in the estimate, but counts towards the minimum
@@ -114,7 +121,7 @@ def test_admin_repository_is_admin_only(api, staff_headers):
     driver = {"Authorization": f"Bearer {r.json()['token']}"}
     assert api.get("/api/staff/repository", headers=driver).status_code == 403
     data = _admin_overview(api, staff_headers)
-    assert data["stats"]["items"] == 329 and data["stats"]["missing_cost"] == 146 and data["stats"]["packs"] == 71
+    assert data["stats"]["items"] == 330 and data["stats"]["missing_cost"] == 147 and data["stats"]["packs"] == 71
     assert data["categories"][0] == "Shirts & tops (wash & press)"
     shirt = next(s for s in data["items"] if s["name"] == "Shirt, non-member hung")
     assert shirt["margin"] == 77 and shirt["pack_pence"] == 2995 and shirt["internal_notes"] == ""
@@ -149,7 +156,7 @@ def test_rules_drive_the_client_list(api, staff_headers, db_session):
                       "minimum_margin": 70, "text": "House rules"})
     assert r.status_code == 200 and r.json()["home_minimum_pence"] == 3500
     shirt = _item(db_session, "Shirt, non-member hung")
-    assert f"Add £{(3500 - 5 * shirt.price_pence) / 100:.2f} more" in _add(api, "item", shirt.id, 5)["warnings"][0]
+    assert f"add £{(3500 - 5 * shirt.price_pence) / 100:.2f} more" in _add(api, "item", shirt.id, 5)["warnings"][0]
     assert "Free Saver collection and delivery on orders from £60" in api.get("/atelier/prices/").text
     assert _admin_overview(api, staff_headers)["stats"]["low_margin"] > 0
 
@@ -163,7 +170,7 @@ def test_export_then_import_round_trip(api, staff_headers):
     exported = api.get("/api/staff/repository/export.csv", headers=staff_headers)
     assert exported.status_code == 200 and exported.headers["content-type"].startswith("text/csv")
     preview = _upload(api, staff_headers, exported.text).json()
-    assert preview["rows"] == 329 and not preview["new"] and not preview["changed"] and not preview["missing"] and not preview["problems"]
+    assert preview["rows"] == 330 and not preview["new"] and not preview["changed"] and not preview["missing"] and not preview["problems"]
 
 
 def test_import_from_the_pricing_sheet(api, staff_headers, db_session):
@@ -187,7 +194,7 @@ def test_import_from_the_pricing_sheet(api, staff_headers, db_session):
     assert _item(db_session, "Coat, long").price_pence == 2799  # preview changes nothing
 
     result = _upload(api, staff_headers, text, apply=True, retire=True).json()
-    assert result == {"applied": True, "added": 1, "updated": 329 - 1, "retired": 1}
+    assert result == {"applied": True, "added": 1, "updated": 330 - 1, "retired": 1}
     assert _item(db_session, "Coat, long").price_pence == 2999
     assert not _item(db_session, "Slippers").active
     assert "Shirt, linen hung" in api.get("/atelier/prices/").text
@@ -241,7 +248,7 @@ def test_bundled_photos_go_to_the_library_and_the_price_list(db_session, api, st
         assert "Curtains & blinds" not in repo.category_images(db)  # no clean photo, so no banner
 
     page = api.get("/atelier/prices/").text
-    assert 'class="cat-index"' in page and "/media/lave-lave166.webp" in page and 'class="price-thumb"' in page
+    assert 'class="price-cards"' in page and "/static/site/bundles.webp" in page and "/media/lave-lave166.webp" in page and 'class="price-thumb"' in page
     packs_page = api.get("/atelier/packs/").text
     assert "/media/lave-lave184.webp" in packs_page  # The Work Week flat-lay
     assert "/media/pack-the-weekend.webp" in packs_page  # built from its items' studio shots

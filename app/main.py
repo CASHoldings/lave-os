@@ -119,6 +119,13 @@ def create_app() -> FastAPI:
     )
 
     @app.middleware("http")
+    async def own_slot_hold(request: Request, call_next):
+        # A visitor's own held slots don't count against them (app/services/slots.py).
+        from app.services import slots as slot_svc
+        slot_svc.OWN_HOLD.set(request.cookies.get(slot_svc.HOLD_COOKIE))
+        return await call_next(request)
+
+    @app.middleware("http")
     async def cache_times(request: Request, call_next):
         # Tell browsers how long they can keep files without asking again.
         response = await call_next(request)
