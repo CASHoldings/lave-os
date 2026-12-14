@@ -92,6 +92,11 @@ p { margin: 0; }
 .drawer-col { font-size: 0.75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 10px 0 2px; }
 .drawer-plain { padding: 16px 0 !important; border-bottom: 1px solid var(--line); text-transform: uppercase; letter-spacing: .12em; font-size: 0.8125rem; }
 .drawer a.btn { display: flex; margin-top: 24px; width: 100%; }
+.drawer-collect { display: grid; gap: 10px; margin-top: 22px; }
+.drawer-collect label { font-size: 0.8125rem; font-weight: 600; }
+.drawer-collect input { text-transform: uppercase; }
+.drawer-collect .cc-answer { margin: 0; font-size: 0.8125rem; color: var(--ink-soft); }
+.drawer-collect .cc-answer a { display: inline; padding: 0; color: var(--ink); text-decoration: underline; }
 
 @media (max-width: 980px) {
   .bar { grid-template-columns: auto 1fr auto; padding-block: 14px; }

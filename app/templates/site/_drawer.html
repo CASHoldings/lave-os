@@ -17,5 +17,11 @@
     {% endfor %}
     <a class="drawer-plain" href="/account/">{{ "My LAVE" if viewer else "Sign in" }}</a>
     <a class="btn dark" href="/book/">Book a collection</a>
+    <form class="drawer-collect" action="/book/" method="get" data-collect-check>
+      <label for="dc-postcode">Do we collect from you?</label>
+      <div class="signup-row"><input id="dc-postcode" name="postcode" placeholder="Your postcode" autocomplete="postal-code" maxlength="12" required>
+        <button class="btn" type="submit">Check</button></div>
+      <p class="cc-answer" aria-live="polite" hidden></p>
+    </form>
   </nav>
 </div>
