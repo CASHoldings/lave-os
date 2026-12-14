@@ -96,9 +96,10 @@ def test_signin_link_and_reset(api):
 
 
 def test_account_pages_need_sign_in_and_next_is_safe(api):
-    for path in ["/account/", "/account/orders/", "/book/"]:
+    for path in ["/account/", "/account/orders/", "/book/?mode=drop_off"]:
         r = api.get(path, follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"].startswith("/account/login/")
+    assert api.get("/book/", follow_redirects=False).status_code == 200  # book first, account last
     assert api.get("/account/nonsense/").status_code == 404
     assert accounts.safe_next("https://evil.example/") == "/account/"
     assert accounts.safe_next("//evil.example/") == "/account/"

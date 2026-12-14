@@ -113,7 +113,8 @@ def test_welcome_email_invites_new_members(client_headers, db_session):
         mailer.OUTBOX.clear()
         notices.welcome_member(c, "elevate")
     sent = mailer.last_to("client@example.com")
-    assert sent["subject"] == "Welcome to LAVE Elevate" and "/account/about/" in sent["text"]
+    # "Tell us about you" now comes after their first order (test_guest_booking.py), so the welcome stays short.
+    assert sent["subject"] == "Welcome to LAVE Elevate" and "/account/about/" not in sent["text"]
 
 
 def test_leap_day_birthdays():

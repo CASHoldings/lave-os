@@ -4,7 +4,7 @@
 <section class="welcome tight">
   <p class="eyebrow">LAVE Atelier</p>
   <h1>Book a collection</h1>
-  <p class="muted">Signed in as {{ client.full_name }}. We'll itemise and price your pieces when they arrive, and show you the total before we charge.</p>
+  <p class="muted">{% if client %}Signed in as {{ client.full_name }}. {% else %}No account needed to start: choose your times, then tell us who you are. Already with us? <a href="/account/login/?next=/book/">Sign in</a>. {% endif %}We'll itemise and price your pieces when they arrive, and show you the total before we charge.</p>
 </section>
 {% if planned and planned.lines %}
 <div class="list-preview">
@@ -19,7 +19,7 @@
 </section>
 {% else %}
 <section class="embed-page">
-  <lave-booking same-origin {% if mode %}mode="{{ mode }}"{% endif %} {% if items %}items="{{ items }}"{% endif %} api="" login-url="/account/login/?next=/book/" account-url="/account/"></lave-booking>
+  <lave-booking same-origin guest form-token="{{ form_token() }}" {% if postcode %}postcode="{{ postcode }}"{% endif %} {% if mode %}mode="{{ mode }}"{% endif %} {% if items %}items="{{ items }}"{% endif %} api="" login-url="/account/login/?next=/book/" account-url="/account/"></lave-booking>
 </section>
 {% endif %}
 {% endblock %}

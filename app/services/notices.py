@@ -78,14 +78,12 @@ def booking_confirmed(db: Session, order: Order) -> None:
     if order.paid_pence:
         rows.append(("Paid today", _pounds(order.paid_pence)))
     rows.append(("Booking reference", order.ref))
-    ready = delivery.earliest_return(db, bookings.collected_by(db, first))
+    # Short, one button (Stanley, 14 Dec 2026: one email per milestone, a few lines each).
     letters.send(order.client.email, "Your LAVE collection is confirmed", order.client.first_name, [
-        "Thank you for booking with LAVE. Your collection is confirmed.",
+        "Your collection is confirmed. Have your pieces ready in a bag; we count and price everything at the atelier "
+        "before we charge.",
         letters.Table(rows),
         *([delivery.LONGER_NOTE] if longer else []),
-        "Please have your pieces ready in a bag. When they reach the atelier, we tag and itemise each one and confirm "
-        f"the price with you before we charge. Your items are ready to come back from {bookings.when_text(ready)}.",
-        "We'll send you a gentle reminder the evening before.",
         *([billing_wording()] if order.paid_pence or order.credit_used_pence else []),
         letters.Button("View your booking", _bookings_url()),
         _change_line(),
@@ -247,7 +245,8 @@ def welcome_member(client, plan: str, founding_number: int | None = None, db=Non
     site = get_settings().site_url
     values = {"plan": NAMES.get(plan, "membership"), "founding_number": founding_number or ""}
     urls = {"care_button": f"{site}/account/profile/", "about_button": f"{site}/account/about/"}
-    skip = set() if founding_number else {"founding"}
+    # "Tell us about you" waits until after their first order (journey.ask_feedback), so joining is one short email.
+    skip = {"about", "about_button"} | (set() if founding_number else {"founding"})
     if db is not None:
         email_copy.send(db, "welcome", client.email, client.first_name, values, urls, skip=skip)
         return
@@ -261,6 +260,7 @@ def items_counted(order: Order) -> None:
     if not order.client.email or not order.items:
         return
     n = len(order.items)
+    # Only when the receipt can't go yet (payment still to settle): the receipt says the same thing.
     letters.send(order.client.email, f"We've counted your LAVE order {order.ref}", order.client.first_name, [
         f"Your pieces have arrived safely at the atelier. We've counted {n} item{'s' if n != 1 else ''} in order "
         f"{order.ref}, and each one is tagged and recorded.",
@@ -303,8 +303,11 @@ def receipt(db: Session, order: Order) -> bool:
     rows = [(k, ("−" if v < 0 else "") + _pounds(abs(v))) for k, v in paid]
     rows.append(("Still to pay", _pounds(due)))
     paid_on = order.paid_at or local_now()
+    n = len(order.items)
+    # The receipt also says the pieces arrived, so there's no separate "we've counted your order" email.
     letters.send(order.client.email, f"Your LAVE receipt: order {order.ref}", order.client.first_name, [
-        f"Thank you. Here is your receipt for order {order.ref}, settled on {paid_on:%A} {paid_on.day} {paid_on:%B %Y}.",
+        f"Your pieces arrived safely: we counted {n} item{'s' if n != 1 else ''}, each tagged and recorded. Here is your "
+        f"receipt for order {order.ref}, settled on {paid_on:%A} {paid_on.day} {paid_on:%B %Y}.",
         letters.Table(items),
         letters.Table(rows),
         *(["The difference has been added to your LAVE account and is used automatically on your next booking. If "
@@ -334,8 +337,7 @@ def order_ready(db: Session, order: Order) -> bool:
     blocks = [f"Good news: your pieces from order {order.ref} are cleaned, finished and ready."]
     if returns:
         r = returns[0]
-        blocks += [letters.Table([("Return", _window(r)), ("Address", place(r))]),
-                   "We'll send you a gentle reminder the evening before."]
+        blocks += [letters.Table([("Return", _window(r)), ("Address", place(r))])]
         button = letters.Button("View your booking", _bookings_url())
     else:
         blocks.append("Choose a time for us to bring them home: it takes a moment in your account.")
