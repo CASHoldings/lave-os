@@ -137,6 +137,7 @@ def _need_phone(client: Client, phone: str) -> None:
 
 @router.post("/bookings", status_code=201)
 def book(body: BookingRequest, response: Response, lave_list: str | None = Cookie(default=None),
+         lave_hold: str | None = Cookie(default=None),
          client: Client = Depends(current_client), db: Session = Depends(get_db)):
     address = _own_address(db, client, body.address_id) if body.address_id is not None else None
     pieces = wardrobe_svc.owned(db, client.id, body.wardrobe_item_ids)
@@ -170,6 +171,11 @@ def book(body: BookingRequest, response: Response, lave_list: str | None = Cooki
         notices.booking_confirmed(db, order)
     if lave_list:
         response.delete_cookie(repo.LIST_COOKIE, path="/")
+    if lave_hold:  # the reserved slot is now a booking
+        from app.services import slots as slot_svc
+        slot_svc.release(db, lave_hold)
+        db.commit()
+        response.delete_cookie(slot_svc.HOLD_COOKIE, path="/")
     return {**ser.order(order, detail=True), "payment": payment}
 
 

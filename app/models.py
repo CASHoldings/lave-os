@@ -281,6 +281,20 @@ class SlotTemplate(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class SlotHold(Base):
+    """A collection or return slot kept for someone for an hour while they shop (Stanley, 14 Dec 2026: "slot is
+    held for an hour from selection", like a supermarket delivery slot). Counts against the slot's capacity until it
+    expires or turns into a booking. token is the visitor's lave_hold cookie."""
+    __tablename__ = "slot_holds"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), index=True)
+    leg: Mapped[str] = mapped_column(String(12))  # collection | delivery
+    template_id: Mapped[int] = mapped_column(ForeignKey("slot_templates.id"))
+    starts_at: Mapped[datetime] = mapped_column(DateTime)
+    ends_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
 class SlotBlackout(Base):
     __tablename__ = "slot_blackouts"
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -1,0 +1,58 @@
+"""Reserve a slot, shop, then check out (Stanley, 14 Dec 2026): the chosen slot is kept for an hour."""
+from datetime import timedelta
+
+from app.models import SlotTemplate
+from app.services import clock
+from tests.test_flow import _address, _slots
+
+
+def _one_place(db_session, template_id):
+    with db_session() as db:
+        db.get(SlotTemplate, template_id).capacity = 1
+        db.commit()
+
+
+def _pick(api, window="saver"):
+    return next(s for s in _slots(api, window=window) if s["available"] and s["day"] == "2026-10-06")
+
+
+def _remaining(api, slot, window="saver"):
+    return next(s for s in _slots(api, window=window) if s["template_id"] == slot["template_id"] and s["day"] == slot["day"])
+
+
+def test_a_held_slot_is_kept_for_an_hour_then_released(api, db_session):
+    slot = _pick(api)
+    _one_place(db_session, slot["template_id"])
+    r = api.post("/api/hold", json={"collection": {"template_id": slot["template_id"], "day": slot["day"]}})
+    assert r.status_code == 200, r.text
+    assert r.json()["legs"][0]["leg"] == "collection" and api.get("/api/hold").status_code == 200
+    token = api.cookies.get("lave_hold")
+    assert _remaining(api, slot)["available"]  # still free for the person holding it
+    api.cookies.clear()
+    assert not _remaining(api, slot)["available"]  # taken for everyone else
+    again = api.post("/api/hold", json={"collection": {"template_id": slot["template_id"], "day": slot["day"]}})
+    assert again.status_code == 409
+    api.cookies.clear()
+    clock.freeze(clock.local_now() + timedelta(minutes=61))
+    assert _remaining(api, slot)["available"]  # the hour is up
+    api.cookies.set("lave_hold", token)
+    assert api.get("/api/hold").status_code == 404
+
+
+def test_booking_the_held_slot_turns_the_hold_into_the_booking(api, client_headers, db_session):
+    slot = _pick(api)
+    _one_place(db_session, slot["template_id"])
+    assert api.post("/api/hold", json={"collection": {"template_id": slot["template_id"], "day": slot["day"]}}).status_code == 200
+    b = api.post("/api/me/bookings", headers=client_headers, json={
+        "collection": {"template_id": slot["template_id"], "day": slot["day"]}, "address_id": _address(api, client_headers)})
+    assert b.status_code == 201, b.text
+    assert api.get("/api/hold").status_code == 404 and not api.cookies.get("lave_hold")
+
+
+def test_dropping_a_hold_frees_the_slot(api, db_session):
+    slot = _pick(api)
+    _one_place(db_session, slot["template_id"])
+    api.post("/api/hold", json={"collection": {"template_id": slot["template_id"], "day": slot["day"]}})
+    assert api.delete("/api/hold").status_code == 200
+    api.cookies.clear()
+    assert _remaining(api, slot)["available"]

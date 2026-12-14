@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,7 +10,8 @@ from app.config import get_settings
 from app.db import get_db
 from app.models import BookingMode, Client, Service, WindowType
 from app.site import store
-from app.schemas import AreaWaitlistIn, WpExchange
+from app.schemas import AreaWaitlistIn, SlotChoice, WpExchange
+from pydantic import BaseModel
 from app.services import payments
 from app.services.slots import available_slots
 
@@ -56,6 +57,53 @@ def slots(
     db: Session = Depends(get_db),
 ):
     return [ser.slot(s) for s in available_slots(db, start, days, window, mode, not_before=after)]
+
+
+class HoldIn(BaseModel):
+    collection: SlotChoice
+    delivery: SlotChoice | None = None
+
+
+def _hold_out(rows) -> dict:
+    return {"expires_at": rows[0].expires_at.isoformat(),
+            "legs": [{"leg": h.leg, "template_id": h.template_id, "day": h.starts_at.date().isoformat(),
+                      "starts_at": h.starts_at.isoformat(), "ends_at": h.ends_at.isoformat()} for h in rows]}
+
+
+@router.post("/hold")
+def hold_slot(body: HoldIn, request: Request, response: Response, lave_hold: str | None = Cookie(default=None),
+              db: Session = Depends(get_db)):
+    """Keep the chosen collection (and return) slot for an hour while the customer shops (Stanley, 14 Dec 2026)."""
+    from app.services import accounts
+    from app.services import slots as slot_svc
+    ip = request.client.host if request.client else "?"
+    if not accounts.allow(f"hold:{ip}", limit=30, window_seconds=60 * 60):
+        raise HTTPException(429, "Too many slots reserved from this connection. Try again in an hour.")
+    token, rows = slot_svc.hold(db, lave_hold, (body.collection.template_id, body.collection.day),
+                                (body.delivery.template_id, body.delivery.day) if body.delivery else None)
+    db.commit()
+    s = get_settings()
+    response.set_cookie(slot_svc.HOLD_COOKIE, token, httponly=True, samesite="lax", secure=s.site_url.startswith("https"),
+                        max_age=slot_svc.HOLD_MINUTES * 60, path="/")
+    return _hold_out(rows)
+
+
+@router.get("/hold")
+def get_hold(lave_hold: str | None = Cookie(default=None), db: Session = Depends(get_db)):
+    from app.services import slots as slot_svc
+    rows = slot_svc.current_hold(db, lave_hold)
+    if not rows:
+        raise HTTPException(404, "No slot reserved.")
+    return _hold_out(rows)
+
+
+@router.delete("/hold")
+def drop_hold(response: Response, lave_hold: str | None = Cookie(default=None), db: Session = Depends(get_db)):
+    from app.services import slots as slot_svc
+    slot_svc.release(db, lave_hold)
+    db.commit()
+    response.delete_cookie(slot_svc.HOLD_COOKIE, path="/")
+    return {"ok": True}
 
 
 @router.post("/auth/wp-exchange")
