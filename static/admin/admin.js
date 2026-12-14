@@ -3399,7 +3399,7 @@
         <p class="small muted">Saving makes a new version and measures against it from then on; earlier versions stay below. Profitability's cost figures come from here too.</p>
         ${groups.map((g) => `<fieldset class="form-grid"><legend>${esc(g)}</legend>${P.drivers.filter((x) => x.group === g).map(driverInput).join("")}</fieldset>`).join("")}
         <h3>Green, amber and red</h3>
-        ${Object.keys(B).filter((k) => typeof B[k] === "object").map(bandInput).join("")}
+        ${Object.keys(B).filter((k) => typeof B[k] === "object" && P.metrics.some((x) => x.key === k)).map(bandInput).join("")}
         <label>Members, new members and orders: amber within (% below plan)<input name="count_tolerance_pct" type="number" step="any" min="0" value="${B.count_tolerance_pct}"></label>
         <div class="form-grid"><label>Version name<input name="name" placeholder="Plan v${P.versions[0].number + 1}"></label><label>What changed<input name="note"></label></div>
         <div><button class="btn primary">Save as a new version</button></div>

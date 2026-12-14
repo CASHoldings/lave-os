@@ -161,9 +161,22 @@ def live_drivers(db: Session) -> dict:
     return {**DEFAULTS, **(v.drivers if v else {})}
 
 
+RENAMED_BANDS = {"booked_share": "allowance_use"}  # 13 Dec 2026: "Members who booked" became real allowance use
+
+
+def _known_bands(saved: dict | None) -> dict:
+    """A saved version's bands, with renamed numbers carried over and retired ones dropped."""
+    out = {}
+    for k, v in (saved or {}).items():
+        k = RENAMED_BANDS.get(k, k)
+        if k in BANDS:
+            out[k] = v
+    return out
+
+
 def live_bands(db: Session) -> dict:
     v = live(db)
-    return {**BANDS, **(v.bands if v else {})}
+    return {**BANDS, **_known_bands(v.bands if v else None)}
 
 
 def ensure_v1(db: Session) -> PlanVersion:
@@ -216,7 +229,7 @@ def save_version(db: Session, drivers: dict | None = None, bands: dict | None = 
     """A new version from the live one with `drivers` and `bands` changed; it becomes the live version."""
     current = ensure_v1(db)
     new_drivers = {**DEFAULTS, **current.drivers, **_clean_drivers(drivers or {})}
-    new_bands = {**BANDS, **current.bands, **_clean_bands(bands or {})}
+    new_bands = {**BANDS, **_known_bands(current.bands), **_clean_bands(bands or {})}
     number = (db.scalar(select(func.max(PlanVersion.number))) or 0) + 1
     current.live = False
     v = PlanVersion(number=number, name=(name or f"Plan v{number}").strip()[:120], drivers=new_drivers, bands=new_bands,
