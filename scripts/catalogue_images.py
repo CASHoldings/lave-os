@@ -164,6 +164,21 @@ CATEGORIES = {
     "Wash & fold bags": "71 2",
     "Pressing only": "LAVE166",
     "Ski wear": "WOMEN, QUILTED SKI-JACKET",
+    "Alterations": "LAVE170",
+    "Repairs": "LAVE144",
+    "Curtains & blinds": "LAVE50",
+    "Table & kitchen linen": "LAVE48",
+    "Something else": "LAVE147",
+}
+
+# Shop services cards whose best photo is a wide or framed scene: a 2:3 crop (left, top, right, bottom as fractions).
+# A key that is a Shop services page title (Pets, Sofas…) rather than a category is shown on that page's card.
+CARD_CROPS = {
+    "Bed linen": ("LAVE56", (.12, .112, .88, .872), "shop-bed-linen", "Folded bed sheets"),
+    "Pets": ("8 copy 2", (.254, 0, .618, 1), "shop-pets", "Dog resting on a blanket"),
+    "Rugs": ("80 2", (.375, .106, .675, .906), "shop-rugs", "Wine spilt on a cream rug"),
+    "Shoes, trainers & bags": ("137", (.297, 0, .672, 1), "shop-shoes-bags", "Denim tote bag"),
+    "Sofas, cushions & throws": ("15 copy 2", (.462, 0, .825, 1), "shop-sofas", "Cushions and a throw on a sofa"),
 }
 
 # Pack photos.
@@ -340,6 +355,12 @@ def main(src: Path) -> None:
         manifest.append({"file": f"{name}.webp", "source": "flat-lay", "alt": f"{pack['name']} pack", "items": [], "packs": [pack["name"]],
                          "categories": []})
         built += 1
+    for cat, (s, (l, t, r, b), name, alt) in CARD_CROPS.items():
+        img = loaded[s]
+        w, h = img.size
+        img.crop((round(l * w), round(t * h), round(r * w), round(b * h))).resize((400, 600), Image.LANCZOS) \
+            .save(OUT / f"{name}.webp", "WEBP", quality=86, method=6)
+        manifest.append({"file": f"{name}.webp", "source": files[s].name, "alt": alt, "items": [], "packs": [], "categories": [cat]})
     # Report anything in use whose backdrop still isn't the studio grey.
     for e in manifest:
         if (e["items"] or e["packs"] or e["categories"]) and edge_purity(Image.open(OUT / e["file"]).convert("RGB")) < 0.95:
