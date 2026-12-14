@@ -158,3 +158,18 @@ def test_cash_view_and_runway(api, staff_headers):
     assert r["balance_pence"] == 500000 and r["fixed_weeks_covered"] == round(500000 / (135000 * 12 / 52), 1)
     assert r["weeks"] is not None and not r["cash_positive"]
     assert api.put("/api/staff/plan/bank", headers=staff_headers, json={"pence": "lots"}).status_code == 400
+
+
+def test_old_saved_bands_carry_over_after_a_rename(api, db_session, staff_headers):
+    """Plan v1 was saved with "booked_share"; it became "allowance_use" (13 Dec). The page must still open."""
+    from app.models import PlanVersion
+    api.get("/api/staff/plan", headers=staff_headers)
+    with db_session() as s:
+        v = s.query(PlanVersion).filter_by(live=True).one()
+        v.bands = {**v.bands, "booked_share": {"better": "lower", "green": 70, "amber": 90}}
+        v.bands.pop("allowance_use", None)
+        s.commit()
+    r = api.get("/api/staff/plan", headers=staff_headers)
+    assert r.status_code == 200
+    bands = r.json()["live"]["bands"]
+    assert "booked_share" not in bands and bands["allowance_use"]["green"] == 70
