@@ -47,9 +47,10 @@ TEMPLATES.env.globals["company"] = COMPANY
 TEMPLATES.env.globals["cf_analytics_token"] = lambda: get_settings().cf_analytics_token
 TEMPLATES.env.globals["turnstile_key"] = lambda: get_settings().turnstile_site_key if bot_guard.turnstile_on() else ""
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-# Site CSS/JS are cached for a year, so their ?v= number comes from their contents: any change gets a new URL.
+# Site CSS/JS and the booking widget are cached for a year, so their ?v= number comes from their contents: any change
+# gets a new URL. (lave.js was left out until 14 Dec 2026, so booking changes reached browsers late.)
 ASSET_VERSION = hashlib.sha1(b"".join(
-    (Path(__file__).resolve().parents[2] / "static" / "site" / f).read_bytes() for f in ("site.css", "site.js")
+    (Path(__file__).resolve().parents[2] / "static" / f).read_bytes() for f in ("site/site.css", "site/site.js", "embed/lave.js")
 )).hexdigest()[:10]
 
 PERSONALS = ["women", "men", "children", "pets"]

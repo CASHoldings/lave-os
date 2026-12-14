@@ -11,6 +11,11 @@
   <span><strong>Your list goes with this booking:</strong> {{ planned.count }} item(s), estimate {{ planned.estimate_pence|gbp }}{% if planned.lines|selectattr("priced_later")|list %} plus pieces quoted after inspection{% endif %}.</span>
   <a class="link small" href="/atelier/list/">Review list</a>
 </div>
+{% else %}
+<div class="list-preview">
+  <span><strong>Know what you're sending?</strong> Choose your items from our price list first and pay for them with your collection in one go. Or just book: we'll count everything at the atelier and charge once.</span>
+  <a class="link small" href="/atelier/prices/">Choose items</a>
+</div>
 {% endif %}
 {% if short %}
 <section class="welcome tight">
