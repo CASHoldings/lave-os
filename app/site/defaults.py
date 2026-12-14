@@ -45,9 +45,9 @@ def plans() -> dict:
 
 def home() -> dict:
     return {
-        "apothecary": {"title": "The Apothecary", "link_text": "Discover", "href": "/apothecary/",
+        "apothecary": {"title": "The Apothecary", "link_text": "Explore our fabric care formulas", "href": "/apothecary/",
                        "image": WP + "2025/08/LAVE_London_Fabricare_Detergents.avif"},
-        "atelier": {"title": "The Atelier", "link_text": "Discover", "href": "/atelier/",
+        "atelier": {"title": "The Atelier", "link_text": "Explore our fabric care service", "href": "/atelier/",
                     "image": WP + "2025/12/LAVEAFRI-AtelierBannerr-2-scaled.webp"},
     }
 

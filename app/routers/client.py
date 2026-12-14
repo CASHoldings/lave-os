@@ -245,7 +245,7 @@ def terms_for(db: Session, client: Client | None, lave_list: str | None) -> dict
                     "applies": not any(line.kind == "pack" for line in planned.lines), "has_list": bool(planned.lines),
                     "counted_pence": planned.counted_pence,
                     "home_short_pence": planned.short_pence("home"), "dropoff_short_pence": planned.short_pence("dropoff")},
-        "booking_wording": billing.BOOKING_WORDING,
+        "booking_wording": billing.BOOKING_WORDING if estimate else billing.LATER_WORDING,
         "start_now_wording": billing.START_NOW_BOOKING,
     }
 
