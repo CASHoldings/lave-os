@@ -748,7 +748,7 @@
             <p class="center muted small">We text you when your driver is on the way.</p>`}
         </section>
         <section class="stack" id="pay" ${this.collected && needsCard && !this.guest ? "" : "hidden"}>
-          <div class="section-head"><p class="eyebrow">Payment</p><p>Add a card for your booking. We keep it safely with Stripe for any difference after our atelier has checked your items.</p></div>
+          <div class="section-head"><p class="eyebrow">Payment</p><p>Add a card for your booking. It's kept safely with Stripe and charged as shown in the summary below.</p></div>
           <div id="card-mount"></div>
         </section>
         <section class="stack" id="details" ${this.collected ? "" : "hidden"}>
@@ -921,9 +921,10 @@
       return fee ? money(fee) : this.terms.level ? "Included with your membership" : "Free";
     }
 
-    /* Paid at booking: fixed-price items and the collection & delivery charge, less any LAVE account credit. */
+    /* Paid at booking, in one payment: fixed-price items and the collection & delivery charge, less any LAVE account
+       credit. With no items listed, nothing now: items and delivery are charged once, after counting. */
     dueNow() {
-      const t = this.terms, due = (t.items_fixed_pence || 0) + this.chargePence();
+      const t = this.terms, due = t.items_fixed_pence ? t.items_fixed_pence + this.chargePence() : 0;
       const credit = Math.min(t.credit_pence || 0, due);
       return { credit, pay: due - credit };
     }
@@ -942,13 +943,13 @@
       el.innerHTML += `
         <dt>Return</dt><dd>${together ? "Together, once everything is ready" : s.arrangeLater ? "Arrange later" : s.delivery ? `${esc(DAY_LONG.format(parse(s.delivery.day)))}, ${range(s.delivery.starts_at, s.delivery.ends_at)}<br><span class="muted small">${esc(s.mode === "atelier" ? (addr?.one_line || "Choose an address above") : "Delivered to the same address")}</span>` : `<span class="muted">Choose a time above</span>`}</dd>
         ${t.items_fixed_pence || t.priced_later ? `<dt>Your items</dt><dd>${money(t.items_fixed_pence || 0)}${t.priced_later ? `<br><span class="muted small">plus ${t.priced_later} priced after inspection</span>` : ""}</dd>` : ""}
-        <dt>Collection and delivery</dt><dd>${esc(this.chargeText())}</dd>
+        <dt>Collection and delivery</dt><dd>${esc(this.chargeText())}${!t.items_fixed_pence && this.chargePence() ? `<br><span class="muted small">Paid with your items, after we count them</span>` : ""}</dd>
         ${due.credit ? `<dt>Account credit</dt><dd>−${money(due.credit)}</dd>` : ""}
         <dt>To pay now</dt><dd><strong>${money(due.pay)}</strong></dd>
         ${this.client.membership?.status === "active" ? `<dt>Membership</dt><dd>${esc(this.client.membership.plan_name)}</dd>` : ""}`;
       const btn = this.$("#book");
       const cardNext = this.guest && !!this.config.stripe_publishable_key;
-      if (btn && !btn.disabled) btn.textContent = cardNext ? "Continue to payment" : due.pay ? `Pay ${money(due.pay)} and book` : "Confirm booking";
+      if (btn && !btn.disabled) btn.textContent = cardNext ? (due.pay ? "Continue to payment" : "Continue") : due.pay ? `Pay ${money(due.pay)} and book` : "Confirm booking";
     }
 
     /* The end of booking for someone new: open their account quietly, then carry on as a signed-in booking. */

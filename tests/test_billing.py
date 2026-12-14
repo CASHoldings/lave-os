@@ -170,11 +170,13 @@ def test_quotes_arent_charged_at_booking(api, client_headers, db_session, stripe
         quote = db.scalar(select(Service.id).where(Service.sale_mode == "quote", Service.active.is_(True)))
     _list(api, (quote, 1))
     o = _book(api, client_headers).json()
-    assert o["payment"]["amount_pence"] == 495  # only the collection & delivery charge
+    # Nothing fixed-price listed, so nothing now: items and delivery are paid once, after counting.
+    assert o["payment"] == {"status": "none", "amount_pence": 0} and not stripe_on.created
 
 
 def test_declined_card_undoes_the_booking(api, client_headers, db_session, stripe_on):
     stripe_on.decline = True
+    _list(api, (_service(db_session, "Shirt, non-member folded"), 5))  # £34.95 + £4.95 Saver = £39.90
     r = _book(api, client_headers)
     assert r.status_code == 402 and "declined" in r.json()["detail"]
     assert api.get("/api/me/bookings", headers=client_headers).json() == []
@@ -182,16 +184,18 @@ def test_declined_card_undoes_the_booking(api, client_headers, db_session, strip
 
 def test_card_check_then_confirm(api, client_headers, db_session, stripe_on):
     stripe_on.status = "requires_action"
+    _list(api, (_service(db_session, "Shirt, non-member folded"), 5))  # £34.95 + £4.95 Saver = £39.90
     o = _book(api, client_headers).json()
     assert o["payment"]["status"] == "requires_action" and o["payment"]["client_secret"] == "secret_x"
     stripe_on.intents["pi_1"].status = "succeeded"
     r = api.post(f"/api/me/orders/{o['ref']}/booking-payment", headers=client_headers)
-    assert r.status_code == 200 and r.json()["paid_pence"] == 495
+    assert r.status_code == 200 and r.json()["paid_pence"] == 3990
 
 
 def test_abandoned_card_check_releases_the_slot(api, client_headers, db_session, stripe_on):
     from datetime import datetime
     stripe_on.status = "requires_action"
+    _list(api, (_service(db_session, "Shirt, non-member folded"), 5))  # £34.95 + £4.95 Saver = £39.90
     o = _book(api, client_headers).json()
     stripe_on.intents["pi_1"].status = "requires_payment_method"
     with db_session() as db:
@@ -204,8 +208,9 @@ def test_credit_is_used_first(api, client_headers, db_session, stripe_on):
         c = db.scalar(select(Client).where(Client.email == "client@example.com"))
         billing.add_credit(db, c, 300, "Goodwill")
         db.commit()
+    _list(api, (_service(db_session, "Shirt, non-member folded"), 5))  # £34.95 + £4.95 Saver = £39.90
     o = _book(api, client_headers).json()
-    assert o["credit_used_pence"] == 300 and o["payment"]["amount_pence"] == 195
+    assert o["credit_used_pence"] == 300 and o["payment"]["amount_pence"] == 3690
 
 
 # After review
@@ -217,6 +222,30 @@ def _review(api, staff_headers, oid, items, note=""):
         api.post(f"/api/staff/orders/{oid}/items", headers=staff_headers,
                  json={"description": "Piece", "service_id": svc, **({"price_pence": price} if price is not None else {})})
     return api.post(f"/api/staff/orders/{oid}/status", headers=staff_headers, json={"status": "inspected", "note": note}).json()
+
+
+def test_no_items_listed_pays_once_after_counting(api, client_headers, staff_headers, db_session, stripe_on):
+    """Stanley, 14 Dec 2026: no paying the delivery fee first and the items later. Nothing at booking; one charge
+    for items and delivery after counting, with the Saver charge waived once the items reach the threshold."""
+    shirt = _service(db_session, "Shirt, non-member folded")  # £6.99
+    o = _book(api, client_headers).json()
+    assert o["payment"]["amount_pence"] == 0 and o["paid_pence"] == 0 and not stripe_on.created
+    r = _review(api, staff_headers, o["id"], [(shirt, None)] * 5)
+    assert r["review"] == {"charged": 3495 + 495} and len(stripe_on.created) == 1
+    o2 = _book(api, client_headers).json()
+    r = _review(api, staff_headers, o2["id"], [(shirt, None)] * 7)  # £48.93: over £45, so collection is free
+    assert r["review"] == {"charged": 4893} and r["fees_pence"] == 0
+
+
+def test_credit_is_used_after_counting_too(api, client_headers, staff_headers, db_session, stripe_on):
+    shirt = _service(db_session, "Shirt, non-member folded")
+    with db_session() as db:
+        c = db.scalar(select(Client).where(Client.email == "client@example.com"))
+        billing.add_credit(db, c, 300, "Goodwill")
+        db.commit()
+    o = _book(api, client_headers).json()
+    r = _review(api, staff_headers, o["id"], [(shirt, None)] * 5)
+    assert r["review"] == {"charged": 3990 - 300} and r["balance_pence"] == 0
 
 
 def test_review_matching_the_booking_settles_quietly(api, client_headers, staff_headers, db_session, stripe_on):

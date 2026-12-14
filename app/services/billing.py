@@ -1,7 +1,10 @@
 """Paying for orders: at booking, after the atelier's review, and LAVE account credit.
 
-- At booking the client pays for every fixed-price item on their list, plus the collection & delivery charge. Quote
-  items aren't charged until they've been priced. Any LAVE account credit is used first.
+- At booking the client pays for every fixed-price item on their list, plus the collection & delivery charge, in one
+  payment. Quote items aren't charged until they've been priced. Any LAVE account credit is used first.
+- With no fixed-price items listed, nothing is taken at booking (the card is only saved): the items and the collection
+  & delivery charge are paid together, once, after the atelier has counted them (Stanley, 14 Dec 2026: paying the
+  delivery fee first and the items later felt like paying twice).
 - After review: if the reviewed total is higher, the difference is charged to the saved card; if lower, it's credited
   to the client's LAVE account (or refunded to the card if they ask). If anything differs from what was booked, the
   order waits in "Awaiting customer call" until staff have agreed the change with the client.
@@ -31,6 +34,8 @@ START_NOW_BOOKING = ("By booking, you ask us to start within your 14-day cancell
 START_NOW_MEMBERSHIP = ("By choosing a plan, you ask us to start your membership straight away. You can cancel within 14 "
                         "days: if you haven't used it, we refund you in full. If you have, the current month isn't "
                         "refunded; on an annual plan, we refund the months still to come.")
+LATER_WORDING = ("Nothing to pay now. Once our atelier has counted your items, we charge your saved card once, for "
+                 "your items and the collection & delivery. If anything needs changing, we'll call you first.")
 MINIMUM_WORDING = ("Minimum order {minimum}: if your items come to less once our atelier has counted them, we'll charge "
                    "{minimum} for them.")
 
@@ -79,7 +84,10 @@ def booked_items_pence(order: Order) -> int:
 
 
 def booking_due(order: Order) -> int:
-    return booked_items_pence(order) + order.fees_pence
+    """One payment at booking for listed items and the collection & delivery charge; nothing if no items are listed
+    (it's all charged once, after counting)."""
+    items = booked_items_pence(order)
+    return items + order.fees_pence if items else 0
 
 
 def _card(sc, client: Client) -> str:
@@ -255,6 +263,15 @@ def settle(db: Session, order: Order, staff_id: int | None = None) -> dict:
     if balance == 0:
         _update_status(order)
         return {}
+    used = min(credit_balance(db, order.client), balance)  # account credit first, as at booking
+    if used:
+        add_credit(db, order.client, -used, f"Used for order {order.ref}", order)
+        order.credit_used_pence += used
+        order_svc.log(db, order, "payment", f"{pounds(used)} of LAVE account credit used", staff_id)
+        balance -= used
+        if not balance:
+            _update_status(order)
+            return {}
     if not get_settings().stripe_enabled:
         return {"error": "Card payments aren't switched on, so the difference wasn't charged."}
     from app.services.payments import _stripe
