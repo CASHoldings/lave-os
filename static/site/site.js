@@ -156,23 +156,23 @@ document.addEventListener("click", (e) => {
   });
 });
 
-/* Home: "Do we collect from you?" answered in place. Without JavaScript the form opens the booking page instead. */
+/* "Do we collect from you?" (signup box and menu) answered in place. Without JavaScript the form opens the booking page instead. */
 (() => {
-  const form = document.querySelector("[data-collect-check]");
-  if (!form) return;
-  const out = form.querySelector(".cc-answer");
-  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const pc = form.postcode.value.trim();
-    if (!pc) return;
-    try {
-      const r = await fetch("/api/area/check?postcode=" + encodeURIComponent(pc)).then((x) => x.json());
-      const book = "/book/?postcode=" + encodeURIComponent(r.postcode || pc);
-      out.innerHTML = r.in_zone
-        ? `Yes, we collect from ${esc(r.postcode)}. <a href="${book}">Book a collection</a>`
-        : `${esc(r.message || "We don't collect from there yet.")} <a href="${book}">Tell me when you do</a>`;
-    } catch (_) { form.submit(); return; }
-    out.hidden = false;
+  document.querySelectorAll("[data-collect-check]").forEach((form) => {
+    const out = form.querySelector(".cc-answer");
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pc = form.postcode.value.trim();
+      if (!pc) return;
+      try {
+        const r = await fetch("/api/area/check?postcode=" + encodeURIComponent(pc)).then((x) => x.json());
+        const book = "/book/?postcode=" + encodeURIComponent(r.postcode || pc);
+        out.innerHTML = r.in_zone
+          ? `Yes, we collect from ${esc(r.postcode)}. <a href="${book}">Book a collection</a>`
+          : `${esc(r.message || "We don't collect from there yet.")} <a href="${book}">Tell me when you do</a>`;
+      } catch (_) { form.submit(); return; }
+      out.hidden = false;
+    });
   });
 })();
