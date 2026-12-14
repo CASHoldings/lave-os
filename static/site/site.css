@@ -135,8 +135,7 @@ p { margin: 0; }
 .half:focus-visible .half-cta { outline: 1px solid #fff; outline-offset: 6px; }
 .half-label { position: relative; z-index: 1; display: grid; gap: 4px; justify-items: center; text-align: center; padding: 0 24px; }
 .half-title { font-size: clamp(1.375rem, 3vw, 1.875rem); font-weight: 400; letter-spacing: .01em; line-height: 1.1; text-wrap: balance; }
-.half-cta { font-size: 0.8125rem; letter-spacing: .08em; padding-bottom: 3px; border-bottom: 1px solid rgba(255,255,255,.75); transition: border-color .3s; }
-.half:hover .half-cta { border-color: #fff; }
+.half-cta { font-size: 0.8125rem; letter-spacing: .08em; }
 .split-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; margin: 0; pointer-events: none; }
 .split-logo img { width: clamp(220px, 21vw, 420px); height: auto; }
 @media (max-width: 720px) {

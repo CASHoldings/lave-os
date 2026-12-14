@@ -733,6 +733,18 @@
           </div>
           <div id="deliver" class="stack"></div>
         </section>
+        <section class="stack" id="details" ${this.collected ? "" : "hidden"}>
+          <details ${s.pieces.length || s.bag.length || s.notes ? "open" : ""} style="max-width:640px;margin:0 auto;width:100%">
+            <summary class="center muted">What are you sending? (optional)</summary>
+            <div class="stack" style="margin-top:12px">
+              <p class="center muted small">It helps us prepare. We count and price everything when it arrives.</p>
+              ${s.pieces.length ? `<div class="pieces" id="pieces"></div>` : ""}
+              <div class="chips">${BAG.map(([k, l]) => `<button class="chip" data-bag="${k}" aria-pressed="${s.bag.includes(k)}">${l}</button>`).join("")}</div>
+              <label>Notes for the atelier
+                <textarea id="notes" maxlength="2000" placeholder="Stains, delicate trims, a date you need something back by…">${esc(s.notes)}</textarea></label>
+            </div>
+          </details>
+        </section>
         <section class="stack" id="you" ${this.collected ? "" : "hidden"}>
           ${this.guest ? `<div class="section-head"><p class="eyebrow">Your details</p><p>So we can confirm your booking and text you when the driver is on the way. No password needed.</p></div>
             <form class="grid" id="you-form" novalidate>
@@ -750,18 +762,6 @@
         <section class="stack" id="pay" ${this.collected && needsCard && !this.guest ? "" : "hidden"}>
           <div class="section-head"><p class="eyebrow">Payment</p><p>Add a card for your booking. It's kept safely with Stripe and charged as shown in the summary below.</p></div>
           <div id="card-mount"></div>
-        </section>
-        <section class="stack" id="details" ${this.collected ? "" : "hidden"}>
-          <details ${s.pieces.length || s.bag.length || s.notes ? "open" : ""} style="max-width:640px;margin:0 auto;width:100%">
-            <summary class="center muted">What are you sending? (optional)</summary>
-            <div class="stack" style="margin-top:12px">
-              <p class="center muted small">It helps us prepare. We count and price everything when it arrives.</p>
-              ${s.pieces.length ? `<div class="pieces" id="pieces"></div>` : ""}
-              <div class="chips">${BAG.map(([k, l]) => `<button class="chip" data-bag="${k}" aria-pressed="${s.bag.includes(k)}">${l}</button>`).join("")}</div>
-              <label>Notes for the atelier
-                <textarea id="notes" maxlength="2000" placeholder="Stains, delicate trims, a date you need something back by…">${esc(s.notes)}</textarea></label>
-            </div>
-          </details>
         </section>
         <section class="stack" id="confirm" ${this.collected ? "" : "hidden"}>
           <dl class="summary" id="summary"></dl>
