@@ -231,6 +231,7 @@ def sitemap(request: Request, db: Session = Depends(get_db)):
             paths.append(f"{s.path}{n.slug}/")
     from app.services import repository as repo
     paths += ["/atelier/prices/", "/atelier/packs/", "/memberships/living/"]
+    paths += [f"/atelier/prices/{p['slug']}/" for p in repo.shop_pages(db)]
     counts = repo.collection_counts(db)
     paths += [f"/atelier/clean/{c}/" for c in repo.COLLECTION_PAGES if counts.get(c)]
     paths += [f"/apothecary/products/{p.slug}/" for p in shop.products(db)]
@@ -310,7 +311,8 @@ def service_page(slug: str, db: Session = Depends(get_db)):
         service = db.get(Service, service.replaced_by_id)
     if not service or not service.product_category or not service.active or not service.show_online:
         raise HTTPException(404)
-    return RedirectResponse(f"/atelier/prices/#{service.slug}", status_code=301)
+    from app.services.repository import shop_url
+    return RedirectResponse(shop_url(service), status_code=301)
 
 
 @router.get("/{section_key}/", response_class=HTMLResponse)

@@ -39,7 +39,8 @@ def test_every_public_page(api):
 
 def test_trails_read_naturally(api):
     labels = lambda path: [label for _, _, label in check(api, path)]  # noqa: E731
-    assert labels("/atelier/prices/") == ["Home", "Atelier", "Clean", "Prices"]
+    assert labels("/atelier/prices/") == ["Home", "Atelier", "Clean", "Shop services"]
+    assert labels("/atelier/prices/bathroom/") == ["Home", "Atelier", "Clean", "Shop services", "Bathroom"]
     assert labels("/atelier/clean/") == ["Home", "Atelier", "Clean"]
     assert labels("/atelier/") == ["Home", "Atelier"]
     assert labels("/contact/") == ["Home", "Contact"]

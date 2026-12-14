@@ -33,14 +33,14 @@ def test_catalogue_pages(api):
     assert "Curtains, lined (per m²)" in api.get("/atelier/clean/drapery/").text
     # Old service pages point at the item that replaced them on the price list.
     r = api.get("/atelier/services/silk-chiffon-dress-dry-cleaning/", follow_redirects=False)
-    assert r.status_code == 301 and r.headers["location"] == "/atelier/prices/#dress-short-silk"
+    assert r.status_code == 301 and r.headers["location"] == "/atelier/prices/dresses/#dress-short-silk"
     assert api.get("/atelier/services/no-such-thing/").status_code == 404
     assert "services" in api.get("/atelier/").text
 
 
 def test_search(api):
     r = api.get("/search/", params={"q": "cashmere"})
-    assert r.status_code == 200 and "Coat, cashmere" in r.text and "/atelier/prices/#coat-cashmere" in r.text
+    assert r.status_code == 200 and "Coat, cashmere" in r.text and "/atelier/prices/item/coat-cashmere/" in r.text
     assert "Bedding" in api.get("/search/", params={"q": "bedding"}).text
     assert "Nothing matches" in api.get("/search/", params={"q": "zzzz"}).text
 

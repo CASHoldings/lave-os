@@ -557,6 +557,84 @@ def catalogue(db: Session, collection: str | None = None) -> list[dict]:
     return out
 
 
+# "Shop services" pages (/atelier/prices/<slug>/), in card order after Bundles (Stanley, 14 Dec 2026). Each item lands on
+# the first page that takes it: a page with words takes only items from its categories whose name has one of the words.
+# A category no page takes (one added in Admin later) gets a page of its own at the end.
+SHOP_PAGES = [
+    ("Shirts & tops", ("Shirts & tops (wash & press)", "Tops & shirts (dry clean)"), ()),
+    ("Suits & formal", ("Suits & formal",), ()),
+    ("Dresses", ("Dresses",), ()),
+    ("Coats", ("Coats",), ()),
+    ("Alterations", ("Alterations",), ()),
+    ("Repairs", ("Repairs",), ()),
+    ("Pressing only", ("Pressing only",), ()),
+    ("Wash & fold bags", ("Wash & fold bags", "Laundry items"), ("bag", "service wash", "ironing")),
+    ("Bathroom", ("Laundry items",), ("towel", "bath")),
+    ("Intimates", ("Laundry items", "Knitwear & accessories"), ("bra", "underwear", "socks", "pyjama", "petticoat")),
+    ("Carpets & rugs", ("Rugs",), ()),
+    ("Curtains & blinds", ("Curtains & blinds",), ()),
+    ("Table & kitchen linen", ("Table & kitchen linen",), ()),
+    ("Jackets", ("Jackets",), ()),
+    ("Trousers", ("Trousers",), ()),
+    ("Skirts", ("Skirts",), ()),
+    ("Knitwear & accessories", ("Knitwear & accessories",), ()),
+    ("Bridal & occasion", ("Bridal & occasion",), ()),
+    ("Traditional & cultural wear", ("Traditional & cultural wear",), ()),
+    ("Leather, suede, wax & fur", ("Leather, suede, wax & fur",), ()),
+    ("Shoes, trainers & bags", ("Shoes, trainers & bags",), ()),
+    ("Sportswear & uniforms", ("Sportswear, workwear & uniforms",), ()),
+    ("Ski wear", ("Ski wear",), ()),
+    ("Children's", ("Children's",), ()),
+    ("Bed linen", ("Bed linen",), ()),
+    ("Pets", ("Duvets, pillows & home",), ("dog",)),
+    ("Duvets & pillows", ("Duvets, pillows & home",), ("duvet", "pillow", "mattress", "blanket", "bed spread", "sleeping bag")),
+    ("Sofas, cushions & throws", ("Duvets, pillows & home", "Laundry items"), ()),
+    ("Something else", ("Something else",), ()),
+]
+
+
+def shop_page_of(category: str, name: str) -> tuple[str, str]:
+    """(slug, title) of the Shop services page an item sits on."""
+    low = name.lower()
+    for title, cats, words in SHOP_PAGES:
+        if category in cats and (not words or any(w in low for w in words)):
+            return slugify(title), title
+    return slugify(category), category
+
+
+def shop_url(s: Service) -> str:
+    return f"/atelier/prices/{shop_page_of(s.product_category, s.name)[0]}/#{s.slug}"
+
+
+def shop_pages(db: Session) -> list[dict]:
+    """The Shop services pages that have items, in card order, each with its items and a picture."""
+    from app.site.catalogue import image_url
+    order = [slugify(t) for t, *_ in SHOP_PAGES]
+    photos = category_images(db)
+    pages: dict[str, dict] = {}
+    for s in items(db, active_only=True):
+        if not s.show_online or not s.product_category:
+            continue
+        slug, title = shop_page_of(s.product_category, s.name)
+        page = pages.setdefault(slug, {"slug": slug, "name": title, "items": [], "categories": []})
+        page["items"].append(s)
+        if s.product_category not in page["categories"]:
+            page["categories"].append(s.product_category)
+    ordered = sorted(pages.values(), key=lambda p: (order.index(p["slug"]) if p["slug"] in order else len(order), p["name"]))
+    used: set[str] = set()
+    for page in ordered:
+        cats = page["categories"]
+        # A page made of picked items from a broad category shows one of its own pieces, not that category's photo,
+        # and no two cards share a picture.
+        whole = all(not words for t, c, words in SHOP_PAGES if slugify(t) == page["slug"])
+        choices = [photos.get(page["name"], ""), photos.get(cats[0], "") if whole else ""]
+        choices += [image_url(s) for s in page["items"] if s.image]
+        page["image"] = next((c for c in choices if c and c not in used), "")
+        used.add(page["image"])
+        page["thumbs"] = any(s.image for s in page["items"])
+    return ordered
+
+
 def collection_counts(db: Session) -> dict[str, int]:
     out = dict.fromkeys(COLLECTION_PAGES, 0)
     for s in items(db, active_only=True):
