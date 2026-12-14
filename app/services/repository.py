@@ -654,7 +654,7 @@ def search(db: Session, needle: str) -> list[Service]:
 # Photos: category banners (a setting) and the bundled photo set (app/site/data/images, built by scripts/catalogue_images.py)
 
 IMAGES_DIR = DATA / "images"
-IMAGES_VERSION = "4"
+IMAGES_VERSION = "5"
 
 
 def category_images(db: Session) -> dict[str, str]:
@@ -740,7 +740,8 @@ def load_bundled_images(db: Session) -> dict | None:
                 if new:
                     record["packs"][p.name] = new
         cats = category_images(db)
-        for cat in {s.product_category for s in items(db)}:
+        # Shop services pages that share a category (Pets, Sofas…) can take a photo under their own title.
+        for cat in {s.product_category for s in items(db)} | {t for t, *_ in SHOP_PAGES}:
             if ours("categories", cat, cats.get(cat, "")):
                 new = want["categories"].get(cat, "")
                 if cats.get(cat, "") != new:

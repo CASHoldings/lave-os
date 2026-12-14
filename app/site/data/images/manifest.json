@@ -1130,10 +1130,12 @@
  {
   "file": "lave-lave144.webp",
   "source": "LAVELAVE144.png",
-  "alt": "",
+  "alt": "Sewing machine",
   "items": [],
   "packs": [],
-  "categories": []
+  "categories": [
+   "Repairs"
+  ]
  },
  {
   "file": "lave-lave146.webp",
@@ -1146,10 +1148,12 @@
  {
   "file": "lave-lave147.webp",
   "source": "LAVELAVE147.png",
-  "alt": "",
+  "alt": "Wooden hanger",
   "items": [],
   "packs": [],
-  "categories": []
+  "categories": [
+   "Something else"
+  ]
  },
  {
   "file": "lave-lave151.webp",
@@ -1280,10 +1284,12 @@
  {
   "file": "lave-lave170.webp",
   "source": "LAVELAVE170.png",
-  "alt": "",
+  "alt": "Tailor’s dummy with a tape measure",
   "items": [],
   "packs": [],
-  "categories": []
+  "categories": [
+   "Alterations"
+  ]
  },
  {
   "file": "lave-lave171.webp",
@@ -1398,18 +1404,22 @@
  {
   "file": "lave-lave48.webp",
   "source": "LAVELAVE48.png",
-  "alt": "",
+  "alt": "Folded white table linen",
   "items": [],
   "packs": [],
-  "categories": []
+  "categories": [
+   "Table & kitchen linen"
+  ]
  },
  {
   "file": "lave-lave50.webp",
   "source": "LAVELAVE50.png",
-  "alt": "",
+  "alt": "Curtains at a window",
   "items": [],
   "packs": [],
-  "categories": []
+  "categories": [
+   "Curtains & blinds"
+  ]
  },
  {
   "file": "lave-lave52.webp",
@@ -4072,5 +4082,55 @@
    "Spa Towels"
   ],
   "categories": []
+ },
+ {
+  "file": "shop-bed-linen.webp",
+  "source": "LAVELAVE56.png",
+  "alt": "Folded bed sheets",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Bed linen"
+  ]
+ },
+ {
+  "file": "shop-pets.webp",
+  "source": "LAVE8 copy 2.png",
+  "alt": "Dog resting on a blanket",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Pets"
+  ]
+ },
+ {
+  "file": "shop-rugs.webp",
+  "source": "LAVE80 2.png",
+  "alt": "Wine spilt on a cream rug",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Rugs"
+  ]
+ },
+ {
+  "file": "shop-shoes-bags.webp",
+  "source": "LAVE137.png",
+  "alt": "Denim tote bag",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Shoes, trainers & bags"
+  ]
+ },
+ {
+  "file": "shop-sofas.webp",
+  "source": "LAVE15 copy 2.png",
+  "alt": "Cushions and a throw on a sofa",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Sofas, cushions & throws"
+  ]
  }
 ]
