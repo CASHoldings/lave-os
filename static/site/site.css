@@ -948,8 +948,8 @@ html { font-size: 100%; }
 .held-bar a { color: var(--white); text-decoration: underline; }
 .welcome.wide p:not(.lead):not(.eyebrow) { max-width: none; }
 
-/* Price list: categories as large cards, five across (prices.html) */
-.price-cards { max-width: var(--max, 1440px); margin: 32px auto 0; padding: 0 var(--gutter); }
+/* Price list: categories as large cards, five across (prices.html), as wide as the Clean page cards (.group) */
+.price-cards { max-width: 1920px; margin: 32px auto 0; padding: 0 var(--gutter); }
 .price-cards .cards { row-gap: 24px; }
 .price-cards .card-label { max-width: calc(100% - 48px); }
 @media (max-width: 1100px) { .price-cards .cards[data-count="5"] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -962,7 +962,7 @@ html { font-size: 100%; }
 .price-results a.price-name { text-decoration: none; }
 .price-results a.price-name:hover { text-decoration: underline; }
 .price-cards .card-mark { width: 30%; height: auto; margin: 45% auto 0; display: block; object-fit: contain; padding: 0; opacity: .18; }
-.shop-tiles { max-width: var(--max, 1440px); margin: 32px auto 0; padding: 0 var(--gutter); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 20px; }
+.shop-tiles { max-width: 1920px; margin: 32px auto 0; padding: 0 var(--gutter); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 32px 20px; }
 @media (max-width: 1100px) { .shop-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .shop-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; } }
 .shop-tile { display: grid; grid-template-rows: auto 1fr auto; gap: 12px; scroll-margin-top: calc(var(--sticky-top, var(--header-h)) + 90px); }
@@ -979,7 +979,7 @@ html { font-size: 100%; }
 .shop-tile-price { margin: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
 .shop-tile-price .price-main { font-weight: 700; font-size: 0.9375rem; }
 .shop-tile-price .price-pack { font-size: 0.6875rem; color: var(--muted); }
-.shop-pager { max-width: var(--max, 1440px); margin: 56px auto 24px; padding: 24px var(--gutter) 0; border-top: 1px solid var(--line);
+.shop-pager { max-width: 1920px; margin: 56px auto 24px; padding: 24px var(--gutter) 0; border-top: 1px solid var(--line);
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
 .shop-pager a:not(.btn) { text-decoration: none; font-weight: 700; font-size: 0.8125rem; letter-spacing: .06em; text-transform: uppercase; display: grid; gap: 4px; }
 .shop-pager a span { font-weight: 400; font-size: 0.6875rem; color: var(--muted); letter-spacing: .1em; }
