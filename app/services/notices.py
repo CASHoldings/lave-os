@@ -405,11 +405,25 @@ def send_reminders(db: Session, now: datetime | None = None) -> int:
     return sent
 
 
+MORNING_HOUR = 8  # London time: the founder's jobs run, and one email goes out, from 8 AM
+
+
+def founder_morning(db) -> None:
+    """Once a day from 8 AM: the jobs that tell the founder something, collected into one email (digest.py)."""
+    from app.services import digest, members, partner_batches, partner_statements, partners, plan
+    with digest.morning(db):
+        members.celebrate(db)  # members' birthdays: suggestions to approve, and approved gestures sent on the day
+        partners.remind_expiring(db)  # partner insurance, agreements and documents due within 30 days
+        partner_batches.remind_overdue(db)  # batches past their due date with items still at the partner
+        partner_statements.daily(db)  # last period's partner statements, and payments coming due
+        plan.check_watches(db)  # Plan vs actual watchlist: when a number crosses its threshold
+
+
 def reminder_loop() -> None:
     """Runs in the background while the website is up: booking reminders, and once a day the bank holidays."""
     from app.db import SessionLocal
     from app.services import delivery
-    holidays_checked = None
+    holidays_checked = morning_done = None
     while True:
         try:
             with SessionLocal() as db:
@@ -425,17 +439,10 @@ def reminder_loop() -> None:
                 journey.run(db, daily)  # feedback after delivery, referral credit; once a day the check-in emails
                 if daily:
                     holidays_checked = local_now().date()
-                    from app.services import members
-                    members.celebrate(db)  # members' birthdays: suggestions, reminders, and approved gestures on the day
-                    from app.services import partners
-                    partners.remind_expiring(db)  # partner insurance, agreements and documents due within 30 days
-                    from app.services import partner_batches
-                    partner_batches.remind_overdue(db)  # batches past their due date with items still at the partner
-                    from app.services import partner_statements
-                    partner_statements.daily(db)  # last period's partner statements, and payments coming due
-                    from app.services import plan
-                    plan.check_watches(db)  # Plan vs actual watchlist: email when a number crosses its threshold
                     delivery.refresh_bank_holidays(db)  # gov.uk; the bundled list stays if it can't be reached
+                if morning_done != local_now().date() and local_now().hour >= MORNING_HOUR:
+                    morning_done = local_now().date()
+                    founder_morning(db)
                 from app.services import backups
                 backups.run(db)  # weekly dated copy of the photos, if a backup bucket is set
         except Exception as exc:  # never let one bad night stop the reminders for good

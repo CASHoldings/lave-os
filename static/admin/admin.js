@@ -205,11 +205,20 @@
 
   function shell(active, title, actionsHtml = "") {
     const isOps = me.role !== "driver";
-    const links = [["today", "Today"], ...(isOps ? [["orders", "Orders"], ["clients", "Clients"], ["vault", "Vault"], ["partners", "Partners"], ["shop", "Shop"], ...(me.role === "admin" ? [["products", "Products"]] : []), ["journal", "Journal"], ["website", "Website"], ["journey", "Journey"], ["profit", "Profitability"], ...(me.role === "admin" ? [["plan", "Plan vs actual"]] : []), ["settings", "Settings"]] : [])];
+    const admin = me.role === "admin";
+    // Related screens share one menu item, with tabs across the top (Stanley, 14 Dec 2026: 13 menu items down to 9).
+    const groups = [
+      ["shop", "Shop & prices", [["shop", "Apothecary orders"], ...(admin ? [["products", "Price list"]] : [])]],
+      ["website", "Website & emails", [["website", "Website"], ["journal", "Journal"], ["journey", "Customer journey"]]],
+      ["numbers", "Numbers", [...(admin ? [["plan", "Plan vs actual"]] : []), ["profit", "Profitability"]]],
+    ];
+    const group = groups.find(([, , tabs]) => tabs.some(([k]) => k === active));
+    const links = [["today", "Today"], ...(isOps ? [["orders", "Orders"], ["clients", "Clients"], ["vault", "Vault"], ["partners", "Partners"],
+      ...groups.map(([g, label, tabs]) => [tabs[0][0], label, g]), ["settings", "Settings"]] : [])];
     app.innerHTML = `<div class="shell">
       <aside class="side">
         <div class="brand">LAVE<small>Atelier OS</small></div>
-        <nav>${links.map(([k, l]) => `<a href="#/${k}" ${active === k ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
+        <nav>${links.map(([k, l, g]) => `<a href="#/${k}" ${active === k || (g && group?.[0] === g) ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
         <div class="who"><span>${esc(me.name)} · ${esc(me.role)}</span><button id="logout">Sign out</button></div>
       </aside>
       <div class="main">
@@ -229,6 +238,10 @@
       } catch (ex) { toast(ex.message, true); }
     });
     const content = document.getElementById("content");
+    if (group && group[2].length > 1) {
+      content.insertAdjacentHTML("beforebegin", `<div class="row group-tabs" style="margin:12px 24px 0">${group[2].map(([k, l]) =>
+        `<a class="btn sm ${k === active ? "primary" : "ghost"}" href="#/${k}">${l}</a>`).join("")}</div>`);
+    }
     if (!me.two_step && active !== "settings") {
       content.insertAdjacentHTML("beforebegin", `<p class="notice small" style="margin:12px 24px 0">Protect your account: <a href="#/settings?tab=security">turn on two-step sign-in</a>.</p>`);
     }
@@ -267,6 +280,7 @@
       </div>`;
     c.innerHTML = `
       ${me.role !== "driver" ? `<div class="pipeline">${PIPE.map((s) => `<a href="#/orders?status=${s}"><span class="n">${d.pipeline[s] || 0}</span><span class="l">${STATUS_LABEL[s]}</span></a>`).join("")}</div>
+      ${d.needs_you?.length ? `<section class="panel"><h2>Needs you</h2><div class="alerts">${d.needs_you.map((n) => `<a class="alert" href="${esc(n.href)}">${esc(n.text)}</a>`).join("")}</div></section>` : ""}
       <div class="alerts">
         ${d.ready_unpaid ? `<a class="alert" href="#/orders?status=ready">${d.ready_unpaid} ready but unpaid</a>` : ""}
         ${d.vault_retrievals ? `<a class="alert" href="#/vault?status=retrieval_requested">${d.vault_retrievals} Vault items to retrieve</a>` : ""}

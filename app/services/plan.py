@@ -595,8 +595,11 @@ def check_watches(db: Session, today: date | None = None) -> list[str]:
                     f"Your threshold: {word} {fmt(w.metric, w.threshold)}.\n\nLast readings:\n{history}\n\n"
                     f"See it in Admin → Plan vs actual: {get_settings().site_url}/admin#/plan\n\n"
                     "You'll hear again when it recovers, not every day in between.")
-            for to in alert_recipients(db):
-                mailer.send(to, subject, text)
+            from app.services import digest
+            if not digest.note("Watchlist", subject.removeprefix("LAVE watchlist: "),
+                               f"{WINDOWS.get(w.window, w.window)}: {fmt(w.metric, value)}. See Admin → Numbers."):
+                for to in alert_recipients(db):
+                    mailer.send(to, subject, text)
             sent.append(subject)
         db.commit()
     return sent

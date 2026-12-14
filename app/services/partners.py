@@ -260,8 +260,8 @@ def expiring(db: Session, today: date | None = None) -> list[dict]:
 
 
 def remind_expiring(db: Session, today: date | None = None) -> int:
-    """Daily: email the founder once about each thing expiring within 30 days."""
-    from app.services import alerts, shop
+    """Daily: tell the founder once about each thing expiring within 30 days (in the morning email)."""
+    from app.services import alerts, digest, shop
     today = today or local_now().date()
     sent = 0
     for e in expiring(db, today):
@@ -271,8 +271,9 @@ def remind_expiring(db: Session, today: date | None = None) -> int:
         shop.set_setting(db, key, today.isoformat())
         db.commit()
         when = "expired on" if e["expired"] else "expires on"
-        alerts.report(f"Partner {e['what'].lower()} {when} {e['expires']}",
-                      f"{e['partner']}: {e['what']} {when} {e['expires']}. Update it in Admin → Partners.")
+        title = f"{e['partner']}: {e['what']} {when} {e['expires']}"
+        if not digest.note("Partners", title, "Update it in Admin → Partners."):
+            alerts.report(f"Partner {e['what'].lower()} {when} {e['expires']}", title + ". Update it in Admin → Partners.")
         sent += 1
     return sent
 
