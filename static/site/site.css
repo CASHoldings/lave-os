@@ -946,7 +946,7 @@ html { font-size: 100%; }
 /* Reserved collection slot, on every page while it's kept (site.js) */
 .held-bar { background: var(--ink); color: var(--white); text-align: center; font-size: 0.8125rem; padding: 8px 16px; letter-spacing: .02em; }
 .held-bar a { color: var(--white); text-decoration: underline; }
-.welcome.wide p:not(.lead):not(.eyebrow) { max-width: none; }
+.welcome.wide p:not(.lead):not(.eyebrow) { max-width: 796px; margin-left: auto; margin-right: auto; }  /* no wider than the button row (Stanley, 14 Dec) */
 
 /* Price list: categories as large cards, five across (prices.html) */
 .price-cards { max-width: var(--max, 1440px); margin: 32px auto 0; padding: 0 var(--gutter); }
