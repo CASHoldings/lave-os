@@ -248,7 +248,7 @@ def test_bundled_photos_go_to_the_library_and_the_price_list(db_session, api, st
         assert "Curtains & blinds" not in repo.category_images(db)  # no clean photo, so no banner
 
     page = api.get("/atelier/prices/").text
-    assert 'class="cat-index"' in page and "/media/lave-lave166.webp" in page and 'class="price-thumb"' in page
+    assert 'class="price-cards"' in page and "/static/site/bundles.webp" in page and "/media/lave-lave166.webp" in page and 'class="price-thumb"' in page
     packs_page = api.get("/atelier/packs/").text
     assert "/media/lave-lave184.webp" in packs_page  # The Work Week flat-lay
     assert "/media/pack-the-weekend.webp" in packs_page  # built from its items' studio shots

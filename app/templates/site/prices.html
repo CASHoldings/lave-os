@@ -16,10 +16,14 @@
   <li><strong>Quoted with care</strong>Specialist pieces show a "from" price. We quote after inspection, and nothing is charged until you approve.</li>
 </ul>
 
-<section class="cat-index" aria-label="Browse by category">
-  {% for d in departments %}{% for c in d.categories %}{% if c.image %}
-  <a href="#{{ c.slug }}"><img src="{{ c.image|small }}" alt="" loading="lazy" decoding="async"><span>{{ c.name }}</span></a>
-  {% endif %}{% endfor %}{% endfor %}
+{# Large cards, five across, Bundles first (Stanley, 14 Dec 2026). #}
+<section class="price-cards" aria-label="Browse by category">
+  <div class="cards product-cards" data-count="5">
+    <a class="card" href="/atelier/packs/"><img src="/static/site/bundles.webp" alt="" loading="lazy" decoding="async"><span class="card-label">Bundles</span><span class="card-count">Curated sets</span></a>
+    {% for d in departments %}{% for c in d.categories %}{% if c.image %}
+    <a class="card" href="#{{ c.slug }}"><img src="{{ c.image|small }}" alt="" loading="lazy" decoding="async"><span class="card-label">{{ c.name }}</span><span class="card-count">{{ c["items"]|length }} service{{ "s" if c["items"]|length != 1 }}</span></a>
+    {% endif %}{% endfor %}{% endfor %}
+  </div>
 </section>
 
 <div class="price-tools" data-price-tools>
