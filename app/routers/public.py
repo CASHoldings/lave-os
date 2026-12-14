@@ -85,6 +85,9 @@ def hold_slot(body: HoldIn, request: Request, response: Response, lave_hold: str
     s = get_settings()
     response.set_cookie(slot_svc.HOLD_COOKIE, token, httponly=True, samesite="lax", secure=s.site_url.startswith("https"),
                         max_age=slot_svc.HOLD_MINUTES * 60, path="/")
+    # Readable by the page, so every page can show "Collection reserved until …" (static/site/site.js).
+    response.set_cookie("lave_held", rows[0].expires_at.strftime("%H:%M"), samesite="lax", secure=s.site_url.startswith("https"),
+                        max_age=slot_svc.HOLD_MINUTES * 60, path="/")
     return _hold_out(rows)
 
 
@@ -103,6 +106,7 @@ def drop_hold(response: Response, lave_hold: str | None = Cookie(default=None), 
     slot_svc.release(db, lave_hold)
     db.commit()
     response.delete_cookie(slot_svc.HOLD_COOKIE, path="/")
+    response.delete_cookie("lave_held", path="/")
     return {"ok": True}
 
 

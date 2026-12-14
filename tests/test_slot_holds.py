@@ -56,3 +56,23 @@ def test_dropping_a_hold_frees_the_slot(api, db_session):
     assert api.delete("/api/hold").status_code == 200
     api.cookies.clear()
     assert _remaining(api, slot)["available"]
+
+
+
+def test_something_else_to_quote_is_on_the_price_list(api, db_session):
+    from sqlalchemy import select
+    from app.models import Service
+    from app.services import repository
+    with db_session() as db:
+        repository.load_repository(db)
+        item = db.scalar(select(Service).where(Service.name == repository.QUOTE_IT))
+        assert item and item.sale_mode == "quote" and item.price_pence == 0 and item.show_online
+        db.delete(item)
+        db.commit()
+        assert repository.add_new_items(db) == 1 and repository.add_new_items(db) == 0
+    assert "We'll quote" in api.get("/atelier/prices/").text
+
+
+def test_minimum_spend_is_40(api):
+    from app.services import repository
+    assert repository.MINIMUM_DEFAULTS["home_minimum_pence"] == 4000

@@ -154,6 +154,7 @@ p { margin: 0; }
 .welcome.tight { padding-top: 40px; }
 .welcome h1 { font-size: clamp(1.219rem, 1.94vw, 1.656rem); letter-spacing: .01em; }
 .welcome .lead { font-weight: 700; font-size: 0.875rem; }
+.welcome.wide { max-width: 1120px; }  /* Atelier intro: as wide as "How LAVE works" below it */
 .welcome p:not(.lead):not(.eyebrow) { color: var(--ink-soft); max-width: 62ch; }
 .ctas { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 12px; }
 
@@ -941,3 +942,8 @@ html { font-size: 100%; }
 .stars input:focus-visible + label { outline: 2px solid var(--ink); outline-offset: 2px; }
 .feedback-form textarea { width: 100%; padding: 10px; border: 1px solid var(--line); font: inherit; }
 .review-ask { border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 10px; }
+
+/* Reserved collection slot, on every page while it's kept (site.js) */
+.held-bar { background: var(--ink); color: var(--white); text-align: center; font-size: 0.8125rem; padding: 8px 16px; letter-spacing: .02em; }
+.held-bar a { color: var(--white); text-decoration: underline; }
+.welcome.wide p:not(.lead):not(.eyebrow) { max-width: none; }

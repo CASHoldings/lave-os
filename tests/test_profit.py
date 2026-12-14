@@ -1,5 +1,13 @@
 """Profitability panel: what one order earns at the current settings, and the weekly figures."""
+import pytest
 from app.services import profit
+
+
+@pytest.fixture(autouse=True)
+def _old_minimum(monkeypatch):
+    """These tests were written for a £29.95 minimum; the default is now £40 (test_slot_holds checks it)."""
+    from app.services import repository as _repo
+    monkeypatch.setitem(_repo.MINIMUM_DEFAULTS, "home_minimum_pence", 2995)
 
 
 def test_contribution_follows_the_cost_figures():

@@ -176,6 +176,7 @@ def book(body: BookingRequest, response: Response, lave_list: str | None = Cooki
         slot_svc.release(db, lave_hold)
         db.commit()
         response.delete_cookie(slot_svc.HOLD_COOKIE, path="/")
+        response.delete_cookie("lave_held", path="/")
     return {**ser.order(order, detail=True), "payment": payment}
 
 

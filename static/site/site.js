@@ -176,3 +176,17 @@ document.addEventListener("click", (e) => {
     });
   });
 })();
+
+/* A reserved collection slot (kept for an hour while they shop): a thin bar on every page with the time it's kept
+   until and the way to checkout. The cookie is set by /api/hold and goes when the hour is up or they book. */
+(() => {
+  const m = document.cookie.match(/(?:^|; )lave_held=([0-9]{2}:[0-9]{2})/);
+  if (!m || location.pathname.startsWith("/book/")) return;
+  const [h, min] = m[1].split(":").map(Number);
+  const label = `${h % 12 || 12}:${String(min).padStart(2, "0")}${h < 12 ? "am" : "pm"}`;
+  const bar = document.createElement("div");
+  bar.className = "held-bar";
+  bar.setAttribute("role", "status");
+  bar.innerHTML = `Collection reserved until <strong>${label}</strong> · <a href="/atelier/list/">Basket</a> · <a href="/book/">Checkout</a>`;
+  document.body.prepend(bar);
+})();

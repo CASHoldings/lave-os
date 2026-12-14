@@ -81,7 +81,7 @@ def packs(request: Request, lave_list: str | None = Cookie(default=None), db: Se
     atelier, clean = _atelier(request)
     groups, in_season = pack_view(db)
     entries = _list_entries(lave_list)
-    return render(request, "site/packs.html", section=atelier, subnav=clean, crumb="Packs", groups=groups, in_season=in_season,
+    return render(request, "site/packs.html", section=atelier, subnav=clean, crumb="Bundles", groups=groups, in_season=in_season,
                   rules=repo.rules(db), terms=delivery.public_terms(db), in_list=entries, summary=repo.summarise(db, entries),
                   month_name=date.today().strftime("%B"))
 
@@ -93,7 +93,8 @@ def my_list(request: Request, lave_list: str | None = Cookie(default=None), db: 
     # Under the home minimum, booking is still open if the list reaches the drop-off minimum and members can drop off.
     blocked = summary.short_pence("home") and (summary.short_pence("dropoff") or not repo.dropoff_offered(db))
     return render(request, "site/list.html", section=atelier, subnav=clean, crumb="Your list", summary=summary,
-                  list_blocked=blocked, rules=repo.rules(db), terms=delivery.public_terms(db))
+                  list_blocked=blocked, rules=repo.rules(db), terms=delivery.public_terms(db),
+                  minimum_pence=repo.minimums(db)["home"])
 
 
 @router.post("/atelier/list/")

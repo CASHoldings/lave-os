@@ -21,7 +21,7 @@
     {% if s.summary %}<span class="price-desc">{{ s.summary }}</span>{% endif %}
   </div>
   <div class="price-amount">
-    <span class="price-main">{% if p.prefix %}<span class="price-from">{{ p.prefix }}</span> {% endif %}{{ p.main|gbp }}{% if p.suffix %} <span class="price-unit">{{ p.suffix }}</span>{% endif %}</span>
+    <span class="price-main">{% if p.prefix == "from" and not p.main %}We'll quote{% else %}{% if p.prefix %}<span class="price-from">{{ p.prefix }}</span> {% endif %}{{ p.main|gbp }}{% if p.suffix %} <span class="price-unit">{{ p.suffix }}</span>{% endif %}{% endif %}</span>
     {% if p.pack %}<span class="price-pack">5 for {{ p.pack|gbp }}</span>{% endif %}
   </div>
   {{ add_button("item", s.id, s.name, in_list, back) }}

@@ -336,6 +336,24 @@ def load_repository(db: Session) -> dict | None:
     return {**result, "packs": len(json.loads(PACKS_JSON.read_text())), "retired_old": retired}
 
 
+QUOTE_IT = "Something else? We'll quote it"
+
+
+def add_new_items(db: Session, names: tuple[str, ...] = (QUOTE_IT,)) -> int:
+    """Items added to the bundled price list after it was first loaded (e.g. "Something else? We'll quote it",
+    Stanley, 14 Dec 2026): added once to a live price list that doesn't have them, never overwriting edits."""
+    if not db.scalar(select(Service.id).where(Service.product_category != "").limit(1)):
+        return 0  # no repository yet: load_repository brings them from the CSV
+    have = set(db.scalars(select(Service.name).where(Service.name.in_(names))))
+    text = ITEMS_CSV.read_text().splitlines()
+    lines = [l for l in text[1:] if any(f'"{n}"' in l for n in names if n not in have)]
+    if not lines:
+        return 0
+    result = apply_import(db, "\n".join([text[0], *lines]) + "\n")
+    db.commit()
+    return result.get("added", 0)
+
+
 # Packs
 
 def pack_lines(pack: Pack, by_id: dict[int, Service]) -> list[tuple[Service, int]]:
@@ -411,7 +429,9 @@ class ListSummary:
 
     def short_pence(self, mode: str) -> int:
         """How much more this list needs before it can be booked: mode "home" or "dropoff"."""
-        return max(0, self.minimums.get(mode, 0) - self.counted_pence) if self.lines else 0
+        if not self.lines or any(line.name == QUOTE_IT for line in self.lines):
+            return 0  # something to quote: priced at the atelier, and topped up to the minimum there if under it
+        return max(0, self.minimums.get(mode, 0) - self.counted_pence)
 
     @property
     def to_free_delivery_pence(self) -> int:
@@ -421,7 +441,7 @@ class ListSummary:
 # Minimum order: the items in a booking must come to at least the home-collection or drop-off minimum (Settings →
 # Collection & delivery). Quotes and measured items count at their "from" price. A booking with a curated pack has no
 # minimum. A booking with no list is topped up to the minimum at review if its counted items come to less.
-MINIMUM_DEFAULTS = {"home_minimum_pence": 2995, "dropoff_minimum_pence": 2000}
+MINIMUM_DEFAULTS = {"home_minimum_pence": 4000, "dropoff_minimum_pence": 2000}
 # Quick-add buttons offered when a list is under the minimum: (label, price-list item).
 QUICK_ADD = [("Shirt", "Shirt, non-member hung"), ("Trousers", "Trousers, standard"), ("T-shirt", "T-shirt, washable"),
              ("Knitwear", "Knitwear, light")]
@@ -438,8 +458,8 @@ def booked_minimum(db: Session, lines: list[dict], mode: str) -> tuple[int, int]
     if any(line.get("kind") == "pack" for line in lines):
         return 0, 0
     minimum = minimums(db)[mode]
-    if not lines:
-        return minimum, 0
+    if not lines or any(line.get("name") == QUOTE_IT for line in lines):
+        return minimum, 0  # nothing to check yet: topped up to the minimum at review if it comes to less
     return minimum, max(0, minimum - sum(line["unit_pence"] * line["qty"] for line in lines))
 
 
@@ -447,7 +467,7 @@ def short_text(db: Session, short: int, mode: str) -> str:
     m = minimums(db)
     if mode == "dropoff":
         return f"Add {pounds(short)} more to book a drop-off: the minimum order is {pounds(m['dropoff'])}."
-    return f"Add {pounds(short)} more to book a home collection: the minimum order is {pounds(m['home'])}."
+    return f"Please meet the {pounds(m['home'])} minimum spend: add {pounds(short)} more to check out."
 
 
 def pounds(pence: int) -> str:
