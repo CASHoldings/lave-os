@@ -740,7 +740,7 @@
               <label>Last name<input name="last_name" autocomplete="family-name" value="${esc(s.you.last_name || "")}"></label>
               <label>Email<input name="email" type="email" required autocomplete="email" value="${esc(s.you.email || "")}"></label>
               <label>Mobile<input name="phone" type="tel" required autocomplete="tel" placeholder="07700 900123" value="${esc(s.you.phone || "")}"></label>
-              <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+              <input name="lave_hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
             </form>
             <p class="center muted small">By booking, you agree to our <a href="/policies/terms/">Terms</a>. Our <a href="/policies/privacy/">Privacy policy</a> explains how we use your details.</p>`
           : this.client.phone ? "" : `<label style="max-width:640px;margin:0 auto;width:100%">Your mobile number
@@ -963,7 +963,7 @@
       btn.disabled = true; btn.textContent = "One moment…";
       const { one_line, ...address } = s.guestAddress;
       try {
-        await this.call("POST", "/api/guest/start", { ...y, website: this.$("#you-form [name=website]")?.value || "",
+        await this.call("POST", "/api/guest/start", { ...y, website: this.$("#you-form [name=lave_hp]")?.value || "",
           t: this.getAttribute("form-token") || "", address }, false);
       } catch (e) {
         btn.disabled = false; this.drawSummary();
