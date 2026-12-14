@@ -28,6 +28,7 @@ Visitors ──▶ lavelondon.com (this app, server-rendered pages)
 | Apothecary | Products with size and scent · basket · delivery or collection · Stripe Checkout | Orders to pack, dispatch with tracking · price and stock per option · selling on/off (emails the waitlist) |
 | Journal | THREAD by LAVE, events (LAVE Experiences), press · LAVEWorld pages · contact form | Write, preview, schedule and publish posts · edit LAVEWorld pages · upload images · read contact messages |
 | Website | Every page's text and photos, menus, membership plans and prices, footer | Edit and save live (admins), reset to original · image library with alt text · copy images off lavelondon.com · Atelier services and Apothecary products |
+| Concierge | "Ask LAVE" chat on every page: prices, postcode, collection times, policies, events; signed-in clients also their orders, visits and Vault. It can't change anything itself: cancelling, moving or booking is a button the client presses | Website & emails → Concierge: every chat with the client's thumbs up or down and note, and the playbook (lessons the concierge reads before every chat). Unhelpful chats appear in the morning email |
 | Products | The full Atelier price list on /atelier/prices/, packs on /atelier/packs/, and a client list sent with each booking as an estimate | The private product repository: 329 items with cost and margin, 71 packs priced as the sum of their items, pricing rules, CSV import (with a preview of every change) and export |
 
 Rules the system enforces:
@@ -87,6 +88,7 @@ Step-by-step launch instructions for lavelondon.com are in [LAUNCH.md](LAUNCH.md
 - **Settings** are environment variables with the `LAVE_` prefix (see `.env.example`). Render generates the two secret keys.
 - **Rate limits** on sign-in and forms are kept in the database, so they hold across restarts and servers. The image-copy progress is still kept in memory, so watch it on the server that started it.
 - **Old WordPress addresses** forward to their new pages (`app/site/redirects.py`). Unknown addresses show the LAVE "not found" page.
+- **Concierge**: set `LAVE_ANTHROPIC_API_KEY` to switch on the chat (`LAVE_CONCIERGE_ON=false` turns it off). It uses Claude (`LAVE_CONCIERGE_MODEL`, default `claude-opus-5-5`), and chats are kept 90 days.
 - **Stripe**: set `LAVE_STRIPE_SECRET_KEY`, `LAVE_STRIPE_PUBLISHABLE_KEY` and `LAVE_STRIPE_WEBHOOK_SECRET`. Membership prices are created
   in Stripe automatically from Website → Membership plans (lookup keys `lave_<plan>_<month|year>`); `LAVE_STRIPE_PRICE_*` overrides them.
   Webhook: `https://lavelondon.com/api/stripe/webhook` with `checkout.session.completed`, `setup_intent.succeeded`,

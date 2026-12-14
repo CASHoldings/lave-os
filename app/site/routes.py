@@ -118,6 +118,7 @@ def render(request: Request, template: str, status_code: int = 200, **ctx) -> HT
         "year": date.today().year,
         "asset_version": ASSET_VERSION, "image_url": catalogue.image_url,
         "site_url": get_settings().site_url.rstrip("/"),
+        "concierge_on": get_settings().concierge_enabled,
         # One address per page for search engines (no ?query), its description, and the share image.
         "canonical": get_settings().site_url.rstrip("/") + request.url.path,
         "meta_description": seo.DESCRIPTIONS.get(request.url.path, ""),

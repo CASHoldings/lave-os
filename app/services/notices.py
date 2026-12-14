@@ -419,6 +419,8 @@ def founder_morning(db) -> None:
         partner_batches.remind_overdue(db)  # batches past their due date with items still at the partner
         partner_statements.daily(db)  # last period's partner statements, and payments coming due
         plan.check_watches(db)  # Plan vs actual watchlist: when a number crosses its threshold
+        from app.services.concierge import agent as concierge
+        concierge.daily(db)  # chats clients marked unhelpful, for lessons; chats past 90 days deleted
 
 
 def reminder_loop() -> None:

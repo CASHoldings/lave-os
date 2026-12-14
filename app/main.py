@@ -175,6 +175,9 @@ def create_app() -> FastAPI:
     app.include_router(client.router)
     app.include_router(guest.router)
     app.include_router(staff.router)
+    from app.routers import concierge
+    app.include_router(concierge.router)
+    app.include_router(concierge.staff_router)
 
     @app.get("/healthz", include_in_schema=False)
     def health():

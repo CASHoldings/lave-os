@@ -93,6 +93,17 @@ class Settings(BaseSettings):
     # Clients can cancel a booking up to this long before it starts.
     cancel_cutoff_minutes: int = 120
 
+    # The website concierge (services/concierge): on when an Anthropic API key is set and it isn't switched off.
+    anthropic_api_key: str = ""
+    concierge_on: bool = True
+    concierge_model: str = "claude-opus-5-5"
+    concierge_effort: str = "low"          # low | medium | high: chat answers rarely need more
+    concierge_messages_per_hour: int = 40  # per visitor (signed-in client, or browser address)
+
+    @property
+    def concierge_enabled(self) -> bool:
+        return bool(self.anthropic_api_key) and self.concierge_on
+
     def check_production_safety(self) -> None:
         if self.env != "production":
             return
