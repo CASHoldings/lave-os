@@ -17,13 +17,5 @@
   </a>
   {% endfor %}
   <h1 class="split-logo"><img src="{{ logo_white }}" alt="LAVE" width="420" height="116"></h1>
-  {# "Do we collect from you?" answered here, before anything else (Stanley, 14 Dec 2026). Works without JavaScript too:
-     the form goes to the booking page, which checks the postcode. #}
-  <form class="collect-check" action="/book/" method="get" data-collect-check>
-    <label for="cc-postcode">Do we collect from you?</label>
-    <div class="cc-row"><input id="cc-postcode" name="postcode" placeholder="Your postcode" autocomplete="postal-code" maxlength="12" required>
-      <button type="submit">Check</button></div>
-    <p class="cc-answer" aria-live="polite" hidden></p>
-  </form>
 </section>
 {% endblock %}

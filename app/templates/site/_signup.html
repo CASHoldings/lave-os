@@ -13,4 +13,12 @@
     <p class="signup-note">{{ signup.note }} <a href="/policies/privacy/">Privacy policy</a></p>
   </form>
   <p class="signup-msg" role="status" data-signup-msg></p>
+  {# "Do we collect from you?" lives here rather than on the home images (Stanley, 14 Dec 2026). Answered in place by
+     site.js; without JavaScript the form opens the booking page, which checks the postcode. #}
+  <form class="signup-collect" action="/book/" method="get" data-collect-check>
+    <label for="cc-postcode">Do we collect from you?</label>
+    <div class="signup-row"><input id="cc-postcode" name="postcode" placeholder="Your postcode" autocomplete="postal-code" maxlength="12" required>
+      <button class="btn" type="submit">Check</button></div>
+    <p class="cc-answer" aria-live="polite" hidden></p>
+  </form>
 </aside>

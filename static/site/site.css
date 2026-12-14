@@ -134,20 +134,11 @@ p { margin: 0; }
 .half:hover .half-cta { border-color: #fff; }
 .split-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; margin: 0; pointer-events: none; }
 .split-logo img { width: clamp(220px, 21vw, 420px); height: auto; }
-.collect-check { position: absolute; left: 50%; top: calc(50% + clamp(64px, 6vw, 110px)); transform: translateX(-50%); z-index: 3;
-  width: min(360px, calc(100% - 40px)); display: grid; gap: 8px; color: #fff; text-align: center; }
-.collect-check label { font-size: 0.8125rem; letter-spacing: .08em; text-transform: uppercase; }
-.collect-check .cc-row { display: flex; background: rgba(255,255,255,.96); }
-.collect-check input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 12px 14px; font: inherit; color: #192033; text-transform: uppercase; }
-.collect-check button { border: 0; background: #192033; color: #fff; padding: 0 18px; font: inherit; font-size: 0.8125rem; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
-.collect-check .cc-answer { margin: 0; padding: 10px 12px; background: rgba(10,12,18,.72); font-size: 0.875rem; line-height: 1.45; }
-.collect-check .cc-answer a { color: #fff; }
 @media (max-width: 720px) {
   .split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
   .half { padding-bottom: 6vh; }
   .half-label { gap: 4px; }
   .split-logo img { width: 190px; }
-  .collect-check { top: calc(50% + 48px); }
   .home .home-bar { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .half::before, .half::after { transition: none; } }
@@ -832,7 +823,12 @@ html { font-size: 100%; }
 .signup-msg.err { color: var(--err); }
 .signup-close { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: none; cursor: pointer; color: var(--ink); }
 .signup-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; }
-.signup.done form { display: none; }
+.signup.done [data-signup-form] { display: none; }
+.signup-collect { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 6px; }
+.signup-collect label { font-size: 0.8125rem; font-weight: 600; }
+.signup-collect input { text-transform: uppercase; }
+.signup-collect .cc-answer { margin: 0; font-size: 0.8125rem; color: var(--ink-soft); }
+.signup-collect .cc-answer a { color: var(--ink); }
 @media (max-width: 600px) {
   .signup { left: 0; right: 0; bottom: 0; width: auto; border-width: 1px 0 0; padding: 22px 16px calc(18px + env(safe-area-inset-bottom)); gap: 6px; }
   .signup h2 { font-size: 1.0625rem; }
