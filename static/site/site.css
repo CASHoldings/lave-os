@@ -7,7 +7,7 @@
   --ink-soft: #3a4157;
   --muted: #686c78; /* 5.2:1 on white, 4.9:1 on panels: passes WCAG AA for small text */
   --line: #e7e7ea;
-  --panel: #f7f7f8;
+  --panel: #f9f9f9;  /* the studio photos' backdrop, so cut-outs show no box */
   --btn: #f1f1f2;
   --white: #ffffff;
   --dim: #707482; /* faded menu items: 4.6:1 on white, still readable */
@@ -952,6 +952,8 @@ html { font-size: 100%; }
 .price-cards { max-width: 1920px; margin: 32px auto 0; padding: 0 var(--gutter); }
 .price-cards .cards { row-gap: 24px; }
 .price-cards .card-label { max-width: calc(100% - 48px); }
+.price-cards ~ .price-notes { margin-top: 80px; }  /* clear space between the card grid and the notes (Stanley, 15 Dec 2026) */
+@media (max-width: 700px) { .price-cards ~ .price-notes { margin-top: 48px; } }
 @media (max-width: 1100px) { .price-cards .cards[data-count="5"] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .price-cards .cards[data-count="5"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
 @media (max-width: 700px) { .price-cards .card-label { top: 12px; left: 12px; max-width: calc(100% - 24px); font-size: 10px; padding: 6px 8px; } .price-cards .card-count { left: 12px; bottom: 12px; font-size: 10px; } }

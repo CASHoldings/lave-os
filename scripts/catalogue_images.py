@@ -152,7 +152,6 @@ CATEGORIES = {
     "Trousers": "WOMEN, TROUSERS, JEANS, COTTON",
     "Skirts": "WOMEN, MIDI WRAP SKIRT, SATIN",
     "Dresses": "WOMEN, MIDI-DRESS, STRETCH WOOL",
-    "Bridal & occasion": "433",
     "Coats": "WOMEN, TRENCH COAT, WOOL, DOUBLE BREASTED",
     "Knitwear & accessories": "WOMEN, CROP SWEATER, CABLE-KNIT, MERINO WOOL",
     "Traditional & cultural wear": "WOMEN, COAT, EMBROIDERED",
@@ -164,22 +163,48 @@ CATEGORIES = {
     "Wash & fold bags": "71 2",
     "Pressing only": "LAVE166",
     "Ski wear": "WOMEN, QUILTED SKI-JACKET",
-    "Alterations": "LAVE170",
-    "Repairs": "LAVE144",
-    "Curtains & blinds": "LAVE50",
-    "Table & kitchen linen": "LAVE48",
-    "Something else": "LAVE147",
 }
 
-# Shop services cards whose best photo is a wide or framed scene: a 2:3 crop (left, top, right, bottom as fractions).
+# Shop services cards made from scene photos: the piece is cut out (rembg) and set on the studio grey, like the studio
+# shots, so no card shows a photo box (Stanley, 15 Dec 2026). Crop = (left, top, right, bottom) fractions taken first.
 # A key that is a Shop services page title (Pets, Sofas…) rather than a category is shown on that page's card.
-CARD_CROPS = {
-    "Bed linen": ("LAVE56", (.12, .112, .88, .872), "shop-bed-linen", "Folded bed sheets"),
-    "Pets": ("8 copy 2", (.254, 0, .618, 1), "shop-pets", "Dog resting on a blanket"),
-    "Rugs": ("80 2", (.375, .106, .675, .906), "shop-rugs", "Wine spilt on a cream rug"),
-    "Shoes, trainers & bags": ("137", (.297, 0, .672, 1), "shop-shoes-bags", "Denim tote bag"),
-    "Sofas, cushions & throws": ("15 copy 2", (.462, 0, .825, 1), "shop-sofas", "Cushions and a throw on a sofa"),
+CARD_CUTOUTS = {
+    "Alterations": ("LAVE170", None, "shop-alterations", "Tailor's dummy with a tape measure"),
+    "Repairs": ("LAVE144", None, "shop-repairs", "Sewing machine"),
+    "Rugs": ("148 2", None, "shop-rugs", "Rolled sheepskin rugs"),
+    "Curtains & blinds": ("LAVE52", (0, 0, 1, .74), "shop-curtains", "Sheer curtain"),
+    "Table & kitchen linen": ("17", None, "shop-table-linen", "Folded table linen"),
+    "Shoes, trainers & bags": ("130", None, "shop-shoes-bags", "Hat, bag, shoes and jeans"),
+    "Bed linen": ("NGSFI2026145", None, "shop-bed-linen", "Pillows on a folded duvet cover"),
+    "Pets": ("81 2", None, "shop-pets", "Spaniel"),
+    "Sofas, cushions & throws": ("LAVE161", (0, 0, 1, .96), "shop-sofas", "Stack of cushions"),
+    "Something else": ("LAVE147", None, "shop-something-else", "Wooden hanger"),
+    "Bridal & occasion": ("433", None, "shop-bridal", "Pleated bridal gown"),
 }
+
+
+def cutout(img: Image.Image, crop) -> Image.Image:
+    """The piece in a scene photo, cut out and centred on the studio grey at 800x1200 (needs `pip install rembg`)."""
+    from PIL import ImageDraw, ImageFilter
+    from rembg import new_session, remove
+    if crop:
+        w, h = img.size
+        img = img.crop((int(crop[0] * w), int(crop[1] * h), int(crop[2] * w), int(crop[3] * h)))
+    if img.width < 500:
+        img = img.resize((img.width * 3, img.height * 3), Image.LANCZOS)
+    cut = remove(img, session=new_session("isnet-general-use"))
+    cut = cut.crop(cut.getchannel("A").point(lambda a: 255 if a > 20 else 0).getbbox())
+    W, H = 800, 1200
+    scale = min(W * .78 / cut.width, H * .78 / cut.height)
+    cut = cut.resize((int(cut.width * scale), int(cut.height * scale)), Image.LANCZOS)
+    out = Image.new("RGB", (W, H), (249, 249, 249))
+    x, y = (W - cut.width) // 2, (H - cut.height) // 2
+    shadow = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(shadow).ellipse((x + cut.width * .1, y + cut.height - 12, x + cut.width * .9, y + cut.height + 14), fill=60)
+    out.paste(Image.new("RGB", (W, H), (225, 225, 225)), (0, 0), shadow.filter(ImageFilter.GaussianBlur(14)))
+    out.paste(cut, (x, y), cut)
+    return out
+
 
 # Pack photos.
 PACKS = {
@@ -355,11 +380,8 @@ def main(src: Path) -> None:
         manifest.append({"file": f"{name}.webp", "source": "flat-lay", "alt": f"{pack['name']} pack", "items": [], "packs": [pack["name"]],
                          "categories": []})
         built += 1
-    for cat, (s, (l, t, r, b), name, alt) in CARD_CROPS.items():
-        img = loaded[s]
-        w, h = img.size
-        img.crop((round(l * w), round(t * h), round(r * w), round(b * h))).resize((400, 600), Image.LANCZOS) \
-            .save(OUT / f"{name}.webp", "WEBP", quality=86, method=6)
+    for cat, (s, crop, name, alt) in CARD_CUTOUTS.items():
+        cutout(loaded[s], crop).save(OUT / f"{name}.webp", "WEBP", quality=84, method=6)
         manifest.append({"file": f"{name}.webp", "source": files[s].name, "alt": alt, "items": [], "packs": [], "categories": [cat]})
     # Report anything in use whose backdrop still isn't the studio grey.
     for e in manifest:
