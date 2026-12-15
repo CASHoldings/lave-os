@@ -428,6 +428,13 @@ class Booking(Timestamped, Base):
     standing_slot_id: Mapped[int | None] = mapped_column(ForeignKey("member_slots.id", ondelete="SET NULL"))
     standing_asked_at: Mapped[datetime | None] = mapped_column(DateTime)
     member_reply: Mapped[str] = mapped_column(String(8), default="", server_default="")
+    # The route the evening before (services/route_plan.py): the stop's place in the day's run, the one-hour arrival
+    # window we tell the customer, and when we told them it and that the driver was two stops away.
+    route_order: Mapped[int | None] = mapped_column(Integer)
+    eta_from: Mapped[datetime | None] = mapped_column(DateTime)
+    eta_to: Mapped[datetime | None] = mapped_column(DateTime)
+    eta_sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    near_sent_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     client: Mapped[Client] = relationship()
     order: Mapped[Order | None] = relationship(back_populates="bookings")

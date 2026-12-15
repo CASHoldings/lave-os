@@ -295,6 +295,7 @@
         ${d.partners ? d.partners.due_today.map((r) => `<a class="alert" href="#/partners/batches/${r.id}">Collect ${esc(r.ref)} from ${esc(r.partner)} today (${r.outstanding} items)</a>`).join("") : ""}
         ${d.partners?.open_incidents ? `<a class="alert" href="#/partners/batches">${d.partners.open_incidents} open partner incident${d.partners.open_incidents === 1 ? "" : "s"}</a>` : ""}
       </div>` : ""}
+      ${me.role !== "driver" ? `<section class="panel" id="run"><h2>Tomorrow's run</h2><p class="loading">Loading…</p></section>` : ""}
       ${me.role !== "driver" ? `<section class="panel" id="coming-up"><h2>Coming up for members</h2><p class="loading">Loading…</p></section>` : ""}
       <section class="panel"><h2>Drop-off check-in</h2>
         <form id="checkin" class="row"><input name="code" placeholder="Scan or type a bag code, e.g. LV-7K2M9P-1" aria-label="Bag code" style="min-width:280px"><button class="btn primary">Check in</button></form>
@@ -314,6 +315,29 @@
           ${d.deliveries.length ? d.deliveries.map(run).join("") : `<p class="empty">No deliveries ${day === isoDay(new Date()) ? "today" : "on " + D.format(parse(day))}.</p>`}</section>
       </div>`;
     c.querySelectorAll("[data-bstatus]").forEach((b) => b.addEventListener("click", act(() => api("PATCH", `/api/staff/bookings/${b.dataset.id}`, { status: b.dataset.bstatus }), "Updated")));
+    const runBox = c.querySelector("#run");
+    const drawRun = (p) => {
+      const hour = (x) => x.eta_from ? `${T.format(parse(x.eta_from))}–${T.format(parse(x.eta_to))}` : "–";
+      runBox.innerHTML = `<div class="row between"><h2>Run for ${esc(D.format(parse(p.day)))}</h2><span class="muted">${p.stops.length} stop${p.stops.length === 1 ? "" : "s"}</span></div>
+        <p class="small muted">Stops go zone by zone, ${p.minutes_per_stop} minutes each. Each customer is told a one-hour arrival time inside their window, automatically at ${esc(p.send_eta_at)} the evening before. Move stops first if the order needs changing. On the day, marking a stop Done or Missed texts the customer two stops on.</p>
+        ${p.stops.length ? `<div class="table-wrap"><table><thead><tr><th>#</th><th>Zone</th><th>Customer</th><th>Booked</th><th>Arrival</th><th>Told</th><th></th></tr></thead>
+          <tbody>${p.stops.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.zone)}</td>
+            <td><strong>${esc(x.client)}</strong>${x.usual ? ' <span class="small muted">usual</span>' : ""}<br><span class="small">${esc(x.kind === "collection" ? "Collect" : "Return")} · ${esc(x.address)}</span></td>
+            <td class="small">${T.format(parse(x.starts_at))}–${T.format(parse(x.ends_at))}</td><td>${hour(x)}</td>
+            <td class="small">${x.eta_sent ? "✓" : ""}${x.near_sent ? " · 2 stops" : ""}</td>
+            <td><button type="button" class="btn sm ghost" data-mv="${x.id}" data-by="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button type="button" class="btn sm ghost" data-mv="${x.id}" data-by="1" ${i < p.stops.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button></td></tr>`).join("")}</tbody></table></div>
+          <div class="row"><button type="button" class="btn" id="run-send">Send arrival times now</button></div>` : `<p class="empty">No home visits that day.</p>`}`;
+      runBox.querySelectorAll("[data-mv]").forEach((b) => b.addEventListener("click", async () => {
+        try { drawRun(await api("POST", `/api/staff/route-plan/${b.dataset.mv}/move`, { by: Number(b.dataset.by) })); } catch (e) { toast(e.message, true); }
+      }));
+      runBox.querySelector("#run-send")?.addEventListener("click", async () => {
+        try { const r = await api("POST", `/api/staff/route-plan/send?day=${p.day}`); drawRun(r); toast(r.sent ? `Arrival times sent to ${r.sent}` : "Everyone has already been told"); } catch (e) { toast(e.message, true); }
+      });
+    };
+    if (runBox) {
+      const next = parse(day); next.setDate(next.getDate() + 1);
+      api("GET", `/api/staff/route-plan?day=${isoDay(next)}`).then(drawRun).catch(() => runBox.remove());
+    }
     const coming = c.querySelector("#coming-up");
     if (coming) api("GET", "/api/staff/coming-up?days=14").then((events) => {
       const KIND = { credit: "LAVE credit", gift: "Gift", experience: "Experience", note: "Note" };
@@ -2442,6 +2466,13 @@
                 <td class="small muted">${esc(D.format(parse(b.confirm_by)))}, ${esc(T.format(parse(b.confirm_by)))}</td>
                 <td>${isAdmin ? (r.run_anyway.includes(b.day) ? `<button type="button" class="btn sm" data-run="${b.day}" data-on="0">Stop running anyway</button>` : b.orders < r.min_orders ? `<button type="button" class="btn sm" data-run="${b.day}" data-on="1">Run anyway</button>` : "") : ""}</td></tr>`).join("")}</tbody></table></div>
           </section>
+          <section class="panel stack"><h2>The evening before</h2>
+            <p class="small muted">The next day's run is planned zone by zone, and each customer is told a one-hour arrival time inside the window they booked. On the day, the customer two stops on gets a "your driver is two stops away" text. See the run on Today.</p>
+            <div class="form-grid">
+              <label>Minutes per stop (door and drive)<input name="minutes_per_stop" type="number" min="5" value="${r.minutes_per_stop}" ${dis}></label>
+              <label>Send arrival times at<input name="send_eta_at" type="time" value="${esc(r.send_eta_at)}" ${dis}></label>
+            </div>
+          </section>
           <h2>Zones</h2>
           ${zones.map(zoneForm).join("")}
           ${isAdmin ? `<div class="row"><button type="button" class="btn" id="zone-add">Add a zone</button><button class="btn primary">Save</button></div>` : ""}
@@ -2466,7 +2497,8 @@
           return api("PUT", "/api/staff/routes", { enabled: f.enabled.checked, zones: read(),
             days: [...f.querySelectorAll('[name="days"]:checked')].map((x) => Number(x.value)),
             min_orders: Number(f.min_orders.value), confirm_days_before: Number(f.confirm_days_before.value), confirm_time: f.confirm_time.value,
-            popular_at: Number(f.popular_at.value), quiet_below: Number(f.quiet_below.value), quiet_surcharge_pence: toPence(f.quiet_surcharge.value) });
+            popular_at: Number(f.popular_at.value), quiet_below: Number(f.quiet_below.value), quiet_surcharge_pence: toPence(f.quiet_surcharge.value),
+            minutes_per_stop: Number(f.minutes_per_stop.value), send_eta_at: f.send_eta_at.value });
         }, "Zones and route days saved"));
         f.querySelectorAll("[data-run]").forEach((b) => b.addEventListener("click", act(() => {
           const days = new Set(r.run_anyway);

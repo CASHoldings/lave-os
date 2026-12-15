@@ -295,6 +295,9 @@ def patch_booking(booking_id: int, body: BookingPatch, staff: StaffUser = anyone
             billing.settle(db, b.order, staff.id)  # already settled after review: charge the saved card now
             db.commit()
         notices.visit_missed(b, missed_fee)
+    if body.status in (BookingStatus.completed, BookingStatus.missed) and was != body.status:
+        from app.services import route_plan
+        route_plan.after_stop(db, b)  # the customer two stops on: "your driver is two stops away"
     return ser.booking(b, True)
 
 
@@ -1844,6 +1847,45 @@ def put_routes(body: dict, staff: StaffUser = Depends(admin_only), db: Session =
     except (TypeError, ValueError):
         raise HTTPException(400, "Check the days and times.")
     return get_routes(staff, db)
+
+
+# The run for a route day, planned the evening before (services/route_plan.py)
+
+def _run_day(day: str | None) -> date:
+    try:
+        return date.fromisoformat(day) if day else local_now().date() + timedelta(days=1)
+    except ValueError:
+        raise HTTPException(400, "Give the day like 2026-12-17.")
+
+
+@router.get("/route-plan")
+def get_route_plan(day: str | None = None, staff: StaffUser = anyone, db: Session = Depends(get_db)):
+    from app.services import route_plan, routes
+    d = _run_day(day)
+    route_plan.plan(db, d)
+    db.commit()
+    cfg = routes.config(db)
+    return {"day": d.isoformat(), "stops": route_plan.describe(db, d), "send_eta_at": cfg["send_eta_at"],
+            "minutes_per_stop": cfg["minutes_per_stop"]}
+
+
+@router.post("/route-plan/{booking_id}/move")
+def move_route_stop(booking_id: int, body: dict, staff: StaffUser = anyone, db: Session = Depends(get_db)):
+    from app.services import route_plan
+    b = db.get(Booking, booking_id)
+    if not b:
+        raise HTTPException(404, "Booking not found.")
+    route_plan.move(db, b, -1 if int(body.get("by", 1)) < 0 else 1)
+    db.commit()
+    return get_route_plan(b.starts_at.date().isoformat(), staff, db)
+
+
+@router.post("/route-plan/send")
+def send_route_times(day: str | None = None, staff: StaffUser = anyone, db: Session = Depends(get_db)):
+    from app.services import route_plan
+    d = _run_day(day)
+    sent = route_plan.send_arrival_times(db, d)
+    return {**get_route_plan(d.isoformat(), staff, db), "sent": sent}
 
 
 # Resell pieces (Atelier → Rehome → Resell)

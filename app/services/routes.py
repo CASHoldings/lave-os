@@ -43,6 +43,8 @@ DEFAULTS = {
     "quiet_below": 4,           # a quiet day has fewer than this many
     "quiet_surcharge_pence": 0, # extra charge for a collection on a quiet, still-provisional day (0: off)
     "run_anyway": [],           # ISO dates Admin has confirmed whatever the count
+    "minutes_per_stop": 20,     # the evening-before plan: time at each door, counting included, plus the drive
+    "send_eta_at": "19:00",     # arrival windows go out by this time the evening before, if not sent already
     "zones": [
         {"code": "A", "name": "Nine Elms & Battersea Park",
          "area": "Battersea Power Station, Embassy Gardens, Queenstown and the riverside towers",
@@ -67,7 +69,7 @@ def config(db: Session) -> dict:
     saved = json.loads(row.value) if row and row.value else {}
     cfg = {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
     cfg["days"] = sorted({int(d) for d in cfg["days"]})
-    for k in ("min_orders", "confirm_days_before", "popular_at", "quiet_below", "quiet_surcharge_pence"):
+    for k in ("min_orders", "confirm_days_before", "popular_at", "quiet_below", "quiet_surcharge_pence", "minutes_per_stop"):
         cfg[k] = int(cfg[k])
     cfg["zones"] = [{**{"area": "", "days": []}, **z} for z in cfg["zones"]]
     return cfg
@@ -104,11 +106,15 @@ def save_config(db: Session, body: dict) -> dict:
         if not days:
             raise HTTPException(400, "Choose at least one route day.")
         cfg["days"] = days
-    for k in ("min_orders", "confirm_days_before", "popular_at", "quiet_below", "quiet_surcharge_pence"):
+    for k in ("min_orders", "confirm_days_before", "popular_at", "quiet_below", "quiet_surcharge_pence", "minutes_per_stop"):
         if k in body:
             if int(body[k]) < 0:
                 raise HTTPException(400, "Numbers here can't be negative.")
             cfg[k] = int(body[k])
+    if "send_eta_at" in body:
+        if not TIME.match(str(body["send_eta_at"])):
+            raise HTTPException(400, "Give the time like 19:00.")
+        cfg["send_eta_at"] = str(body["send_eta_at"])
     if "confirm_time" in body:
         if not TIME.match(str(body["confirm_time"])):
             raise HTTPException(400, "Give the cut-off time like 18:00.")
