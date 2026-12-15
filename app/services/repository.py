@@ -427,6 +427,9 @@ class ListLine:
     sale_mode: str = "single"
     priced_later: bool = False
     detail: str = ""
+    image: str = ""
+    meta: str = ""
+    href: str = ""
 
     @property
     def total_pence(self) -> int:
@@ -511,12 +514,15 @@ def summarise(db: Session, entries: dict[str, int]) -> ListSummary:
     for key, qty in entries.items():
         kind, ident = key[0], int(key[1:])
         if kind == "i" and (s := by_id.get(ident)) and s.active and s.show_online:
-            out.lines.append(ListLine(key, "item", s.id, s.name, qty, s.price_pence, s.sale_mode, s.sale_mode in PRICED_LATER))
+            from app.site.catalogue import image_url
+            out.lines.append(ListLine(key, "item", s.id, s.name, qty, s.price_pence, s.sale_mode, s.sale_mode in PRICED_LATER,
+                                      image=image_url(s), meta=s.service_type, href=shop_url(s)))
         elif kind == "p" and (p := pack_map.get(ident)) and p.active and p.show_online:
             fig = pack_figures(p, by_id)
             if not fig["unavailable"]:
                 out.lines.append(ListLine(key, "pack", p.id, p.name, qty, fig["price_pence"], "pack_bundle", False,
-                                          "; ".join(f"{q} × {s.name}" for s, q in fig["lines"])))
+                                          "; ".join(f"{q} × {s.name}" for s, q in fig["lines"]), image=p.image or "",
+                                          meta="Bundle", href=f"/atelier/packs/#{p.slug}"))
     out.estimate_pence = sum(line.total_pence for line in out.lines)
     out.count = sum(line.qty for line in out.lines)
     out.counted_pence = sum(line.counted_pence for line in out.lines)
@@ -623,14 +629,15 @@ def shop_url(s: Service) -> str:
     return f"/atelier/prices/{shop_page_of(s.product_category, s.name)[0]}/#{s.slug}"
 
 
-def shop_pages(db: Session) -> list[dict]:
-    """The Shop services pages that have items, in card order, each with its items and a picture."""
+def shop_pages(db: Session, collection: str | None = None) -> list[dict]:
+    """The Shop services pages that have items, in card order, each with its items and a picture.
+    With a collection (women, bedding…), only that collection's items: the Clean pages use the same cards and tiles."""
     from app.site.catalogue import image_url
     order = [slugify(t) for t, *_ in SHOP_PAGES]
     photos = category_images(db)
     pages: dict[str, dict] = {}
     for s in items(db, active_only=True):
-        if not s.show_online or not s.product_category:
+        if not s.show_online or not s.product_category or (collection and collection not in (s.collections or [])):
             continue
         slug, title = shop_page_of(s.product_category, s.name)
         page = pages.setdefault(slug, {"slug": slug, "name": title, "items": [], "categories": []})

@@ -94,7 +94,7 @@ def test_client_list_estimate_and_rules(api, db_session):
     r = _add(api, "pack", week.id)
     assert r["estimate_pence"] == 2995 + 4395
     page = api.get("/atelier/list/").text
-    assert "The Work Week" in page and "Quoted after inspection" in page and "£73.90" in page and "Saver collection and return: £4.95, one charge for both" in page
+    assert "The Work Week" in page and "Quoted after inspection" in page and "£73.90" in page and "Saver collection and return" in page and "£4.95" in page and 'class="lb-img' in page
     r = _add(api, "item", shirt.id, 0, action="set")
     assert r["qty"] == 0 and r["count"] == 2  # the jacket and the pack remain
     assert api.post("/atelier/list/", data={"action": "add", "kind": "item", "id": 999999}).status_code == 404
@@ -302,6 +302,8 @@ def test_shop_services_pages(api, db_session):
     r = api.get("/atelier/prices/item/bath-towel/", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "/atelier/prices/bathroom/#bath-towel"
     assert 'data-href="/atelier/prices/bathroom/#bath-towel"' in landing
+    # Search results are picture tiles grouped by category (one row each in the browser), not one long list.
+    assert landing.count("data-result-group") == landing.count('class="card" href="/atelier/prices/') and 'class="price-row' not in landing
     assert 'value="silk"' in api.get("/atelier/prices/", params={"q": "silk"}).text
     assert api.get("/sitemap.xml").text.count("/atelier/prices/bathroom/") == 1
 
