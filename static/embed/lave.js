@@ -95,6 +95,10 @@
   }
 
   .chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .next-visit { border: 1px solid var(--line); background: #fff; padding: 24px 16px; }
+  .next-visit .next-when { font-size: 1.25rem; font-weight: 600; margin: 0; }
+  .next-visit .pill[aria-pressed="true"] { background: var(--ink, #111); color: #fff; }
+  .return-line { font-weight: 600; }
   .chip { border: 1px solid var(--line); background: #fff; padding: 9px 16px; cursor: pointer; font-size: 0.75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
   .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 
@@ -371,8 +375,14 @@
   /* Week grid of slots, shared by booking and Vault returns. */
   class SlotPicker {
     constructor(owner, el, { mode, windowType = "hour", after = null, onPick, allowWindowChoice = true, note = () => "", priced = true,
-                             autoPick = false, preselect = null }) {
-      Object.assign(this, { owner, el, mode, windowType, after, onPick, allowWindowChoice, note, priced, autoPick, preselect });
+                             autoPick = false, preselect = null, postcode = null, lead = false }) {
+      Object.assign(this, { owner, el, mode, windowType, after, onPick, allowWindowChoice, note, priced, autoPick, preselect, postcode, lead });
+      // Zones and route days: only the customer's route days show, as columns, a week at a time.
+      this.routes = !!owner.config.routes_on && mode === "lave_collects";
+      this.span = this.routes ? 7 : 5;
+      // Booking screen, stage 1 (Stanley, 15 Dec 2026): lead with the zone's next collection, 2–3 other route days as
+      // chips, and "More dates" one tap away (the week grid, route days only).
+      this.leading = this.lead && this.routes;
       if (preselect?.window_type) this.windowType = preselect.window_type;
       const base = preselect ? parse(preselect.day) : after ? parse(after) : new Date();
       this.weekStart = new Date(base.getFullYear(), base.getMonth(), base.getDate());
@@ -381,12 +391,30 @@
       this.load();
     }
 
+    /* The address changed: show that zone's times. */
+    reload() {
+      const pc = this.postcode ? this.postcode() || "" : "";
+      if (pc === this.loadedFor) return;
+      if (this.selected) { this.selected = null; this.onPick(null); }
+      this.load();
+    }
+
     async load() {
+      const pc = this.postcode ? this.postcode() || "" : "";
+      this.loadedFor = pc;
+      if (this.routes && this.postcode && !pc) {
+        this.slots = []; this.route = null;
+        this.el.innerHTML = `<p class="notice center">Enter your postcode above to see the days and times we visit your street.</p>`;
+        return;
+      }
       this.el.innerHTML = `<p class="loading">Finding available times…</p>`;
-      const q = new URLSearchParams({ start: isoDay(this.weekStart), days: "5", window: this.windowType, mode: this.mode });
+      const leadView = this.leading && !this.preselect;
+      const q = new URLSearchParams({ start: isoDay(leadView ? new Date() : this.weekStart), days: leadView ? "14" : String(this.span), window: this.windowType, mode: this.mode });
       if (this.after) q.set("after", this.after);
+      if (pc) q.set("postcode", pc);
       try {
-        this.slots = await this.owner.call("GET", "/api/slots?" + q, null, false);
+        [this.slots, this.route] = await Promise.all([this.owner.call("GET", "/api/slots?" + q, null, false),
+          this.routes && pc ? this.owner.call("GET", "/api/route?postcode=" + encodeURIComponent(pc), null, false).catch(() => null) : null]);
       } catch (e) {
         this.el.innerHTML = `<div class="error">${esc(e.message)}</div>`;
         return;
@@ -395,19 +423,70 @@
       const want = this.preselect, pick = !this.selected && (want
         ? this.slots.find((x) => x.available && x.template_id === want.template_id && x.day === want.day)
         : this.autoPick && this.slots.find((x) => x.available));
+      if (want) this.leading = false;  // a time chosen before: show it in the week grid
       this.preselect = null;
       if (pick) { this.selected = pick; this.mobileDay = pick.day; this.render(); this.onPick(pick); return; }
       this.render();
     }
 
+    /* Next collection first: the earliest route day with room, its other times, and other days as chips. */
+    renderLead() {
+      const open = this.slots.filter((x) => x.available);
+      const days = [...new Set(open.map((x) => x.day))];
+      if (!this.focusDay || !days.includes(this.focusDay)) this.focusDay = days[0];
+      const onDay = open.filter((x) => x.day === this.focusDay);
+      const first = onDay[0], sel = this.selected;
+      const isSel = (x) => sel && sel.template_id === x.template_id && sel.day === x.day;
+      const label = (x) => `${DAY_LONG.format(parse(x.day))}, ${range(x.starts_at, x.ends_at)}`;
+      const windowTabs = this.allowWindowChoice ? `
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" data-window="hour" aria-selected="${this.windowType === "hour"}">${ICON.clock} 1 hour</button>
+          <button class="tab" role="tab" data-window="saver" aria-selected="${this.windowType === "saver"}">${ICON.pound} Saver</button>
+        </div>
+        <p class="center muted">${this.windowType === "hour"
+          ? "Perfect if you need us within a one-hour window. On the day, we'll text you when the driver is close."
+          : this.priced ? "A wider three-hour window, £4.95 for collection and return together (included for members). We'll text you when the driver is close."
+            : "A wider three-hour window. We'll text you when the driver is close."}</p>` : "";
+      const routeNote = this.route?.zone ? `<p class="center muted small route-note">We visit ${esc(this.route.name)} on ${esc(this.route.days)}, ${esc(this.route.hours)}.</p>` : "";
+      this.el.innerHTML = `${windowTabs}${routeNote}
+        ${first ? `<div class="next-visit stack center">
+          <p class="eyebrow">${this.focusDay === days[0] ? "Your next collection" : "Collection"}</p>
+          <p class="next-when">${esc(label(sel && sel.day === this.focusDay ? sel : first))}</p>
+          ${sel && sel.day === this.focusDay ? `<p class="chosen center"><span class="check">${ICON.check}</span> Chosen</p>`
+            : `<div><button class="btn primary" data-key="${first.template_id}|${first.day}">Book this time</button></div>`}
+          ${onDay.length > 1 ? `<p class="muted small">Other times that day</p><div class="chips">${onDay.map((x) => `<button class="pill" data-key="${x.template_id}|${x.day}" aria-pressed="${isSel(x)}">${range(x.starts_at, x.ends_at)}</button>`).join("")}</div>` : ""}
+          ${days.length > 1 ? `<p class="muted small">Or another route day</p><div class="chips">${days.filter((d) => d !== this.focusDay).slice(0, 3).map((d) => `<button class="pill" data-focus="${d}">${DAY.format(parse(d)).replace(" ", "<br>")}</button>`).join("")}</div>` : ""}
+          <div><button class="btn link" data-more>More dates</button></div>
+        </div>` : `<p class="notice center">No ${this.windowType === "hour" ? "one-hour" : "Saver"} times are open in the next two weeks. <button class="btn link" data-more>See more dates</button></p>`}
+        ${this.note(this.windowType) ? `<div class="stack center">${this.note(this.windowType)}</div>` : ""}`;
+      this.el.querySelectorAll("[data-window]").forEach((b) => b.addEventListener("click", () => {
+        this.windowType = b.dataset.window; this.selected = null; this.onPick(null); this.load();
+      }));
+      this.el.querySelectorAll("[data-focus]").forEach((b) => b.addEventListener("click", () => { this.focusDay = b.dataset.focus; this.renderLead(); }));
+      this.el.querySelector("[data-more]")?.addEventListener("click", () => {
+        this.leading = false;
+        const base = parse(this.selected?.day || this.focusDay || isoDay(new Date()));
+        this.weekStart = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+        this.load();
+      });
+      this.el.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => {
+        const [tid, day] = b.dataset.key.split("|");
+        this.selected = this.slots.find((x) => x.template_id === Number(tid) && x.day === day);
+        this.renderLead();
+        this.onPick(this.selected);
+      }));
+    }
+
     render() {
-      const days = [...Array(5)].map((_, i) => addDays(this.weekStart, i));
+      if (this.leading) return this.renderLead();
+      const page = [...Array(this.span)].map((_, i) => addDays(this.weekStart, i));
+      const days = this.routes ? page.filter((d) => this.slots.some((s) => s.day === isoDay(d))) : page;
       const byKey = new Map(this.slots.map((s) => [s.day + "|" + s.starts_at.slice(11, 16), s]));
       const times = [...new Set(this.slots.map((s) => s.starts_at.slice(11, 16) + "|" + s.ends_at.slice(11, 16)))].sort();
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const horizon = addDays(today, this.owner.config.booking_horizon_days);
       const canPrev = this.weekStart > today && (!this.after || this.weekStart > parse(this.after.slice(0, 10)));
-      const canNext = addDays(this.weekStart, 5) <= horizon;
+      const canNext = addDays(this.weekStart, this.span) <= horizon;
       const sel = this.selected;
       const isSel = (s) => sel && sel.template_id === s.template_id && sel.day === s.day;
       // A return is covered by the booking's single charge, so its cells don't repeat a price (the notes explain).
@@ -428,6 +507,7 @@
             : "A wider three-hour window. We'll text you when the driver is close."}</p>` : "";
 
       const visibleDays = days.filter((d) => d <= horizon);
+      const routeNote = this.route?.zone ? `<p class="center muted small route-note">We visit ${esc(this.route.name)} on ${esc(this.route.days)}, ${esc(this.route.hours)}.</p>` : "";
       if (!this.mobileDay || !visibleDays.some((d) => isoDay(d) === this.mobileDay)) {
         const firstWithSlot = visibleDays.find((d) => this.slots.some((s) => s.day === isoDay(d) && s.available));
         this.mobileDay = isoDay(firstWithSlot || visibleDays[0] || days[0]);
@@ -435,10 +515,10 @@
       const mobileSlots = this.slots.filter((s) => s.day === this.mobileDay);
 
       this.el.innerHTML = `
-        ${windowTabs}
+        ${windowTabs}${routeNote}
         <div class="slot-nav">
           <button class="btn" data-nav="-1" ${canPrev ? "" : "disabled"}>&lt; Previous</button>
-          <span class="mid">${DAY.format(days[0])} – ${DAY.format(days[4])}</span>
+          <span class="mid">${DAY.format(page[0])} – ${DAY.format(page[page.length - 1])}</span>
           <button class="btn" data-nav="1" ${canNext ? "" : "disabled"}>Next &gt;</button>
         </div>
         ${times.length ? `
@@ -462,7 +542,7 @@
         this.windowType = b.dataset.window; this.selected = null; this.onPick(null); this.load();
       }));
       this.el.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => {
-        this.weekStart = addDays(this.weekStart, 5 * Number(b.dataset.nav)); this.mobileDay = null; this.load();
+        this.weekStart = addDays(this.weekStart, this.span * Number(b.dataset.nav)); this.mobileDay = null; this.load();
       }));
       this.el.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => { this.mobileDay = b.dataset.day; this.render(); }));
       this.el.querySelectorAll(".cell[data-key]").forEach((b) => b.addEventListener("click", () => {
@@ -565,7 +645,7 @@
 
   /* Booking before there's an account: the postcode first ("do we collect from you?"), then the address lines.
      Nothing is saved until the person gives their details at the end (app/routers/guest.py). */
-  function guestAddressBlock(owner, el, { postcode = "", onChange }) {
+  function guestAddressBlock(owner, el, { postcode = "", onChange, onPostcode = () => {} }) {
     const a = { label: "Home", postcode, line1: "", line2: "", city: "London", instructions: "" };
     let checked = null, waitDone = "";
     const ready = () => checked?.in_zone && a.line1.trim() ? { ...a, one_line: [a.line1, a.line2, a.city, checked.postcode].filter(Boolean).join(", ") } : null;
@@ -574,7 +654,7 @@
       if (!pc) return;
       try { checked = await owner.call("GET", "/api/area/check?postcode=" + encodeURIComponent(pc), null, false); a.postcode = checked.postcode; }
       catch (e) { checked = { in_zone: false, postcode: pc, message: e.message }; }
-      draw(); onChange(ready());
+      draw(); onChange(ready()); onPostcode(checked.in_zone ? checked.postcode : "");
       if (checked.in_zone) el.querySelector("input[name=line1]")?.focus();
     };
     const draw = () => {
@@ -904,19 +984,22 @@
       this.$("#change-slot")?.addEventListener("click", () => this.changeSlot());
       if (checkout) { this.ensureCard(); this.drawSummary(); return; }
 
-      const onAddress = (id) => { s.addressId = id; this.drawSummary(); };
+      const onAddress = (id) => { s.addressId = id; this.drawSummary(); this.collectPicker?.reload(); };
       if (atelier) {
         addressBlock(this, this.$("#return-address"), { selectedId: s.addressId, purpose: "deliver", onChange: onAddress });
         this.drawDropoff();
       } else {
         if (this.guest) {
           guestAddressBlock(this, this.$("#address"), { postcode: this.getAttribute("postcode") || "",
-            onChange: (a) => { s.guestAddress = a; this.drawSummary(); } });
+            onChange: (a) => { s.guestAddress = a; this.drawSummary(); },
+            onPostcode: (pc) => { this.guestPostcode = pc; this.collectPicker?.reload(); } });
         } else {
           addressBlock(this, this.$("#address"), { selectedId: s.addressId, onChange: onAddress });
         }
         this.collectPicker = new SlotPicker(this, this.$("#collect"), {
-          mode: "lave_collects", preselect: this.preselect, onPick: (slot) => { s.collection = slot; this.collectionChanged(); },
+          mode: "lave_collects", preselect: this.preselect, postcode: () => this.homePostcode(), lead: true,
+          windowType: this.config.routes_on ? "saver" : "hour",  // stage 1: Saver first, one-hour as the upgrade
+          onPick: (slot) => { s.collection = slot; this.collectionChanged(); },
         });
         this.preselect = null;
       }
@@ -947,12 +1030,19 @@
       el.querySelector("#bags")?.addEventListener("change", (e) => { s.dropoff.bags = Number(e.target.value); this.drawSummary(); });
     }
 
+    /* The postcode of the home address being booked, for its zone's route days and hours. */
+    homePostcode() {
+      if (this.guest) return this.state.guestAddress?.postcode || this.guestPostcode || "";
+      return this.client.addresses.find((a) => a.id === this.state.addressId && inZone(a))?.postcode || "";
+    }
+
     async collectionChanged() {
       const s = this.state;
       s.delivery = null; s.ready = null;
+      this.showReturnLine();
       this.showLater();
       if (!this.collected) return;
-      const q = s.mode === "atelier" ? `atelier_id=${s.dropoff.atelier_id}&day=${s.dropoff.day}` : `collection_end=${encodeURIComponent(s.collection.ends_at)}`;
+      const q = s.mode === "atelier" ? `atelier_id=${s.dropoff.atelier_id}&day=${s.dropoff.day}` : `collection_end=${encodeURIComponent(s.collection.ends_at)}&postcode=${encodeURIComponent(this.homePostcode())}`;
       try { s.ready = await this.call("GET", (this.guest ? "/api/guest/earliest-return?" : "/api/me/earliest-return?") + q, null, !this.guest); }
       catch (_) { s.ready = null; }
       this.drawDelivery(); this.ensureCard(); this.drawSummary();
@@ -997,9 +1087,21 @@
       ].join("");
       new SlotPicker(this, el, {
         mode: "lave_collects", after: s.ready?.earliest_return || null, note, priced: false, autoPick: true,
+        postcode: s.mode === "lave_collects" ? () => this.homePostcode() : null,
         windowType: s.mode === "lave_collects" ? s.collection.window_type : "saver",
-        onPick: (slot) => { s.delivery = slot; this.drawSummary(); },
+        onPick: (slot) => { s.delivery = slot; this.showReturnLine(); this.drawSummary(); },
       });
+    }
+
+    /* The return, shown beside the collection (stage 1: the customer sees both days on one screen). */
+    showReturnLine() {
+      const s = this.state, collect = this.$("#collect");
+      if (!collect || s.mode !== "lave_collects") return;
+      let line = this.$("#return-line");
+      if (!line) { line = document.createElement("p"); line.id = "return-line"; line.className = "center return-line"; collect.after(line); }
+      const d = s.delivery;
+      line.hidden = !d;
+      line.textContent = d ? `Back ${DAY_LONG.format(parse(d.day))}, ${range(d.starts_at, d.ends_at)}` : "";
     }
 
     async ensureCard() {
@@ -1274,13 +1376,15 @@
       this.$("#book-return").hidden = true;
       await this.loadTerms();
       const first = o.bookings.find((b) => b.kind === "collection" && b.status !== "cancelled");
-      const q = first.atelier ? `atelier_id=${first.atelier.id}&day=${first.starts_at.slice(0, 10)}` : `collection_end=${encodeURIComponent(first.ends_at)}`;
-      const ready = await this.call("GET", "/api/me/earliest-return?" + q).catch(() => null);
       let addressId = (this.client.addresses.filter(inZone).find((a) => a.is_default) || this.client.addresses.filter(inZone)[0])?.id ?? null, slot = null;
+      const postcode = () => this.client.addresses.find((a) => a.id === addressId)?.postcode || "";
+      const q = first.atelier ? `atelier_id=${first.atelier.id}&day=${first.starts_at.slice(0, 10)}` : `collection_end=${encodeURIComponent(first.ends_at)}&postcode=${encodeURIComponent(postcode())}`;
+      const ready = await this.call("GET", "/api/me/earliest-return?" + q).catch(() => null);
       box.innerHTML = `<div id="r-address"></div><div id="r-slots" class="stack"></div><p class="error" hidden></p>
         <div class="row center"><button class="btn primary" id="r-book" disabled>Book return</button></div>`;
-      addressBlock(this, box.querySelector("#r-address"), { selectedId: addressId, purpose: "deliver", onChange: (id) => { addressId = id; } });
-      new SlotPicker(this, box.querySelector("#r-slots"), { mode: "lave_collects", after: ready?.earliest_return || null, priced: false,
+      let picker = null;
+      addressBlock(this, box.querySelector("#r-address"), { selectedId: addressId, purpose: "deliver", onChange: (id) => { addressId = id; picker?.reload(); } });
+      picker = new SlotPicker(this, box.querySelector("#r-slots"), { mode: "lave_collects", after: ready?.earliest_return || null, priced: false, postcode,
         note: (windowType) => (ready ? `<p class="muted">${esc(ready.text)}</p>` : "")
           + `<p class="muted small">${esc(first.atelier ? DROPOFF_NOTE : returnChargeNote(this.terms, first.window_type === "hour" && !first.atelier, windowType, false))}</p>`,
         onPick: (s) => { slot = s; box.querySelector("#r-book").disabled = !s; } });
@@ -1322,6 +1426,7 @@
         let chosen = null;
         const yes = box.querySelector("[data-move-yes]"), err = box.querySelector(".error");
         new SlotPicker(this, box.querySelector("[data-picker]"), { mode: "lave_collects", windowType: b.window_type, after: b.move_after,
+          postcode: () => b.address?.postcode || "",
           allowWindowChoice: false, priced: false, onPick: (slot) => { chosen = slot; yes.disabled = !slot; } });
         box.querySelector("[data-move-no]").addEventListener("click", () => this.show());
         yes.addEventListener("click", async () => {
@@ -1436,8 +1541,10 @@
         const box = this.$("#retrieve");
         if (picked.size && box.hidden) {
           box.hidden = false;
-          addressBlock(this, this.$("#v-address"), { selectedId: addressId, purpose: "deliver", onChange: (id2) => { addressId = id2; } });
-          new SlotPicker(this, this.$("#v-slots"), { mode: "lave_collects", onPick: (s) => { slot = s; this.$("#v-book").disabled = !s; } });
+          let picker = null;
+          addressBlock(this, this.$("#v-address"), { selectedId: addressId, purpose: "deliver", onChange: (id2) => { addressId = id2; picker?.reload(); } });
+          picker = new SlotPicker(this, this.$("#v-slots"), { mode: "lave_collects", postcode: () => this.client.addresses.find((a) => a.id === addressId)?.postcode || "",
+            onPick: (s) => { slot = s; this.$("#v-book").disabled = !s; } });
         }
         if (!picked.size) box.hidden = true;
       });

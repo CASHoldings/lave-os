@@ -74,10 +74,13 @@ def available_slots(
     window_type: WindowType,
     mode: BookingMode,
     not_before: datetime | None = None,
+    postcode: str | None = None,
+    zoned: bool = False,
 ) -> list[Slot]:
     """Slots in [start_day, start_day + days) that a client may still book.
 
-    `not_before` lets the delivery picker hide slots earlier than the chosen collection.
+    `not_before` lets the delivery picker hide slots earlier than the chosen collection. `zoned` keeps a home
+    customer to their route days and their zone's hours (routes.py); with no postcode yet, any route day.
     """
     settings = get_settings()
     now = local_now()
@@ -102,6 +105,10 @@ def available_slots(
     blackouts = closed_days(db, start_day, end_day)  # bank holidays and days the founder has closed
     booked = _booked_counts(db, datetime.combine(start_day, datetime.min.time()), datetime.combine(end_day, datetime.min.time()))
 
+    from app.services import routes
+    route_cfg = routes.config(db) if zoned and mode == BookingMode.lave_collects else None
+    zone = routes.zone_for(route_cfg, postcode) if route_cfg else None
+
     slots: list[Slot] = []
     for offset in range(days):
         day = start_day + timedelta(days=offset)
@@ -110,6 +117,8 @@ def available_slots(
         for t in by_weekday.get(day.weekday(), []):
             starts = datetime.combine(day, t.start)
             if starts < earliest:
+                continue
+            if route_cfg and not routes.fits(route_cfg, zone, day, t.start):
                 continue
             remaining = t.capacity - booked.get((t.id, starts), 0)
             slots.append(Slot(t.id, day, starts, datetime.combine(day, t.end), t.window_type, t.mode, t.fee_pence, max(0, remaining)))

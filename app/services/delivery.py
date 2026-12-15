@@ -202,8 +202,15 @@ def closed_days(db: Session, start: date, end: date) -> set[date]:
     return founder | {d for d in bank_holidays(db) if start <= d < end}
 
 
-def earliest_return(db: Session, collected_by: datetime) -> datetime:
-    """T = collection window end + 48 hours. Return slots starting at or after T can be chosen (spec §4.1)."""
+def earliest_return(db: Session, collected_by: datetime, postcode: str | None = None) -> datetime:
+    """T = collection window end + 48 hours. Return slots starting at or after T can be chosen (spec §4.1).
+
+    With zones on and a postcode in a zone, returns come on the next route day instead, from the start of the zone's
+    hours (routes.py; Stanley, 15 Dec 2026: "Back on your next route day, usually 48 hours")."""
+    if postcode:
+        from app.services import routes
+        if nxt := routes.next_route_start(db, postcode, collected_by):
+            return nxt
     return collected_by + timedelta(hours=config(db)["turnaround_hours"])
 
 

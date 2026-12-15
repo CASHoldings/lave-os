@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (Address, Booking, BookingKind, BookingMode, BookingStatus, Client, Order, OrderStatus, SlotTemplate,
                         WindowType, AtelierLocation)
-from app.services import area, ateliers, delivery
+from app.services import area, ateliers, delivery, routes
 from app.services.slots import reserve_slot
 
 
@@ -45,7 +45,7 @@ DROPOFF_COLLECT = "Drop-off orders are collected from the atelier once they're r
 def place(db: Session, client: Client, *, address: Address | None, collection: tuple[int, date] | None = None,
           dropoff: tuple[int, date, int] | None = None, delivery_slot: tuple[int, date] | None = None,
           requested_items: list | None = None, estimate_pence: int | None = None, return_preference: str = "",
-          enforce_minimum: bool = True, **order_fields) -> Order:
+          enforce_minimum: bool = True, enforce_routes: bool = True, **order_fields) -> Order:
     """Create the order with its collection (or drop-off) and, if chosen, its return. Caller commits."""
     if bool(collection) == bool(dropoff):
         raise HTTPException(400, "Choose a collection time, or an atelier and day to drop off.")
@@ -73,8 +73,10 @@ def place(db: Session, client: Client, *, address: Address | None, collection: t
     db.flush()
 
     if collection:
-        _home_template(db, collection[0])
+        t = _home_template(db, collection[0])
         _in_zone(db, address, "collect")
+        if enforce_routes:  # staff booking by phone may pick any day
+            routes.check(db, address.postcode, t, collection[1])
         first = reserve_slot(db, template_id=collection[0], day=collection[1], client_id=client.id,
                              kind=BookingKind.collection, address_id=address.id, order_id=order.id)
     else:
@@ -92,14 +94,14 @@ def place(db: Session, client: Client, *, address: Address | None, collection: t
         db.flush()
 
     if delivery_slot:
-        book_return(db, order, delivery_slot, address, first_leg=first)
+        book_return(db, order, delivery_slot, address, first_leg=first, enforce_routes=enforce_routes)
     db.refresh(order)
     delivery.recompute(db, order)
     return order
 
 
 def book_return(db: Session, order: Order, slot: tuple[int, date], address: Address | None,
-                first_leg: Booking | None = None) -> Booking:
+                first_leg: Booking | None = None, enforce_routes: bool = True) -> Booking:
     """Book a return (delivery) for an order: 48 hours or more after collection, to an address in the area.
     The order keeps a single collection & delivery charge. Caller commits."""
     if order.status in (OrderStatus.delivered, OrderStatus.cancelled):
@@ -111,7 +113,9 @@ def book_return(db: Session, order: Order, slot: tuple[int, date], address: Addr
         raise HTTPException(409, DROPOFF_COLLECT)
     t = _home_template(db, slot[0])
     _in_zone(db, address, "deliver")
-    not_before = delivery.earliest_return(db, collected_by(db, first_leg))
+    if enforce_routes:
+        routes.check(db, address.postcode, t, slot[1])
+    not_before = delivery.earliest_return(db, collected_by(db, first_leg), address.postcode)
     if datetime.combine(slot[1], t.start) < not_before:
         raise HTTPException(409, f"Your items are ready from {when_text(not_before)}. Choose a return from then.")
     b = reserve_slot(db, template_id=slot[0], day=slot[1], client_id=order.client_id, kind=BookingKind.delivery,
@@ -127,7 +131,7 @@ def move_after(db: Session, b: Booking) -> datetime | None:
     if b.kind != BookingKind.delivery or not b.order:
         return None
     first = next((x for x in b.order.bookings if x.kind == BookingKind.collection and x.status != BookingStatus.cancelled), None)
-    return delivery.earliest_return(db, collected_by(db, first)) if first else None
+    return delivery.earliest_return(db, collected_by(db, first), b.address.postcode if b.address else None) if first else None
 
 
 def move(db: Session, b: Booking, slot: tuple[int, date], by: str = "client") -> Booking:
@@ -146,6 +150,8 @@ def move(db: Session, b: Booking, slot: tuple[int, date], by: str = "client") ->
     if t.window_type != b.window_type:
         raise HTTPException(409, "Choose a time in the same kind of window. To change between Saver and one-hour, "
                                  "call us and we'll help.")
+    if by == "client":
+        routes.check(db, b.address.postcode if b.address else None, t, slot[1])
     not_before = move_after(db, b)
     if not_before and datetime.combine(slot[1], t.start) < not_before:
         raise HTTPException(409, f"Your items are ready from {when_text(not_before)}. Choose a return from then.")
@@ -153,7 +159,7 @@ def move(db: Session, b: Booking, slot: tuple[int, date], by: str = "client") ->
     fresh = reserve_slot(db, template_id=slot[0], day=slot[1], client_id=b.client_id, kind=b.kind,
                          address_id=b.address_id, order_id=None, not_before=not_before)
     if b.kind == BookingKind.collection and b.order:
-        ready = delivery.earliest_return(db, fresh.ends_at)
+        ready = delivery.earliest_return(db, fresh.ends_at, b.address.postcode if b.address else None)
         clash = [r for r in b.order.bookings if r.kind == BookingKind.delivery and r.status == BookingStatus.scheduled
                  and r.starts_at < ready]
         if clash:
@@ -229,3 +235,11 @@ def when_text(t: datetime) -> str:
 
 def ready_from_text(t: datetime) -> str:
     return f"Your items are ready from {when_text(t)}. Choose any time from then."
+
+
+def ready_after(db: Session, collected: datetime, postcode: str | None = None) -> dict:
+    """{"earliest_return", "text"} for a collection: the next route day in the customer's zone, or 48 hours on."""
+    nxt = routes.next_route_start(db, postcode, collected) if postcode else None
+    ready = nxt or delivery.earliest_return(db, collected)
+    text = (f"Back on your next route day: {when_text(ready)} or later." if nxt else ready_from_text(ready))
+    return {"earliest_return": ready.isoformat(), "text": text}

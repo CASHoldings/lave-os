@@ -46,8 +46,8 @@ def guest_terms(lave_list: str | None = Cookie(default=None), db: Session = Depe
 
 
 @router.get("/earliest-return")
-def guest_earliest_return(collection_end: datetime, db: Session = Depends(get_db)):
-    return earliest_return_for(db, collection_end)
+def guest_earliest_return(collection_end: datetime, postcode: str | None = None, db: Session = Depends(get_db)):
+    return earliest_return_for(db, collection_end, postcode=postcode)
 
 
 @router.post("/start")
