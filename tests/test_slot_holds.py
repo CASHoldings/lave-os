@@ -75,4 +75,27 @@ def test_something_else_to_quote_is_on_the_price_list(api, db_session):
 
 def test_minimum_spend_is_40(api):
     from app.services import repository
-    assert repository.MINIMUM_DEFAULTS["home_minimum_pence"] == 4000
+    assert repository.MINIMUM_DEFAULTS["home_minimum_pence"] == 4500
+
+
+def test_price_faq_one_answer_for_minimum_and_free_delivery(api):
+    page = api.get("/atelier/prices/").text
+    assert "Is there a minimum order, and is delivery free?" in page
+    assert "Is collection and delivery free?" not in page
+    assert "every order that does gets free collection and delivery" in page  # £45 and £45
+
+
+def test_live_terms_and_price_boxes_follow_the_45_minimum(api, db_session):
+    from sqlalchemy import select
+    from app.models import PageContent
+    from app.services import content
+    with db_session() as db:
+        page = db.scalar(select(PageContent).where(PageContent.path == "/policies/terms/"))
+        page.body = (page.body.replace("must come to at least £45.", "must come to at least £29.95.")
+                     .replace("Our bundles can", "Our curated packs can"))
+        db.commit()
+        assert content.update_policies(db) == 2
+    terms = api.get("/policies/terms/").text
+    assert "at least £45." in terms and "curated packs" not in terms and "Last updated 15 December 2026" in terms
+    page = api.get("/atelier/prices/").text
+    assert "Minimum order £45, delivery free" in page and "packs of 5" not in page and "Orders under" not in page

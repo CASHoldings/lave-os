@@ -441,7 +441,7 @@ class ListSummary:
 # Minimum order: the items in a booking must come to at least the home-collection or drop-off minimum (Settings →
 # Collection & delivery). Quotes and measured items count at their "from" price. A booking with a curated pack has no
 # minimum. A booking with no list is topped up to the minimum at review if its counted items come to less.
-MINIMUM_DEFAULTS = {"home_minimum_pence": 4000, "dropoff_minimum_pence": 2000}
+MINIMUM_DEFAULTS = {"home_minimum_pence": 4500, "dropoff_minimum_pence": 2000}
 # Quick-add buttons offered when a list is under the minimum: (label, price-list item).
 QUICK_ADD = [("Shirt", "Shirt, non-member hung"), ("Trousers", "Trousers, standard"), ("T-shirt", "T-shirt, washable"),
              ("Knitwear", "Knitwear, light")]
@@ -535,7 +535,7 @@ def client_price(s: Service) -> dict:
     if s.sale_mode in ("per_m2", "per_kg"):
         return {"main": p, "prefix": "", "suffix": "per m²" if s.sale_mode == "per_m2" else "per kg", "note": "Measured at the atelier", "pack": None}
     if s.sale_mode == "pack":
-        return {"main": p, "prefix": "", "suffix": "each", "note": "Best value in packs of 5", "pack": p * 5}
+        return {"main": p, "prefix": "", "suffix": "each", "note": "Best value in sets of 5", "pack": p * 5}
     if s.sale_mode == "single_or_pack":
         return {"main": p, "prefix": "", "suffix": "", "note": "", "pack": p * 5}
     return {"main": p, "prefix": "", "suffix": "", "note": "", "pack": None}

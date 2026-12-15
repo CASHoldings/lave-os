@@ -311,7 +311,7 @@ def update_brand_wording(db: Session) -> int:
 # Legal pages, from app/site/data/policies/*.md. Added once; after that they're edited in /admin → Website → Pages.
 POLICIES_DIR = Path(__file__).resolve().parent.parent / "site" / "data" / "policies"
 POLICIES_UPDATED = "27 October 2026"
-POLICY_DATES = {"terms": "28 October 2026", "privacy": "1 November 2026"}  # pages changed since they first went live
+POLICY_DATES = {"terms": "15 December 2026", "privacy": "1 November 2026"}  # pages changed since they first went live
 POLICIES = [
     ("/policies/", "index", "Policies", "Our terms, and how we look after your pieces, your money and your information."),
     ("/policies/terms/", "terms", "Terms & conditions",
@@ -399,6 +399,15 @@ POLICY_CHANGES = [
      "which only you and our team can see); the LAVE Experiences you reserve, and any note you add to a reservation "
      "(such as a dietary need); your care preferences and notes,",
      "12 November 2026"),
+    # Minimum order £45, the same as free Saver delivery; packs are now Bundles (Stanley, 14-15 Dec 2026).
+    ("/policies/terms/", "must come to at least £29.95.", "must come to at least £45.", "15 December 2026"),
+    ("/policies/terms/", "must come to at least £40.", "must come to at least £45.", "15 December 2026"),
+    ("/policies/terms/", "Our curated packs can always be booked on their own.",
+     "Our bundles can always be booked on their own.", "15 December 2026"),
+    ("/policies/terms/", "we've counted them, we charge the minimum.\n",
+     "we've counted them, we charge the minimum, and Saver collection and delivery stays free.\n", "15 December 2026"),
+    ("/policies/terms/", "Saver collection and delivery is free on orders of £45 or more, otherwise £4.95.",
+     "Saver collection and delivery is free on every home collection that meets the £45 minimum.", "15 December 2026"),
 ]
 
 
