@@ -294,7 +294,7 @@ def receipt(db: Session, order: Order) -> bool:
     if order.missed_visits_pence:
         items.append(("Missed visit", _pounds(order.missed_visits_pence)))
     from app.services import delivery
-    items.append(("Collection and delivery", _pounds(order.fees_pence) if order.fees_pence else delivery.charge_text(order)))
+    items.append(("Collection and delivery", delivery.charge_text(order)))
     if order.discount_pence:
         items.append(("Discount", "−" + _pounds(order.discount_pence)))
     items.append(("Total", _pounds(order.total_pence)))

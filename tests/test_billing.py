@@ -42,7 +42,7 @@ class FakeStripe:
 
 @pytest.fixture(autouse=True)
 def _old_minimum(monkeypatch):
-    """These tests were written for a £29.95 minimum; the default is now £45 (test_slot_holds checks it)."""
+    """These tests were written for a £29.95 minimum; the default is now £40 (test_slot_holds checks it)."""
     from app.services import repository as _repo
     monkeypatch.setitem(_repo.MINIMUM_DEFAULTS, "home_minimum_pence", 2995)
 

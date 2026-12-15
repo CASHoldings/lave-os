@@ -6,7 +6,8 @@
 - Membership is read when the booking is placed and kept on the order (Order.delivery_basis).
 - Returns open 48 hours after the collection window ends, on operating days only (Monday–Saturday, not bank holidays
   or days the founder closes). Atelier drop-offs count as collected at the end of the next Saver window.
-- Minimum order (items): £45 for a home collection, the same as the free-delivery threshold (Stanley, 14 Dec 2026), £20 for an atelier drop-off (repository.py, "Minimum order").
+- Minimum order (items): £40 for a home collection, with £4.95 Saver under £45 (Stanley, 15 Dec 2026: earns more per
+  order than a £45 minimum, since the fee keeps all of it and extra cleaning only 55%), £20 for an atelier drop-off (repository.py, "Minimum order").
 - Every amount here is editable in /admin → Settings → Collection & delivery, without a deploy.
 """
 import json
@@ -111,9 +112,10 @@ def missed_visit_charge(db: Session, order: Order, b: Booking) -> int:
 
 
 def charge_text(order: Order) -> str:
-    """For emails and summaries: Free | Included with your membership | £4.95 | £6.95."""
+    """For emails and summaries: Free | Included with your membership | "£4.95, one charge for both collection and
+    return" (Stanley, 15 Dec 2026: wherever the fee shows, say it covers both legs)."""
     if order.fees_pence:
-        return pounds(order.fees_pence)
+        return f"{pounds(order.fees_pence)}, one charge for both collection and return"
     return "Included with your membership" if (order.delivery_basis or {}).get("level") else "Free"
 
 
@@ -148,8 +150,8 @@ def settle(db: Session, order: Order) -> str | None:
     if not basis or basis.get("manual"):
         return None
     before = order.fees_pence
-    # A minimum-order top-up counts too: anyone paying the minimum has paid for the order, and with the minimum and
-    # the free-delivery threshold both at £45 (Stanley, 14 Dec 2026) every collected order then travels free.
+    # A minimum-order top-up counts too: anyone paying the minimum has paid for that much. (With the minimum at £40,
+    # under the £45 threshold, a topped-up order still pays the £4.95 Saver charge.)
     counted = order.items_total_pence + order.minimum_top_up_pence
     after = recompute(db, order, counted)
     if after == before:

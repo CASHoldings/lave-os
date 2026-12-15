@@ -424,7 +424,7 @@
         </div>
         <p class="center muted">${this.windowType === "hour"
           ? "Perfect if you need us within a one-hour window. On the day, we'll text you when the driver is close."
-          : this.priced ? "A wider three-hour window, free from £45. We'll text you when the driver is close."
+          : this.priced ? "A wider three-hour window, free from £45, otherwise £4.95 for collection and return together. We'll text you when the driver is close."
             : "A wider three-hour window. We'll text you when the driver is close."}</p>` : "";
 
       const visibleDays = days.filter((d) => d <= horizon);
@@ -685,7 +685,7 @@
 
     get collected() { return this.state.mode === "atelier" ? !!this.state.dropoff?.day : !!this.state.collection; }
 
-    /* Checkout opens once services reach the minimum (Stanley, 14 Dec 2026: £45, same as free delivery). Wardrobe pieces sent again count
+    /* Checkout opens once services reach the minimum (Stanley, 15 Dec 2026: £40; Saver free from £45). Wardrobe pieces sent again count
        on the server. */
     checkoutShort() {
       const m = this.terms.minimum || {};
@@ -1019,7 +1019,7 @@
 
     chargeText() {
       const fee = this.chargePence();
-      return fee ? money(fee) : this.terms.level ? "Included with your membership" : "Free";
+      return fee ? `${money(fee)}, one charge for both collection and return` : this.terms.level ? "Included with your membership" : "Free";
     }
 
     /* Paid at booking, in one payment: fixed-price items and the collection & delivery charge, less any LAVE account
@@ -1147,7 +1147,7 @@
             <dt>Bag labels</dt><dd>${coll.bag_codes.map(esc).join(", ")}</dd>`
             : `<dt>Collection</dt><dd>${esc(when(coll))}</dd>`}
           <dt>Return</dt><dd>${del ? esc(when(del)) : order.return_preference === "together" ? "Together, once everything is ready" : "To arrange from your account"}</dd>
-          <dt>Collection and delivery</dt><dd>${order.fees_pence ? money(order.fees_pence) : this.terms.level ? "Included with your membership" : "Free"}</dd>
+          <dt>Collection and delivery</dt><dd>${order.fees_pence ? `${money(order.fees_pence)} <span class="muted small">covers collection and return</span>` : this.terms.level ? "Included with your membership" : "Free"}</dd>
           ${order.paid_pence ? `<dt>Paid now</dt><dd>${money(order.paid_pence)}</dd>` : ""}
           ${order.credit_used_pence ? `<dt>Account credit used</dt><dd>${money(order.credit_used_pence)}</dd>` : ""}
         </dl>
@@ -1237,7 +1237,7 @@
           <tfoot>
             ${o.minimum_top_up_pence ? `<tr><td colspan="4">Minimum order ${money(o.minimum_pence)} <span class="muted small">your items came to less</span></td><td class="num">${money(o.minimum_top_up_pence)}</td></tr>` : ""}
             ${o.missed_visits_pence ? `<tr><td colspan="4">Missed visit <span class="muted small">see our terms, section 10</span></td><td class="num">${money(o.missed_visits_pence)}</td></tr>` : ""}
-            ${o.fees_pence ? `<tr><td colspan="4">Collection and delivery</td><td class="num">${money(o.fees_pence)}</td></tr>` : ""}
+            ${o.fees_pence ? `<tr><td colspan="4">Collection and delivery <span class="muted small">collection and return, one charge</span></td><td class="num">${money(o.fees_pence)}</td></tr>` : ""}
             ${o.discount_pence ? `<tr><td colspan="4">Discount</td><td class="num">−${money(o.discount_pence)}</td></tr>` : ""}
             <tr><td colspan="4"><strong>Total</strong> <span class="muted small">${o.payment_status === "paid" ? "Settled" : o.payment_status === "waived" ? "No charge" : "Settled once our atelier has checked everything"}</span></td><td class="num"><strong>${money(o.total_pence)}</strong></td></tr>
             ${o.paid_pence ? `<tr><td colspan="4">Paid by card</td><td class="num">${money(o.paid_pence)}</td></tr>` : ""}

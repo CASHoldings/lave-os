@@ -399,15 +399,16 @@ POLICY_CHANGES = [
      "which only you and our team can see); the LAVE Experiences you reserve, and any note you add to a reservation "
      "(such as a dietary need); your care preferences and notes,",
      "12 November 2026"),
-    # Minimum order £45, the same as free Saver delivery; packs are now Bundles (Stanley, 14-15 Dec 2026).
-    ("/policies/terms/", "must come to at least £29.95.", "must come to at least £45.", "15 December 2026"),
-    ("/policies/terms/", "must come to at least £40.", "must come to at least £45.", "15 December 2026"),
+    # Minimum order £40, with Saver free from £45 and £4.95 under (Stanley, 15 Dec 2026; a £45 minimum was live for a
+    # few hours on 15 Dec and these swaps bring its wording back). Packs are now Bundles (Stanley, 14-15 Dec 2026).
+    ("/policies/terms/", "must come to at least £29.95.", "must come to at least £40.", "15 December 2026"),
+    ("/policies/terms/", "must come to at least £45.", "must come to at least £40.", "15 December 2026"),
     ("/policies/terms/", "Our curated packs can always be booked on their own.",
      "Our bundles can always be booked on their own.", "15 December 2026"),
-    ("/policies/terms/", "we've counted them, we charge the minimum.\n",
-     "we've counted them, we charge the minimum, and Saver collection and delivery stays free.\n", "15 December 2026"),
-    ("/policies/terms/", "Saver collection and delivery is free on orders of £45 or more, otherwise £4.95.",
-     "Saver collection and delivery is free on every home collection that meets the £45 minimum.", "15 December 2026"),
+    ("/policies/terms/", "we charge the minimum, and Saver collection and delivery stays free.\n",
+     "we charge the minimum.\n", "15 December 2026"),
+    ("/policies/terms/", "Saver collection and delivery is free on every home collection that meets the £45 minimum.",
+     "Saver collection and delivery is free on orders of £45 or more, otherwise £4.95.", "15 December 2026"),
 ]
 
 
