@@ -241,3 +241,37 @@ def quote_answer(token: str, request: Request, decision: str = Form(...), reason
     else:
         raise HTTPException(400, "Choose approve or decline.")
     return RedirectResponse(f"/quote/{token}/?done={decision}", status_code=303)
+
+
+# A member's usual collection: "Bag ready? Yes / Skip" by link (services/standing.py)
+
+@router.get("/usual-collection/{token}/", response_class=HTMLResponse)
+def usual_collection_page(token: str, request: Request, answer: str = "", db: Session = Depends(get_db)):
+    """Shows the collection. "Yes" from the email is recorded straight away (harmless if a mail scanner opens it);
+    skipping always needs the button on this page."""
+    from app.services import notices, standing
+    try:
+        b = standing.booking_for(db, token)
+    except HTTPException as e:
+        return render(request, "site/usual_collection.html", error=e.detail, crumb="Your usual collection", noindex=True)
+    error = ""
+    if answer == "yes" and b.status.value == "scheduled" and not b.member_reply:
+        try:
+            standing.answer(db, b, "yes")
+            db.commit()
+        except HTTPException as e:
+            error = e.detail
+    return render(request, "site/usual_collection.html", b=b, when=notices.when(b), token=token, error=error,
+                  ask_skip=answer == "skip", answer_by=standing.answer_by(b), crumb="Your usual collection", noindex=True)
+
+
+@router.post("/usual-collection/{token}/")
+def usual_collection_answer(token: str, request: Request, reply: str = Form(...), db: Session = Depends(get_db)):
+    from app.services import accounts, standing
+    ip = request.client.host if request.client else "?"
+    if not accounts.allow(f"usual-answer:{ip}", limit=30, window_seconds=60 * 60):
+        raise HTTPException(429, "Too many tries from this connection. Try again in an hour.")
+    b = standing.booking_for(db, token)
+    standing.answer(db, b, reply)
+    db.commit()
+    return RedirectResponse(f"/usual-collection/{token}/", status_code=303)

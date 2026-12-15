@@ -392,6 +392,24 @@ def _reminder(b: Booking) -> None:
     ])
 
 
+def standing_ask(b: Booking, link: str) -> None:
+    """A member's usual collection tomorrow: "Bag ready? Yes / Skip", by 6pm today (services/standing.py). No reply
+    means we come as planned."""
+    from app.services import sms
+    c = b.client
+    slot_text = when(b)
+    if c.email:
+        letters.send(c.email, "Your LAVE collection tomorrow: bag ready?", c.first_name, [
+            f"We're collecting your usual LAVE bag tomorrow: {slot_text}.",
+            letters.Button("Yes, my bag will be ready", link + "?answer=yes"),
+            letters.Button("Skip this week", link + "?answer=skip"),
+            "Let us know by 6pm today. If we don't hear from you, we'll come as planned.",
+        ])
+    if c.phone:
+        sms.send(c.phone, f"LAVE: collecting your usual bag tomorrow, {slot_text}. Bag ready? No need to reply. "
+                          f"To skip this week, by 6pm today: {link}")
+
+
 def send_reminders(db: Session, now: datetime | None = None) -> int:
     """From 5pm, remind clients about tomorrow's visits, once each. Returns how many were sent."""
     now = now or local_now()
@@ -438,6 +456,8 @@ def reminder_loop() -> None:
             with SessionLocal() as db:
                 if sent := send_reminders(db):
                     log.info("Sent %d booking reminders", sent)
+                from app.services import standing
+                standing.run(db)  # members' usual collections booked ahead, and "bag ready?" the day before
                 from app.services import billing
                 billing.sweep_unfinished(db)  # bookings whose card check was abandoned release their slots
                 send_receipts(db)  # orders settled by a card payment confirmed after the review
