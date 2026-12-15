@@ -843,9 +843,13 @@
       catch (ex) { toast(ex.message, true); }
     });
     const showAll = params.get("unconfirmed") === "1";
-    const qs = new URLSearchParams({ ...(q ? { q } : {}), ...(showAll ? { unconfirmed: "true" } : {}) });
-    const [rows, unconf] = await Promise.all([api("GET", "/api/staff/clients?" + qs), api("GET", "/api/staff/clients/unconfirmed")]);
-    if (unconf.count) {
+    const archived = params.get("deleted") === "1";
+    const qs = new URLSearchParams({ ...(q ? { q } : {}), ...(showAll ? { unconfirmed: "true" } : {}), ...(archived ? { deleted: "true" } : {}) });
+    const [rows, unconf, gone] = await Promise.all([api("GET", "/api/staff/clients?" + qs), api("GET", "/api/staff/clients/unconfirmed"), api("GET", "/api/staff/clients/deleted")]);
+    if (archived) {
+      c.querySelector("#list").insertAdjacentHTML("beforebegin", `<p class="notice small">Archive: clients who were deleted. Their names and contact details are gone; their past orders stay for the books. <a href="#/clients">Back to clients</a></p>`);
+    }
+    if (unconf.count && !archived) {
       c.querySelector("#list").insertAdjacentHTML("beforebegin", `<p class="notice small">${unconf.count} website sign-up${unconf.count === 1 ? "" : "s"} never confirmed their email ${showAll ? "are shown below" : "are hidden"}. Most are bots using other people's addresses, but a real client may be waiting because our email went to junk: open them to send a new link.
         <a href="#/clients?${showAll ? "" : "unconfirmed=1"}">${showAll ? "Hide them" : "Show them"}</a>${me.role === "admin" ? ` · <button class="link small" id="purge">Remove those older than 2 days</button>` : ""}</p>`);
       c.querySelector("#purge")?.addEventListener("click", (e) => {
@@ -860,7 +864,10 @@
       <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Membership</th><th>Card</th><th>Joined</th></tr></thead>
       <tbody>${rows.map((x) => `<tr class="click" data-href="#/clients/${x.id}"><td><strong>${esc(x.full_name)}</strong>${x.deletion_requested_at && !x.deleted_at ? ' <span class="pill warn">Asked to delete</span>' : ""}${x.unconfirmed ? ' <span class="pill warn">Not confirmed</span>' : ""}</td><td>${esc(x.email)}</td><td>${esc(x.phone)}</td>
         <td>${x.membership ? pill(x.membership.status === "active" ? x.membership.plan_name : x.membership.status) : "–"}</td><td>${x.has_card_on_file ? "On file" : "–"}</td>
-        <td class="small muted">${D.format(parse(x.created_at))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">No clients found.</p>`;
+        <td class="small muted">${D.format(parse(x.created_at))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">${archived ? "No deleted clients." : "No clients found."}</p>`;
+    if (gone.count && !archived) {
+      c.querySelector("#list").insertAdjacentHTML("afterend", `<p class="small muted">${gone.count} deleted client${gone.count === 1 ? " is" : "s are"} archived. <a href="#/clients?deleted=1">View archive</a></p>`);
+    }
     c.querySelectorAll("tr[data-href]").forEach((tr) => tr.addEventListener("click", () => { location.hash = tr.dataset.href; }));
   }
 

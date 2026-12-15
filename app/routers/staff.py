@@ -744,9 +744,22 @@ def resend_confirmation(client_id: int, staff: StaffUser = Depends(ops), db: Ses
     return {"sent_to": c.email}
 
 
+@router.get("/clients/deleted")
+def deleted_clients(staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    """How many clients were deleted (anonymised). They're archived: hidden from the clients list unless asked for."""
+    return {"count": db.scalar(select(func.count()).select_from(Client).where(Client.deleted_at.is_not(None))) or 0}
+
+
 @router.get("/clients")
-def list_clients(q: str | None = None, unconfirmed: bool = False, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
-    query = select(Client) if unconfirmed else select(Client).where(~_unconfirmed())
+def list_clients(q: str | None = None, unconfirmed: bool = False, deleted: bool = False,
+                 staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    """Existing clients, newest first. Deleted clients are archived: `deleted=true` lists only them instead."""
+    if deleted:
+        query = select(Client).where(Client.deleted_at.is_not(None))
+    else:
+        query = select(Client).where(Client.deleted_at.is_(None))
+        if not unconfirmed:
+            query = query.where(~_unconfirmed())
     if q:
         like = f"%{q.strip()}%"
         query = query.where(or_(Client.email.ilike(like), Client.first_name.ilike(like), Client.last_name.ilike(like),
