@@ -535,7 +535,7 @@ def client_price(s: Service) -> dict:
     if s.sale_mode in ("per_m2", "per_kg"):
         return {"main": p, "prefix": "", "suffix": "per m²" if s.sale_mode == "per_m2" else "per kg", "note": "Measured at the atelier", "pack": None}
     if s.sale_mode == "pack":
-        return {"main": p, "prefix": "", "suffix": "each", "note": "Best value in packs of 5", "pack": p * 5}
+        return {"main": p, "prefix": "", "suffix": "each", "note": "Best value in sets of 5", "pack": p * 5}
     if s.sale_mode == "single_or_pack":
         return {"main": p, "prefix": "", "suffix": "", "note": "", "pack": p * 5}
     return {"main": p, "prefix": "", "suffix": "", "note": "", "pack": None}

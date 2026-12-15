@@ -58,7 +58,7 @@ def test_figures_match_the_sheet(db_session):
 
 def test_price_list_shows_prices_but_never_costs(api):
     page = api.get("/atelier/prices/").text
-    for text in ["Shirt, non-member hung", "£5.99", "5 for £29.95", "Best value in packs of 5", "Leather jacket", "from</span> £109.99",
+    for text in ["Shirt, non-member hung", "£5.99", "5 for £29.95", "Best value in sets of 5", "Leather jacket", "from</span> £109.99",
                  "Quoted after inspection", "per m²", "Bundles", "Shirts &amp; tops", "Pressing only", "Bathroom", "Intimates", "Free Saver collection and delivery on orders from £45"]:
         assert text in page, text
     for secret in ["American Standard", "SoFresh", "Market reference", "Margin", "American basis", "£1.40"]:

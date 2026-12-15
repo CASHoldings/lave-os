@@ -34,8 +34,13 @@
 </section>
 
 <ul class="price-notes" aria-label="How pricing works">
-  <li><strong>Minimum order {{ terms.home_minimum }}</strong>For a home collection, your items come to {{ terms.home_minimum }} or more ({{ terms.dropoff_minimum }} for members dropping off at a LAVE atelier). Everyday staples are best value in packs of 5. Bundles can always be booked on their own.</li>
-  <li><strong>Collection and delivery</strong>Free Saver collection and delivery on orders from {{ terms.threshold }}, in a 3-hour window. Orders under {{ terms.threshold }}: {{ terms.under }}. Prefer a one-hour window? {{ terms.hour }}. Members: Saver always included. One-hour {{ terms.essence_hour }} for Essence, included for Elevate and Éclat.</li>
+  {# Minimum and delivery in one box, like the FAQ (Stanley, 15 Dec 2026). #}
+  {% if terms.home_minimum == terms.threshold %}
+  <li><strong>Minimum order {{ terms.home_minimum }}, delivery free</strong>For a home collection, your items come to {{ terms.home_minimum }} or more, and collection and delivery in a 3-hour Saver window is then free. Prefer a one-hour window? {{ terms.hour }}. Members dropping off at a LAVE atelier need {{ terms.dropoff_minimum }}, and one-hour is {{ terms.essence_hour }} for Essence, included for Elevate and Éclat.</li>
+  {% else %}
+  <li><strong>Minimum order {{ terms.home_minimum }}</strong>For a home collection, your items come to {{ terms.home_minimum }} or more ({{ terms.dropoff_minimum }} for members dropping off at a LAVE atelier). Free Saver collection and delivery on orders from {{ terms.threshold }}, in a 3-hour window; {{ terms.under }} under that. Prefer a one-hour window? {{ terms.hour }}. One-hour {{ terms.essence_hour }} for Essence members, included for Elevate and Éclat.</li>
+  {% endif %}
+  <li><strong>Bundles</strong>Everyday staples are best value in sets of 5. Bundles group pieces you send together at one price, and can always be booked on their own.</li>
   <li><strong>Quoted with care</strong>Specialist pieces show a "from" price. We quote after inspection, and nothing is charged until you approve.</li>
 </ul>
 
