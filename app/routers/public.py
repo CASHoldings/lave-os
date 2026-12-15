@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import timedelta, date, datetime
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
 from sqlalchemy import select
@@ -13,7 +13,7 @@ from app.site import store
 from app.schemas import AreaWaitlistIn, SlotChoice, WpExchange
 from pydantic import BaseModel
 from app.services import payments
-from app.services import routes
+from app.services import delivery, routes
 from app.services.slots import available_slots
 
 router = APIRouter(prefix="/api", tags=["public"])
@@ -31,6 +31,8 @@ def config(db: Session = Depends(get_db)):
         "wp_login_url": s.wp_login_url,
         "booking_horizon_days": s.booking_horizon_days,
         "routes_on": routes.config(db)["enabled"],
+        "hold_minutes": delivery.config(db)["hold_minutes"],
+        "hold_extra_minutes": delivery.config(db)["hold_extra_minutes"],
         "start_now_membership": START_NOW_MEMBERSHIP,
         "plans": [
             {"code": p["code"], "name": p["name"], "tier": p["tier"], "tagline": p["tagline"],
@@ -58,12 +60,24 @@ def slots(
     after: datetime | None = None,
     postcode: str | None = None,
     any_day: bool = False,
+    leg: str = "",
     db: Session = Depends(get_db),
 ):
     """Open windows. Customers see only their route days and their zone's hours (routes.py); staff booking by phone
-    can ask for any day (any_day), and the booking itself is still checked."""
-    return [ser.slot(s) for s in available_slots(db, start, days, window, mode, not_before=after, postcode=postcode,
-                                                 zoned=not any_day)]
+    can ask for any day (any_day), and the booking itself is still checked. Each slot says whether its day is
+    confirmed or provisional; for a collection (leg=collection), days that missed their cut-off are left out."""
+    found = available_slots(db, start, days, window, mode, not_before=after, postcode=postcode, zoned=not any_day)
+    cfg = routes.config(db)
+    if not cfg["enabled"] or not found:
+        return [ser.slot(s) for s in found]
+    board = routes.day_board(db, start, start + timedelta(days=days + 1), cfg)
+    out = []
+    for s in found:
+        info = board.get(s.day)
+        if info and leg == "collection" and not info["open"] and not any_day:
+            continue
+        out.append({**ser.slot(s), "route_day": info and {**info, "min_orders": cfg["min_orders"]}})
+    return out
 
 
 @router.get("/route")
@@ -86,7 +100,8 @@ def _hold_out(rows) -> dict:
 @router.post("/hold")
 def hold_slot(body: HoldIn, request: Request, response: Response, lave_hold: str | None = Cookie(default=None),
               db: Session = Depends(get_db)):
-    """Keep the chosen collection (and return) slot for an hour while the customer shops (Stanley, 14 Dec 2026)."""
+    """Keep the chosen collection (and return) slot while the customer shops (Stanley, 14 Dec 2026; 30 minutes from
+    15 Dec, set in Admin)."""
     from app.services import accounts
     from app.services import slots as slot_svc
     ip = request.client.host if request.client else "?"
@@ -95,12 +110,29 @@ def hold_slot(body: HoldIn, request: Request, response: Response, lave_hold: str
     token, rows = slot_svc.hold(db, lave_hold, (body.collection.template_id, body.collection.day),
                                 (body.delivery.template_id, body.delivery.day) if body.delivery else None)
     db.commit()
+    _hold_cookies(response, token, rows)
+    return _hold_out(rows)
+
+
+def _hold_cookies(response: Response, token: str, rows) -> None:
+    from app.services import slots as slot_svc
+    from app.services.clock import local_now
     s = get_settings()
+    left = max(60, int((rows[0].expires_at - local_now()).total_seconds()))
     response.set_cookie(slot_svc.HOLD_COOKIE, token, httponly=True, samesite="lax", secure=s.site_url.startswith("https"),
-                        max_age=slot_svc.HOLD_MINUTES * 60, path="/")
+                        max_age=left, path="/")
     # Readable by the page, so every page can show "Collection reserved until …" (static/site/site.js).
     response.set_cookie("lave_held", rows[0].expires_at.strftime("%H:%M"), samesite="lax", secure=s.site_url.startswith("https"),
-                        max_age=slot_svc.HOLD_MINUTES * 60, path="/")
+                        max_age=left, path="/")
+
+
+@router.post("/hold/extend")
+def extend_hold(response: Response, lave_hold: str | None = Cookie(default=None), db: Session = Depends(get_db)):
+    """"Need more time? +15 minutes" (Stanley, 15 Dec 2026)."""
+    from app.services import slots as slot_svc
+    rows = slot_svc.extend(db, lave_hold)
+    db.commit()
+    _hold_cookies(response, lave_hold, rows)
     return _hold_out(rows)
 
 

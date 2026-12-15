@@ -1828,8 +1828,12 @@ def put_delivery_settings(body: dict, staff: StaffUser = Depends(admin_only), db
 def get_routes(staff: StaffUser = anyone, db: Session = Depends(get_db)):
     from app.services import routes
     cfg = routes.config(db)
+    today = local_now().date()
+    board = routes.day_board(db, today, today + timedelta(days=21), cfg)
+    route_days = set(routes.days_for(cfg, None))
     return {**cfg, "coverage": routes.coverage(db),
-            "zone_text": {z["code"]: routes.describe(cfg, z)["text"] for z in cfg["zones"]}}
+            "zone_text": {z["code"]: routes.describe(cfg, z)["text"] for z in cfg["zones"]},
+            "board": [{"day": d.isoformat(), **info} for d, info in board.items() if d.weekday() in route_days]}
 
 
 @router.put("/routes")

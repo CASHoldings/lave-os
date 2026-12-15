@@ -37,6 +37,10 @@ DEFAULTS = {
     # Price-list categories outside the 48-hour promise (as well as anything sold as a quote).
     "confirmed_categories": ["Alterations", "Repairs", "Curtains & blinds", "Rugs"],
     "dropoff_enabled": True,
+    # A chosen collection is kept while the customer shops (Stanley, 15 Dec 2026: 30 minutes, with a "Need more time?
+    # +15 minutes" button; tighten once days start filling).
+    "hold_minutes": 30,
+    "hold_extra_minutes": 15,
 }
 LONGER_NOTE = "Some items in your order need longer. We'll confirm their return date after we've inspected them."
 ONE_CHARGE_NOTE = "One charge covers both collection and return."
@@ -135,7 +139,8 @@ def recompute(db: Session, order: Order, order_value_pence: int | None = None) -
     one_hour = any(is_one_hour(b) for b in _legs(order))
     # An atelier drop-off never carries a collection or delivery charge (Stanley, 15 Dec 2026).
     dropoff = any(b.kind == BookingKind.collection and b.atelier_id for b in _legs(order))
-    fee = 0 if dropoff else charge(config(db), basis.get("level"), value, one_hour)
+    # A quiet-day surcharge, if Admin set one, rides on the same single charge (routes.py).
+    fee = 0 if dropoff else charge(config(db), basis.get("level"), value, one_hour) + int(basis.get("quiet_pence", 0))
     for b in order.bookings:
         b.fee_pence = 0  # the charge lives on the order, once
     basis.update(value_pence=value, one_hour=one_hour, charge_pence=fee)

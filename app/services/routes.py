@@ -9,6 +9,11 @@ Plan agreed with Stanley on 15 Dec 2026 (launch route and collection plan):
 - Returns go on the next route day ("Back on your next route day, usually 48 hours").
 - Once a zone regularly passes about 16 orders a day it gets its own day pair: give it its own days here.
 
+Provisional days (agreed 15 Dec 2026): a route day only runs with 8 or more booked collections. Until it has them it's
+"provisional", and customers see that when they book. It must reach them by the cut-off (6pm two days before);
+after that, an unconfirmed day isn't offered for new collections (Admin can still run it anyway). Busy days show
+"Popular", and a quiet day can carry a small surcharge (off unless set).
+
 A window belongs to a zone when it starts inside the zone's block. Everything is editable in Admin → Settings → Zones
 & route days, without a deploy. With zones off, every slot template is bookable as before.
 """
@@ -31,6 +36,13 @@ WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturd
 DEFAULTS = {
     "enabled": False,       # switched on for the live site by migration 0011 (tests and fresh installs start off)
     "days": [1, 3, 5],      # Tuesday, Thursday, Saturday (0 = Monday)
+    "min_orders": 8,            # collections a route day needs to run
+    "confirm_days_before": 2,   # ...by this many days before
+    "confirm_time": "18:00",    # ...at this time
+    "popular_at": 12,           # "Popular" from this many collections
+    "quiet_below": 4,           # a quiet day has fewer than this many
+    "quiet_surcharge_pence": 0, # extra charge for a collection on a quiet, still-provisional day (0: off)
+    "run_anyway": [],           # ISO dates Admin has confirmed whatever the count
     "zones": [
         {"code": "A", "name": "Nine Elms & Battersea Park",
          "area": "Battersea Power Station, Embassy Gardens, Queenstown and the riverside towers",
@@ -55,6 +67,8 @@ def config(db: Session) -> dict:
     saved = json.loads(row.value) if row and row.value else {}
     cfg = {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
     cfg["days"] = sorted({int(d) for d in cfg["days"]})
+    for k in ("min_orders", "confirm_days_before", "popular_at", "quiet_below", "quiet_surcharge_pence"):
+        cfg[k] = int(cfg[k])
     cfg["zones"] = [{**{"area": "", "days": []}, **z} for z in cfg["zones"]]
     return cfg
 
@@ -90,6 +104,17 @@ def save_config(db: Session, body: dict) -> dict:
         if not days:
             raise HTTPException(400, "Choose at least one route day.")
         cfg["days"] = days
+    for k in ("min_orders", "confirm_days_before", "popular_at", "quiet_below", "quiet_surcharge_pence"):
+        if k in body:
+            if int(body[k]) < 0:
+                raise HTTPException(400, "Numbers here can't be negative.")
+            cfg[k] = int(body[k])
+    if "confirm_time" in body:
+        if not TIME.match(str(body["confirm_time"])):
+            raise HTTPException(400, "Give the cut-off time like 18:00.")
+        cfg["confirm_time"] = str(body["confirm_time"])
+    if "run_anyway" in body:
+        cfg["run_anyway"] = sorted({date.fromisoformat(str(d)).isoformat() for d in body["run_anyway"]})
     if "zones" in body:
         zones = [_clean_zone(z) for z in body["zones"]]
         codes = Counter(z["code"] for z in zones)
@@ -215,3 +240,52 @@ def coverage(db: Session) -> dict:
     return {"sectors": sectors, "postcodes_by_zone": dict(totals),
             "unassigned": [r["sector"] for r in sectors if not r["zone"]],
             "outside_area": sorted(s for s in zone_of if s not in counts)}
+
+
+# Provisional days: does a route day have enough collections to run?
+
+def cutoff(cfg: dict, day: date) -> datetime:
+    return datetime.combine(day - timedelta(days=cfg["confirm_days_before"]), _t(cfg["confirm_time"]))
+
+
+def collections_by_day(db: Session, start: date, end: date) -> dict[date, int]:
+    """Home collections booked per day in [start, end), every zone together (the 8-order rule is per day at launch)."""
+    from app.models import Booking, BookingKind, BookingMode, BookingStatus
+    rows = db.execute(select(Booking.starts_at).where(
+        Booking.kind == BookingKind.collection, Booking.mode == BookingMode.lave_collects,
+        Booking.status != BookingStatus.cancelled,
+        Booking.starts_at >= datetime.combine(start, time()), Booking.starts_at < datetime.combine(end, time()))).scalars()
+    return dict(Counter(t.date() for t in rows))
+
+
+def day_board(db: Session, start: date, end: date, cfg: dict | None = None) -> dict[date, dict]:
+    """For each day in [start, end): {"orders", "status", "popular", "quiet", "surcharge_pence", "confirm_by", "open"}.
+    status is confirmed (enough collections, or Admin runs it anyway), provisional (still before its cut-off) or
+    short (past its cut-off without enough: closed to new collections)."""
+    from app.services.clock import local_now
+    cfg = cfg or config(db)
+    counts = collections_by_day(db, start, end)
+    now = local_now()
+    out = {}
+    d = start
+    while d < end:
+        n = counts.get(d, 0)
+        by = cutoff(cfg, d)
+        confirmed = n >= cfg["min_orders"] or d.isoformat() in cfg["run_anyway"]
+        status = "confirmed" if confirmed else "provisional" if now < by else "short"
+        quiet = status == "provisional" and n < cfg["quiet_below"]
+        out[d] = {"orders": n, "status": status, "popular": n >= cfg["popular_at"], "quiet": quiet,
+                  "surcharge_pence": cfg["quiet_surcharge_pence"] if quiet else 0,
+                  "confirm_by": by.isoformat(), "open": status != "short"}
+        d += timedelta(days=1)
+    return out
+
+
+def check_day_open(db: Session, day: date) -> dict:
+    """Refuse a new collection on a day that missed its cut-off without enough bookings. Returns the day's board."""
+    cfg = config(db)
+    info = day_board(db, day, day + timedelta(days=1), cfg)[day]
+    if cfg["enabled"] and not info["open"]:
+        raise HTTPException(409, f"{day:%A} {day.day} {day:%B} isn't running: it didn't reach {cfg['min_orders']} "
+                                 "bookings in time. Choose another route day.")
+    return info

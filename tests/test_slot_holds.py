@@ -1,4 +1,5 @@
-"""Reserve a slot, shop, then check out (Stanley, 14 Dec 2026): the chosen slot is kept for an hour."""
+"""Reserve a slot, shop, then check out (Stanley, 14 Dec 2026): the chosen slot is kept for a while (30 minutes from 15 Dec,
+with "Need more time? +15 minutes")."""
 from datetime import timedelta
 
 from app.models import SlotTemplate
@@ -20,7 +21,7 @@ def _remaining(api, slot, window="saver"):
     return next(s for s in _slots(api, window=window) if s["template_id"] == slot["template_id"] and s["day"] == slot["day"])
 
 
-def test_a_held_slot_is_kept_for_an_hour_then_released(api, db_session):
+def test_a_held_slot_is_kept_then_released(api, db_session):
     slot = _pick(api)
     _one_place(db_session, slot["template_id"])
     r = api.post("/api/hold", json={"collection": {"template_id": slot["template_id"], "day": slot["day"]}})
@@ -33,8 +34,8 @@ def test_a_held_slot_is_kept_for_an_hour_then_released(api, db_session):
     again = api.post("/api/hold", json={"collection": {"template_id": slot["template_id"], "day": slot["day"]}})
     assert again.status_code == 409
     api.cookies.clear()
-    clock.freeze(clock.local_now() + timedelta(minutes=61))
-    assert _remaining(api, slot)["available"]  # the hour is up
+    clock.freeze(clock.local_now() + timedelta(minutes=31))
+    assert _remaining(api, slot)["available"]  # the 30 minutes are up
     api.cookies.set("lave_hold", token)
     assert api.get("/api/hold").status_code == 404
 
@@ -122,3 +123,21 @@ def test_fee_says_it_covers_collection_and_return(api):
     from app.models import Order
     from app.services import delivery
     assert delivery.charge_text(Order(fees_pence=495)) == "£4.95, one charge for both collection and return"
+
+
+def test_need_more_time_adds_fifteen_minutes_near_the_end(api, staff_headers):
+    slot = _pick(api)
+    first = api.post("/api/hold", json={"collection": {"template_id": slot["template_id"], "day": slot["day"]}}).json()
+    assert first["expires_at"].startswith("2026-10-05T08:30")
+    r = api.post("/api/hold/extend")
+    assert r.status_code == 409 and "less than 15 minutes" in r.json()["detail"]  # too early
+    clock.freeze(clock.local_now() + timedelta(minutes=20))
+    r = api.post("/api/hold/extend")
+    assert r.status_code == 200 and r.json()["expires_at"].startswith("2026-10-05T08:45")
+    clock.freeze(clock.local_now() + timedelta(minutes=20))
+    assert api.get("/api/hold").status_code == 200  # 08:40, still held
+    # Admin sets both lengths.
+    r = api.put("/api/staff/delivery-settings", headers=staff_headers, json={"hold_minutes": 45, "hold_extra_minutes": 10})
+    assert r.status_code == 200 and r.json()["hold_minutes"] == 45
+    cfg = api.get("/api/config").json()
+    assert cfg["hold_minutes"] == 45 and cfg["hold_extra_minutes"] == 10

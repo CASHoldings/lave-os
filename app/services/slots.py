@@ -36,7 +36,7 @@ class Slot:
         return f"{self.template_id}@{self.day.isoformat()}"
 
 
-HOLD_MINUTES = 60
+HOLD_MINUTES = 30  # default; Admin → Settings → Collection & delivery sets it (delivery.config "hold_minutes")
 HOLD_COOKIE = "lave_hold"
 # The visitor's own hold, set per request from their cookie: their held places don't count against them.
 OWN_HOLD: ContextVar[str | None] = ContextVar("own_hold", default=None)
@@ -186,7 +186,8 @@ def hold(db: Session, token: str | None, collection: tuple[int, date], delivery:
     token = token or secrets.token_urlsafe(24)
     release(db, token)
     OWN_HOLD.set(token)
-    expires = local_now() + timedelta(minutes=HOLD_MINUTES)
+    from app.services.delivery import config
+    expires = local_now() + timedelta(minutes=config(db)["hold_minutes"])
     rows = []
     not_before = None
     for leg, pick in (("collection", collection), ("delivery", delivery)):
@@ -205,6 +206,22 @@ def hold(db: Session, token: str | None, collection: tuple[int, date], delivery:
     db.add_all(rows)
     db.flush()
     return token, rows
+
+
+def extend(db: Session, token: str | None) -> list[SlotHold]:
+    """"Need more time?": add the extra minutes to a hold that's close to running out. Caller commits."""
+    from app.services.delivery import config
+    rows = current_hold(db, token)
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Your reserved time has run out. Please choose a time again.")
+    extra = timedelta(minutes=config(db)["hold_extra_minutes"])
+    if min(h.expires_at for h in rows) - local_now() > extra:
+        raise HTTPException(status.HTTP_409_CONFLICT, "You can add more time once there's less than "
+                                                      f"{int(extra.total_seconds() // 60)} minutes left.")
+    for h in rows:
+        h.expires_at = h.expires_at + extra
+    db.flush()
+    return rows
 
 
 def release(db: Session, token: str | None) -> None:
