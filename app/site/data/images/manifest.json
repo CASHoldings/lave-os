@@ -4072,7 +4072,7 @@
   "categories": []
  },
  {
-  "file": "shop-alterations.webp",
+  "file": "shop-photo-alterations.webp",
   "source": "LAVELAVE170.png",
   "alt": "Tailor's dummy with a tape measure",
   "items": [],
@@ -4082,7 +4082,7 @@
   ]
  },
  {
-  "file": "shop-repairs.webp",
+  "file": "shop-photo-repairs.webp",
   "source": "LAVELAVE144.png",
   "alt": "Sewing machine",
   "items": [],
@@ -4092,9 +4092,9 @@
   ]
  },
  {
-  "file": "shop-rugs.webp",
-  "source": "LAVE148 2.png",
-  "alt": "Rolled sheepskin rugs",
+  "file": "shop-photo-rugs.webp",
+  "source": "LAVE80 2.png",
+  "alt": "Wine spilt on a cream rug",
   "items": [],
   "packs": [],
   "categories": [
@@ -4102,9 +4102,9 @@
   ]
  },
  {
-  "file": "shop-curtains.webp",
-  "source": "LAVELAVE52.png",
-  "alt": "Sheer curtain",
+  "file": "shop-photo-curtains.webp",
+  "source": "LAVELAVE50.png",
+  "alt": "Curtains at a window",
   "items": [],
   "packs": [],
   "categories": [
@@ -4112,9 +4112,9 @@
   ]
  },
  {
-  "file": "shop-table-linen.webp",
-  "source": "LAVE17.png",
-  "alt": "Folded table linen",
+  "file": "shop-photo-table-linen.webp",
+  "source": "LAVELAVE48.png",
+  "alt": "Folded white table linen",
   "items": [],
   "packs": [],
   "categories": [
@@ -4122,9 +4122,9 @@
   ]
  },
  {
-  "file": "shop-shoes-bags.webp",
-  "source": "LAVE130.png",
-  "alt": "Hat, bag, shoes and jeans",
+  "file": "shop-photo-shoes-bags.webp",
+  "source": "LAVE137.png",
+  "alt": "Denim tote bag",
   "items": [],
   "packs": [],
   "categories": [
@@ -4132,9 +4132,9 @@
   ]
  },
  {
-  "file": "shop-bed-linen.webp",
-  "source": "LAVENGSFI2026145.png",
-  "alt": "Pillows on a folded duvet cover",
+  "file": "shop-photo-bed-linen.webp",
+  "source": "LAVELAVE56.png",
+  "alt": "Folded bed sheets",
   "items": [],
   "packs": [],
   "categories": [
@@ -4142,9 +4142,9 @@
   ]
  },
  {
-  "file": "shop-pets.webp",
-  "source": "LAVE81 2.png",
-  "alt": "Spaniel",
+  "file": "shop-photo-pets.webp",
+  "source": "LAVE8 copy 2.png",
+  "alt": "Dog resting on a blanket",
   "items": [],
   "packs": [],
   "categories": [
@@ -4152,9 +4152,9 @@
   ]
  },
  {
-  "file": "shop-sofas.webp",
-  "source": "LAVELAVE161.png",
-  "alt": "Stack of cushions",
+  "file": "shop-photo-sofas.webp",
+  "source": "LAVE15 copy 2.png",
+  "alt": "Cushions and a throw on a sofa",
   "items": [],
   "packs": [],
   "categories": [
@@ -4162,7 +4162,7 @@
   ]
  },
  {
-  "file": "shop-something-else.webp",
+  "file": "shop-photo-something-else.webp",
   "source": "LAVELAVE147.png",
   "alt": "Wooden hanger",
   "items": [],
@@ -4172,9 +4172,9 @@
   ]
  },
  {
-  "file": "shop-bridal.webp",
+  "file": "shop-photo-bridal.webp",
   "source": "LAVE433.png",
-  "alt": "Pleated bridal gown",
+  "alt": "Bridal gown",
   "items": [],
   "packs": [],
   "categories": [
