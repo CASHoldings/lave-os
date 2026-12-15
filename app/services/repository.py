@@ -654,7 +654,7 @@ def search(db: Session, needle: str) -> list[Service]:
 # Photos: category banners (a setting) and the bundled photo set (app/site/data/images, built by scripts/catalogue_images.py)
 
 IMAGES_DIR = DATA / "images"
-IMAGES_VERSION = "5"
+IMAGES_VERSION = "6"
 
 
 def category_images(db: Session) -> dict[str, str]:

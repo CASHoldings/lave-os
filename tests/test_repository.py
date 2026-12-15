@@ -221,7 +221,7 @@ def test_bundled_photos_go_to_the_library_and_the_price_list(db_session, api, st
         chosen.image = "/media/founder-picked.webp"  # picked in /admin before the photos arrived
         db.commit()
         result = repo.load_bundled_images(db)
-        assert result["added"] == 466 and result["packs"] == 50 and result["categories"] == 29
+        assert result["added"] == 472 and result["packs"] == 50 and result["categories"] == 29
         assert result["items"] == 123  # all mapped items except the one already chosen
         assert db.scalar(select(Service).where(Service.name == "Coat, long")).image == "/media/founder-picked.webp"
         cashmere = db.scalar(select(Service).where(Service.name == "Coat, cashmere"))
@@ -245,7 +245,7 @@ def test_bundled_photos_go_to_the_library_and_the_price_list(db_session, api, st
         repo.load_bundled_images(db)
         assert db.scalar(select(Service).where(Service.name == "Throw")).image == ""
         assert db.scalar(select(Service).where(Service.name == "Coat, long")).image == "/media/founder-picked.webp"
-        assert repo.category_images(db)["Curtains & blinds"] == "/media/lave-lave50.webp"
+        assert repo.category_images(db)["Curtains & blinds"] == "/media/shop-curtains.webp"
         assert repo.category_images(db)["Pets"] == "/media/shop-pets.webp"  # a page photo under its own title
         # Every Shop services card has a photo of its own (Stanley, 14 Dec 2026).
         cards = repo.shop_pages(db)

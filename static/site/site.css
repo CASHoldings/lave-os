@@ -7,7 +7,7 @@
   --ink-soft: #3a4157;
   --muted: #686c78; /* 5.2:1 on white, 4.9:1 on panels: passes WCAG AA for small text */
   --line: #e7e7ea;
-  --panel: #f7f7f8;
+  --panel: #f9f9f9;  /* the studio photos' backdrop, so cut-outs show no box */
   --btn: #f1f1f2;
   --white: #ffffff;
   --dim: #707482; /* faded menu items: 4.6:1 on white, still readable */
