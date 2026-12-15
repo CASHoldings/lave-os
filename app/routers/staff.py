@@ -402,6 +402,16 @@ def change_status(order_id: int, body: OrderStatusChange, staff: StaffUser = Dep
     return {**ser.order(o, staff_view=True, detail=True), "review": result}
 
 
+@router.post("/orders/{order_id}/approval-link")
+def send_approval_link(order_id: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    """Email the client a link to approve or decline the changed order, instead of calling (services/quote_approval.py)."""
+    from app.services import quote_approval
+    o = _order(db, order_id)
+    url = quote_approval.send(db, o, staff.name, staff.id)
+    db.commit()
+    return {**ser.order(o, staff_view=True, detail=True), "approval_url": url}
+
+
 @router.post("/orders/{order_id}/charge")
 def charge(order_id: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
     from app.services import notices

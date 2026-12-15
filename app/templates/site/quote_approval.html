@@ -1,0 +1,49 @@
+{% extends "site/base.html" %}
+{% block title %}Approve your price | LAVE{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block main %}
+{% set done = request.query_params.get("done") %}
+<section class="auth"><div class="auth-card quote-approve">
+  <p class="eyebrow">LAVE Atelier</p>
+  {% if error %}
+    <h1>We can't open this link</h1>
+    <p>{{ error }}</p>
+    <a class="btn" href="/contact/">Contact us</a>
+  {% elif done == "approve" or (not current and answered == "approved_by_link") %}
+    <h1>Thank you, approved</h1>
+    <p>We'll clean order {{ order.ref }} now. You'll get a receipt by email, and you can follow every piece in <a href="/account/orders/">your account</a>.</p>
+  {% elif not current %}
+    <h1>Nothing to approve here now</h1>
+    <p>Order {{ order.ref }} has changed or moved on since we sent this link, so it can't be approved here. If we need your OK again, we'll send a new link, or call you. Questions? <a href="/contact/">Contact us</a>.</p>
+  {% else %}
+    {% if done == "decline" or answered == "declined_by_link" %}
+    <p class="notice-line" role="status">You declined this price. We won't clean these pieces, and we'll be in touch about returning them. Changed your mind? You can still approve below.</p>
+    {% endif %}
+    <h1>Please approve the price for order {{ order.ref }}</h1>
+    <p>Our atelier has checked your pieces. Nothing is cleaned until you approve.</p>
+    <div>
+      <p class="eyebrow">What needs your OK</p>
+      <ul class="quote-changes">{% for c in data.changes %}<li>{{ c }}</li>{% endfor %}</ul>
+    </div>
+    {% set quoted = order.requested_items|selectattr("note")|list %}
+    {% if quoted %}<p class="small muted">You told us: “{{ quoted[0].note }}”</p>{% endif %}
+    <ul class="done-lines">
+      {% for l in data.lines %}<li><span>{{ l.what }}{% if l.detail %}<br><span class="muted small">{{ l.detail }}</span>{% endif %}</span><span>{{ l.amount_pence|gbp }}</span></li>{% endfor %}
+      <li class="total"><span>Order total</span><span>{{ data.total|gbp }}</span></li>
+      {% for label, amount in data.paid %}<li><span class="muted">{{ label }}</span><span class="muted">{{ amount|gbp }}</span></li>{% endfor %}
+    </ul>
+    <p><strong>{{ money_line }}</strong></p>
+    <form method="post" class="stack">
+      <button class="btn dark wide" name="decision" value="approve">Approve and clean</button>
+    </form>
+    <details class="quote-decline"{% if done == "decline" %} hidden{% endif %}>
+      <summary>Decline</summary>
+      <form method="post" class="stack">
+        <label for="reason" class="small">Tell us why (optional)</label>
+        <textarea id="reason" name="reason" rows="3" maxlength="500" placeholder="For example: too much for this piece, please return it uncleaned."></textarea>
+        <button class="btn wide" name="decision" value="decline">Decline</button>
+      </form>
+    </details>
+  {% endif %}
+</div></section>
+{% endblock %}

@@ -1045,3 +1045,11 @@ html { font-size: 100%; }
 .quote-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .quote-file input:focus-visible + .btn { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 560px) { .lb-line .quote-note { grid-column: 1 / -1; } }
+
+/* Approving a price by link (quote_approval.html) */
+.quote-approve .btn.wide { width: 100%; justify-content: center; text-align: center; }
+.quote-approve form { display: grid; gap: 10px; margin: 0; }
+.quote-approve textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); resize: vertical; }
+.quote-changes { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.quote-decline summary { cursor: pointer; text-align: center; text-decoration: underline; font-size: 0.875rem; padding: 6px 0; }
+.quote-decline form { margin-top: 10px; }
