@@ -246,8 +246,8 @@ def test_bundled_photos_go_to_the_library_and_the_price_list(db_session, api, st
         repo.load_bundled_images(db)
         assert db.scalar(select(Service).where(Service.name == "Throw")).image == ""
         assert db.scalar(select(Service).where(Service.name == "Coat, long")).image == "/media/founder-picked.webp"
-        assert repo.category_images(db)["Curtains & blinds"] == "/media/shop-curtains.webp"
-        assert repo.category_images(db)["Pets"] == "/media/shop-pets.webp"  # a page photo under its own title
+        assert repo.category_images(db)["Curtains & blinds"] == "/media/shop-photo-curtains.webp"
+        assert repo.category_images(db)["Pets"] == "/media/shop-photo-pets.webp"  # a page photo under its own title
         # Every Shop services card has a photo of its own (Stanley, 14 Dec 2026).
         cards = repo.shop_pages(db)
         assert all(p["image"] for p in cards), [p["name"] for p in cards if not p["image"]]
@@ -311,3 +311,18 @@ def test_shop_services_pages(api, db_session):
         pages = repo.shop_pages(db)
         shown = [x for x in repo.items(db, active_only=True) if x.show_online]
     assert sorted(x.id for p in pages for x in p["items"]) == sorted(x.id for x in shown)
+
+
+def test_pricing_rules_show_collection_fees_and_update_old_notes(api, staff_headers, db_session):
+    """The "Free collection from" box became the non-member collection & return charges (Stanley, 15 Dec 2026)."""
+    from app.services import repository as repo
+    rules = _admin_overview(api, staff_headers)["rules"]
+    assert "free_delivery_from_pence" not in rules and rules["nonmember_saver_pence"] == 495 and rules["nonmember_one_hour_pence"] == 695
+    r = api.put("/api/staff/repository/rules", headers=staff_headers, json={
+        "home_minimum_pence": 4000, "dropoff_minimum_pence": 4000, "nonmember_saver_pence": 550,
+        "nonmember_one_hour_pence": 750, "minimum_margin": 65, "text": "- 4. Non-members: Saver free from £45, else £4.95; one-hour £6.95."})
+    assert r.status_code == 200 and r.json()["nonmember_saver_pence"] == 550 and r.json()["nonmember_one_hour_pence"] == 750
+    with db_session() as db:
+        assert repo.update_rules_text(db) == 1 and repo.update_rules_text(db) == 0
+        db.commit()
+        assert "no free-collection threshold" in repo.rules(db)["text"]

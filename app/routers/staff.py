@@ -1622,7 +1622,7 @@ def repository_overview(staff: StaffUser = Depends(admin_only), db: Session = De
         "collections": repo.COLLECTION_PAGES,
         "category_images": repo.category_images(db),
         "packs": [_repo_pack(p, by_id) for p in repo.packs(db)],
-        "rules": rules,
+        "rules": _rules_with_fees(db),
         "stats": {"items": len(active), "online": sum(1 for s in active if s.show_online),
                   "missing_cost": sum(1 for m in margins if m is None), "quote": sum(1 for s in active if s.sale_mode == "quote"),
                   "low_margin": sum(1 for m in margins if m is not None and m < rules["minimum_margin"]),
@@ -1725,10 +1725,20 @@ def repository_category_image(body: dict, staff: StaffUser = Depends(admin_only)
 
 @router.put("/repository/rules")
 def repository_rules(body: RepoRules, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
-    for k, v in body.model_dump().items():
+    fees = {"nonmember_saver_under_pence": body.nonmember_saver_pence, "nonmember_one_hour_pence": body.nonmember_one_hour_pence}
+    for k, v in body.model_dump(exclude={"nonmember_saver_pence", "nonmember_one_hour_pence"}).items():
         repo.set_setting(db, "rules_text" if k == "text" else k, v)
     db.commit()
-    return repo.rules(db)
+    if any(v is not None for v in fees.values()):
+        delivery_svc.save_config(db, {k: v for k, v in fees.items() if v is not None})
+    return _rules_with_fees(db)
+
+
+def _rules_with_fees(db: Session) -> dict:
+    """The pricing rules, with the non-member collection & return charges shown beside them."""
+    cfg = delivery_svc.config(db)
+    return {**repo.rules(db), "nonmember_saver_pence": cfg["nonmember_saver_under_pence"],
+            "nonmember_one_hour_pence": cfg["nonmember_one_hour_pence"]}
 
 
 @router.post("/repository/import")

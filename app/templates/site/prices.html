@@ -20,7 +20,7 @@
   <div class="cards product-cards" data-count="5">
     <a class="card" href="/atelier/packs/"><img src="/static/site/bundles.webp" alt="" loading="lazy" decoding="async"><span class="card-label">Bundles</span><span class="card-count">Curated sets</span></a>
     {% for p in pages %}
-    <a class="card" href="/atelier/prices/{{ p.slug }}/">{% if p.image %}<img src="{{ p.image|small }}" alt="" loading="lazy" decoding="async">{% else %}<img class="card-mark" src="{{ footer.anagram }}" alt="" loading="lazy">{% endif %}<span class="card-label">{{ p.name }}</span><span class="card-count">{{ p["items"]|length }} service{{ "s" if p["items"]|length != 1 }}</span></a>
+    <a class="card" href="/atelier/prices/{{ p.slug }}/">{% if p.image %}<img{% if "/shop-" in p.image %} class="card-photo"{% endif %} src="{{ p.image|small }}" alt="" loading="lazy" decoding="async">{% else %}<img class="card-mark" src="{{ footer.anagram }}" alt="" loading="lazy">{% endif %}<span class="card-label">{{ p.name }}</span><span class="card-count">{{ p["items"]|length }} service{{ "s" if p["items"]|length != 1 }}</span></a>
     {% endfor %}
   </div>
 </section>
