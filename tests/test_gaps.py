@@ -159,6 +159,10 @@ def test_only_admins_delete_and_only_once_nothing_is_owed(api, client_headers, s
         assert db.get(Order, order["id"]) is not None  # the order record stays
     assert api.get("/api/me", headers=client_headers).status_code in (200, 401)
     assert json.dumps(api.get(f"/api/staff/clients/{cid}", headers=staff_headers).json()).count("Haydon") == 0
+    # Deleted clients are archived: off the clients list, but still listed on their own
+    assert cid not in {c["id"] for c in api.get("/api/staff/clients", headers=staff_headers).json()}
+    assert cid in {c["id"] for c in api.get("/api/staff/clients?deleted=true", headers=staff_headers).json()}
+    assert api.get("/api/staff/clients/deleted", headers=staff_headers).json()["count"] == 1
 
 
 # Cancelling a paid booking: the founder refunds by hand, after hearing why
