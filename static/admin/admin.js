@@ -2195,9 +2195,38 @@
           <label>Minimum margin (%)<input name="minimum_margin" type="number" min="0" max="95" value="${r.minimum_margin}"></label>
         </div>
         <p class="small muted">The minimum orders and free-collection amount are shown to clients and used in their list. The minimum margin colours the Margin column here.</p>
-        <label>Rules and notes (private)<textarea name="text" rows="18">${esc(r.text)}</textarea></label>
+        <div class="notes-block">
+          <div class="notes-head"><span class="notes-title">Rules and notes (private)</span>
+            <button type="button" class="btn ghost" data-notes-toggle>Edit notes</button></div>
+          <nav class="notes-toc" data-notes-toc hidden></nav>
+          <article class="notes-read" data-notes-read><p class="muted">Loading notes…</p></article>
+          <textarea name="text" class="notes-edit" rows="26" spellcheck="true" aria-label="Rules and notes (private)" hidden>${esc(r.text)}</textarea>
+          <p class="small muted" data-notes-help hidden>Write in Markdown: <code>## Heading</code> starts a section, <code>- </code> starts a point, <code>**bold**</code> for emphasis. Save rules to keep changes.</p>
+        </div>
         <div><button class="btn primary">Save rules</button></div>
       </form>`;
+    // The notes read as a formatted page; Edit notes opens the Markdown behind them. "- 1. Text" points show as one numbered list.
+    const notesText = pane.querySelector(".notes-edit"), notesRead = pane.querySelector("[data-notes-read]"), notesToc = pane.querySelector("[data-notes-toc]");
+    const notesBtn = pane.querySelector("[data-notes-toggle]"), notesHelp = pane.querySelector("[data-notes-help]");
+    const showNotes = async () => {
+      const html = notesText.value.trim() ? (await api("POST", "/api/staff/markdown", { text: notesText.value.replace(/^(\s*)[-*] (\d+)\. /gm, "$1$2. ") })).html : "";
+      notesRead.innerHTML = html || `<p class="muted">No notes yet. Use Edit notes to add them.</p>`;
+      const heads = [...notesRead.querySelectorAll("h1, h2")];
+      heads.forEach((h, i) => { h.id = `note-${i}`; });
+      notesToc.innerHTML = heads.length > 1 ? heads.map((h) => `<a href="#" data-to="${h.id}">${esc(h.textContent)}</a>`).join("") : "";
+      notesToc.hidden = heads.length < 2;
+      if (notesText.value.replace(/\r/g, "").trim() !== (r.text || "").replace(/\r/g, "").trim()) notesRead.insertAdjacentHTML("afterbegin", `<p class="notice small">Not saved yet. Press Save rules to keep these changes.</p>`);
+    };
+    notesToc.addEventListener("click", (e) => { const a = e.target.closest("[data-to]"); if (!a) return; e.preventDefault();
+      notesRead.querySelector("#" + a.dataset.to)?.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    notesBtn.addEventListener("click", async () => {
+      const editing = notesText.hidden;
+      if (!editing) { try { await showNotes(); } catch (ex) { toast(ex.message, true); return; } }
+      notesText.hidden = !editing; notesHelp.hidden = !editing; notesRead.hidden = editing; notesToc.hidden = editing || !notesToc.innerHTML;
+      notesBtn.textContent = editing ? "Done editing" : "Edit notes";
+      if (editing) notesText.focus();
+    });
+    showNotes().catch(() => { notesRead.hidden = true; notesText.hidden = false; notesBtn.textContent = "Done editing"; });
     pane.querySelector("#rules").addEventListener("submit", act((e) => { e.preventDefault(); const f = e.target;
       return api("PUT", "/api/staff/repository/rules", { home_minimum_pence: toPence(f.home_min.value), dropoff_minimum_pence: toPence(f.drop_min.value), free_delivery_from_pence: toPence(f.free.value),
         minimum_margin: Number(f.minimum_margin.value), text: f.text.value }); }, "Rules saved"));
