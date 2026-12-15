@@ -846,13 +846,13 @@
             <button class="tab" role="tab" data-mode="atelier" aria-selected="${atelier}">Drop off at a LAVE atelier</button>
           </div>` : ""}
           <div id="address" ${atelier ? "hidden" : ""}></div>
-          <p class="center muted" ${atelier ? "" : "hidden"}>Leave your items with us at a time that suits you. Choose a location and day, and we'll deliver everything back to you.</p>
+          <p class="center muted" ${atelier ? "" : "hidden"}>Leave your items with us at a time that suits you, and collect them from the same atelier once they're ready. No collection or delivery charge.</p>
         </div>
         <section class="stack">
           <div class="section-head"><p class="eyebrow">${atelier ? "Drop-off" : "Collection"}</p><p>${atelier ? "Choose an atelier and a day." : "Select a convenient time for LAVE to pick up your items."}</p></div>
           <div id="collect" class="stack"></div>
         </section>
-        <section class="stack" id="return-section" ${this.collected ? "" : "hidden"}>
+        <section class="stack" id="return-section" ${this.collected && !atelier ? "" : "hidden"}>
           <div class="section-head"><p class="eyebrow">Return</p><p>When should we bring everything back?</p></div>
           ${t.longer_items?.length ? `<p class="notice">${esc(t.longer_note)}</p>
           <div class="chips">
@@ -1042,7 +1042,9 @@
       el.innerHTML = s.mode === "atelier"
         ? `<dt>Drop-off</dt><dd>${esc(loc.name)}<br><span class="muted small">${esc(DATE_HOURS(date))} · ${s.dropoff.bags} bag${s.dropoff.bags > 1 ? "s" : ""}</span></dd>`
         : `<dt>Collection</dt><dd>${esc(DAY_LONG.format(parse(s.collection.day)))}, ${range(s.collection.starts_at, s.collection.ends_at)}<br><span class="muted small">${esc(addr?.one_line || "Choose an address above")}</span></dd>`;
-      el.innerHTML += `
+      el.innerHTML += s.mode === "atelier" ? `
+        <dt>Return</dt><dd>Collect from ${esc(loc.name)} once it's ready<br><span class="muted small">We'll let you know when</span></dd>` : "";
+      el.innerHTML += s.mode === "atelier" ? "" : `
         <dt>Return</dt><dd>${together ? "Together, once everything is ready" : s.arrangeLater ? "Arrange later" : s.delivery ? `${esc(DAY_LONG.format(parse(s.delivery.day)))}, ${range(s.delivery.starts_at, s.delivery.ends_at)}<br><span class="muted small">${esc(s.mode === "atelier" ? (addr?.one_line || "Choose an address above") : "Delivered to the same address")}</span>` : `<span class="muted">Choose a time above</span>`}</dd>
         ${t.items_fixed_pence || t.priced_later ? `<dt>Your items</dt><dd>${money(t.items_fixed_pence || 0)}${t.priced_later ? `<br><span class="muted small">plus ${t.priced_later} priced after inspection</span>` : ""}</dd>` : ""}
         <dt>Collection and delivery</dt><dd>${esc(this.chargeText())}${!t.items_fixed_pence && this.chargePence() ? `<br><span class="muted small">Paid with your items, after we count them</span>` : ""}</dd>
@@ -1097,7 +1099,7 @@
       err.hidden = true;
       const fail = (m) => { err.textContent = m; err.hidden = false; };
       const together = s.returnPref === "together";
-      const withReturn = !together && !s.arrangeLater;
+      const withReturn = !together && !s.arrangeLater && s.mode !== "atelier";  // drop-offs are collected from the atelier
       if (s.mode === "lave_collects" && !s.addressId) return fail("Add the address where we should collect your items.");
       if (!this.client.phone && !(s.phone || "").trim()) return fail("Add your mobile number, so your driver can text you when they're on the way.");
       if (s.mode === "atelier" && !s.dropoff?.day) return fail("Choose an atelier and a day to drop off.");
@@ -1147,7 +1149,7 @@
           ${coll.atelier ? `<dt>Drop-off</dt><dd>${esc(coll.atelier.name)}<br><span class="muted small">${esc(when(coll))}</span></dd>
             <dt>Bag labels</dt><dd>${coll.bag_codes.map(esc).join(", ")}</dd>`
             : `<dt>Collection</dt><dd>${esc(when(coll))}</dd>`}
-          <dt>Return</dt><dd>${del ? esc(when(del)) : order.return_preference === "together" ? "Together, once everything is ready" : "To arrange from your account"}</dd>
+          <dt>Return</dt><dd>${coll.atelier ? `Collect from ${esc(coll.atelier.name)} once it's ready` : del ? esc(when(del)) : order.return_preference === "together" ? "Together, once everything is ready" : "To arrange from your account"}</dd>
           <dt>Collection and delivery</dt><dd>${order.fees_pence ? `${money(order.fees_pence)} <span class="muted small">covers collection and return</span>` : coll.atelier ? "No charge for a drop-off" : this.terms.level ? "Included with your membership" : "Free"}</dd>
           ${order.paid_pence ? `<dt>Paid now</dt><dd>${money(order.paid_pence)}</dd>` : ""}
           ${order.credit_used_pence ? `<dt>Account credit used</dt><dd>${money(order.credit_used_pence)}</dd>` : ""}
@@ -1260,6 +1262,7 @@
 
     canBookReturn(o) {
       const open = (b) => b.status === "scheduled" || b.status === "en_route";
+      if (o.bookings.some((b) => b.kind === "collection" && b.atelier)) return false;  // drop-offs are collected from the atelier
       return !["delivered", "cancelled", "out_for_delivery"].includes(o.status)
         && !o.bookings.some((b) => b.kind === "delivery" && open(b)) && o.bookings.some((b) => b.kind === "collection" && b.status !== "cancelled");
     }

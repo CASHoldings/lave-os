@@ -83,7 +83,8 @@ def test_price_faq_one_answer_for_minimum_and_delivery(api):
     page = api.get("/atelier/prices/").text
     assert "Is there a minimum order, and what does delivery cost?" in page
     assert "Collection and return in a 3-hour Saver window is £4.95, and a one-hour window is £6.95." in page
-    assert "Members dropping off at a LAVE atelier need £40, and there's no collection or delivery charge." in page
+    assert ("Members dropping off at a LAVE atelier need £40, collect their pieces from the same atelier once they're "
+            "ready, and there's no collection or delivery charge.") in page
     assert "free on orders from" not in page and "delivery free" not in page
 
 
@@ -99,14 +100,17 @@ def test_live_terms_and_price_boxes_follow_the_40_minimum(api, db_session):
                      .replace("Saver collection and delivery is £4.95.",
                               "Saver collection and delivery is free on every home collection that meets the £45 minimum.")
                      .replace("the minimum is also £40.", "the minimum is £20.")
-                     .replace("    - Atelier drop-offs: no collection or delivery charge.\n", ""))
+                     .replace("    - Atelier drop-offs: no collection or delivery charge, as you collect your pieces from the atelier.\n", "")
+                     .replace("drop items off at a LAVE atelier and collect them there once they're ready.\n",
+                              "drop items off at a LAVE atelier.\n"))
         db.commit()
-        assert content.update_policies(db) == 6
+        assert content.update_policies(db) == 7
         assert content.update_policies(db) == 0
     terms = api.get("/policies/terms/").text
     assert "at least £40." in terms and "curated packs" not in terms and "Last updated 15 December 2026" in terms
     assert "stays free" not in terms and "Saver collection and delivery is £4.95. A one-hour" in terms
-    assert "the minimum is also £40." in terms and terms.count("Atelier drop-offs: no collection or delivery charge.") == 1
+    assert "the minimum is also £40." in terms and terms.count("Atelier drop-offs: no collection or delivery charge, as you collect") == 1
+    assert terms.count("collect them there once they're ready") == 1
     page = api.get("/atelier/prices/").text
     assert "Minimum order £40" in page and "delivery free" not in page and "packs of 5" not in page
 

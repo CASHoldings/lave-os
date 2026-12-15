@@ -20,7 +20,7 @@ We collect and deliver in SW11, Nine Elms and Battersea Power Station, Monday to
 
 ## 5. Booking
 
-- You can book a home collection in a three-hour Saver window or a one-hour window, up to 21 days ahead and at least 2 hours in advance. Members can also drop items off at a LAVE atelier.
+- You can book a home collection in a three-hour Saver window or a one-hour window, up to 21 days ahead and at least 2 hours in advance. Members can also drop items off at a LAVE atelier and collect them there once they're ready.
 - When you book, you can add the pieces you're sending from our price list. This is your list: it helps us prepare, and fixes the price of those pieces.
 - Our agreement starts when we email you to confirm your booking.
 
@@ -37,7 +37,7 @@ We collect and deliver in SW11, Nine Elms and Battersea Power Station, Monday to
     - Non-members: Saver collection and delivery is £4.95. A one-hour window is £6.95.
     - Essence members: complimentary Saver collection and return; one-hour windows £4.95.
     - Elevate and Éclat members: collection and return included, including one-hour windows.
-    - Atelier drop-offs: no collection or delivery charge.
+    - Atelier drop-offs: no collection or delivery charge, as you collect your pieces from the atelier.
 - If our prices change after you book, the price you booked applies to the pieces on your list.
 - LAVE isn't VAT-registered, so no VAT is added.
 

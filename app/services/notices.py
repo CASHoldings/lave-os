@@ -167,11 +167,13 @@ def dropoff_confirmed(db: Session, order: Order, b: Booking, returns: list[Booki
     codes = ", ".join(b.bag_codes)
     rows = [("Atelier", loc.name), ("Address", loc.address + (f", {loc.postcode}" if loc.postcode else "")),
             ("Drop off", f"{day}, {hours}"), ("Bag labels", codes)]
-    rows += [("Return", _window(r)) for r in returns] or [("Return", "We'll arrange it with you")]
-    rows += [("Collection and delivery", delivery.charge_text(order)), ("Booking reference", order.ref)]
+    # Drop-off clients collect from the atelier (Stanley, 15 Dec 2026): no return and no charge.
+    rows += [("Collect from", f"{loc.name}, once it's ready (we'll email you)"),
+             ("Collection and delivery", "No charge for a drop-off"), ("Booking reference", order.ref)]
     letters.send(order.client.email, "Your LAVE drop-off is booked", order.client.first_name, [
         f"Your drop-off is booked: {loc.name}, {day}, {hours}. Label each bag with its code: {codes}. We'll treat your "
-        f"items as collected {bookings.when_text(collected)} and can return them from {bookings.when_text(ready)}.",
+        f"items as collected {bookings.when_text(collected)}, and they can be ready to collect from the atelier from "
+        f"{bookings.when_text(ready)}.",
         letters.Table(rows),
         *([loc.access_instructions] if loc.access_instructions else []),
         *([delivery.LONGER_NOTE] if order.return_preference else []),
@@ -335,7 +337,12 @@ def order_ready(db: Session, order: Order) -> bool:
     returns = [b for b in order.bookings if b.kind == BookingKind.delivery and b.status == BookingStatus.scheduled]
     vaulted = sum(1 for g in order.items if g.send_to_vault)
     blocks = [f"Good news: your pieces from order {order.ref} are cleaned, finished and ready."]
-    if returns:
+    dropoff = next((b.atelier for b in order.bookings if b.kind == BookingKind.collection and b.atelier_id), None)
+    if dropoff:  # collected from the atelier (Stanley, 15 Dec 2026)
+        blocks.append(f"Collect them from {dropoff.name} when it's open"
+                      + (f": {dropoff.address}{', ' + dropoff.postcode if dropoff.postcode else ''}." if dropoff.address else "."))
+        button = letters.Button("View your order", f"{get_settings().site_url}/account/orders/")
+    elif returns:
         r = returns[0]
         blocks += [letters.Table([("Return", _window(r)), ("Address", place(r))])]
         button = letters.Button("View your booking", _bookings_url())

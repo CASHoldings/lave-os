@@ -415,8 +415,11 @@ POLICY_CHANGES = [
     ("/policies/terms/", "For members dropping off at a LAVE atelier, the minimum is £20.",
      "For members dropping off at a LAVE atelier, the minimum is also £40.", "15 December 2026"),
     ("/policies/terms/", "including one-hour windows.\n- If our prices change",
-     "including one-hour windows.\n    - Atelier drop-offs: no collection or delivery charge.\n- If our prices change",
-     "15 December 2026"),
+     "including one-hour windows.\n    - Atelier drop-offs: no collection or delivery charge, as you collect your pieces "
+     "from the atelier.\n- If our prices change", "15 December 2026"),
+    # Drop-off clients collect from the atelier (Stanley, 15 Dec 2026).
+    ("/policies/terms/", "Members can also drop items off at a LAVE atelier.\n",
+     "Members can also drop items off at a LAVE atelier and collect them there once they're ready.\n", "15 December 2026"),
 ]
 
 

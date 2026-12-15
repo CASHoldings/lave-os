@@ -37,6 +37,11 @@ def collected_by(db: Session, first_leg: Booking) -> datetime:
     return first_leg.ends_at
 
 
+# Drop-off clients collect their items from the atelier: no home return, so no van stop and no charge
+# (Stanley, 15 Dec 2026).
+DROPOFF_COLLECT = "Drop-off orders are collected from the atelier once they're ready, so there's no return to book."
+
+
 def place(db: Session, client: Client, *, address: Address | None, collection: tuple[int, date] | None = None,
           dropoff: tuple[int, date, int] | None = None, delivery_slot: tuple[int, date] | None = None,
           requested_items: list | None = None, estimate_pence: int | None = None, return_preference: str = "",
@@ -55,6 +60,8 @@ def place(db: Session, client: Client, *, address: Address | None, collection: t
         return_preference = ""
     elif return_preference not in ("together", "split"):
         return_preference = "together"
+    if dropoff and delivery_slot:
+        raise HTTPException(409, DROPOFF_COLLECT)
     if delivery_slot and return_preference == "together":
         raise HTTPException(409, delivery.LONGER_NOTE + " Choose a split return to book the rest now, or we'll arrange "
                                  "one return when everything is ready.")
@@ -100,6 +107,8 @@ def book_return(db: Session, order: Order, slot: tuple[int, date], address: Addr
     first_leg = first_leg or next((b for b in order.bookings if b.kind == BookingKind.collection), None)
     if not first_leg:
         raise HTTPException(409, "This order has no collection yet.")
+    if first_leg.atelier_id:
+        raise HTTPException(409, DROPOFF_COLLECT)
     t = _home_template(db, slot[0])
     _in_zone(db, address, "deliver")
     not_before = delivery.earliest_return(db, collected_by(db, first_leg))

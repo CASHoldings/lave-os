@@ -244,28 +244,25 @@ def _return_slot(api, window, after="2026-10-14T10:00:00"):
     return next(s for s in slots if s["starts_at"] >= after)
 
 
-@pytest.mark.parametrize("case, plan, window, fee", [
-    ("D4", "essence", "saver", 0),
-    ("D5", "essence", "hour", 0),  # drop-offs never carry a charge (Stanley, 15 Dec 2026)
-    ("D6", "elevate", "hour", 0),
-])
-def test_dropoff_charges(api, client_headers, staff_headers, db_session, case, plan, window, fee):
+@pytest.mark.parametrize("case, plan", [("D4", "essence"), ("D5", "essence"), ("D6", "elevate")])
+def test_dropoff_charges(api, client_headers, staff_headers, db_session, case, plan):
+    """Drop-off clients collect from the atelier: no return to book, and never a charge (Stanley, 15 Dec 2026)."""
     from tests.test_flow import _address
     loc = _atelier(api, staff_headers)
     _member(db_session, plan)
     addr = _address(api, client_headers)
-    # Sunday 11 Oct drop-off → collected Mon 12 Oct 10am → returns from Wed 14 Oct 10am.
-    ret = _return_slot(api, window)
+    ret = _return_slot(api, "hour")
     r = api.post("/api/me/bookings", headers=client_headers, json={
         "dropoff": {"atelier_id": loc["id"], "day": "2026-10-11", "bags": 1}, "address_id": addr,
         "delivery": {"template_id": ret["template_id"], "day": ret["day"]}})
-    assert r.status_code == 201, r.text
-    assert r.json()["fees_pence"] == fee, case
-    early = api.get("/api/slots", params={"start": "2026-10-14", "days": 1, "window": "hour"}).json()[0]
+    assert r.status_code == 409 and "collected from the atelier" in r.json()["detail"], case
     r = api.post("/api/me/bookings", headers=client_headers, json={
-        "dropoff": {"atelier_id": loc["id"], "day": "2026-10-11"}, "address_id": addr,
-        "delivery": {"template_id": early["template_id"], "day": early["day"]}})
-    assert r.status_code == 409 and "Wednesday 14 October, 10am" in r.json()["detail"]
+        "dropoff": {"atelier_id": loc["id"], "day": "2026-10-11", "bags": 1}, "address_id": addr})
+    assert r.status_code == 201, r.text
+    assert r.json()["fees_pence"] == 0 and [b["kind"] for b in r.json()["bookings"]] == ["collection"], case
+    r = api.post(f"/api/me/orders/{r.json()['ref']}/return", headers=client_headers,
+                 json={"slot": {"template_id": ret["template_id"], "day": ret["day"]}, "address_id": addr})
+    assert r.status_code == 409 and "collected from the atelier" in r.json()["detail"], case
 
 
 def test_D8_several_dropoffs_each_with_bag_codes(api, client_headers, staff_headers, db_session):
@@ -336,17 +333,6 @@ def test_D12_available_from(api, client_headers, staff_headers, db_session):
     assert min(d["day"] for d in dates) == "2026-10-20"  # not offered before it opens
 
 
-def test_Z7_dropoff_return_must_be_in_area(api, client_headers, staff_headers, db_session):
-    loc = _atelier(api, staff_headers)
-    _member(db_session)
-    home = api.post("/api/me/addresses", headers=client_headers, json={"line1": "1 Balham Hill", "postcode": "SW12 9EE"}).json()
-    ret = _return_slot(api, "saver")
-    r = api.post("/api/me/bookings", headers=client_headers, json={
-        "dropoff": {"atelier_id": loc["id"], "day": "2026-10-11"}, "address_id": home["id"],
-        "delivery": {"template_id": ret["template_id"], "day": ret["day"]}})
-    assert r.status_code == 409 and "not yet in our area" in r.json()["detail"]
-
-
 def test_dropoff_email_has_bag_codes_and_dates(api, client_headers, staff_headers, db_session):
     from app.services import mailer
     from tests.test_flow import _address
@@ -360,8 +346,8 @@ def test_dropoff_email_has_bag_codes_and_dates(api, client_headers, staff_header
     assert sent["subject"] == "Your LAVE drop-off is booked"
     assert (f"Your drop-off is booked: LAVE Atelier, Battersea Power Station, Sunday 11 October, 8am to 8pm. Label each "
             f"bag with its code: {o['ref']}-1, {o['ref']}-2. We'll treat your items as collected Monday 12 October, "
-            f"10am and can return them from Wednesday 14 October, 10am.") in sent["text"]
-    assert "Included with your membership" in sent["text"]
+            f"10am, and they can be ready to collect from the atelier from Wednesday 14 October, 10am.") in sent["text"]
+    assert "No charge for a drop-off" in sent["text"] and "Collect from" in sent["text"]
 
 
 def test_atelier_hours_text():
