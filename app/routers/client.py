@@ -158,7 +158,8 @@ def book(body: BookingRequest, response: Response, lave_list: str | None = Cooki
         delivery_slot=(body.delivery.template_id, body.delivery.day) if body.delivery else None,
         requested_items=booked, estimate_pence=estimate if booked else None,
         return_preference=body.return_preference,
-        requested_services=body.requested_services, client_notes=body.notes, requested_wardrobe=[p.id for p in pieces])
+        requested_services=body.requested_services, client_notes=body.notes, requested_wardrobe=[p.id for p in pieces],
+        leave_at_concierge=body.leave_at_concierge)
     order_svc.log(db, order, OrderStatus.awaiting_collection.value)
     order_svc.log(db, order, "start_now", "Asked us to start within the 14-day cancellation period", visible=False)
     # Pay now for the fixed-price items and the collection & delivery charge. A declined card undoes the booking.

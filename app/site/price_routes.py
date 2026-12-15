@@ -275,3 +275,17 @@ def usual_collection_answer(token: str, request: Request, reply: str = Form(...)
     standing.answer(db, b, reply)
     db.commit()
     return RedirectResponse(f"/usual-collection/{token}/", status_code=303)
+
+
+# Partner buildings (concierge): the resident sign-up link (services/routes.py buildings)
+
+@router.get("/buildings/{slug}/", response_class=HTMLResponse)
+def building_page(slug: str, request: Request, db: Session = Depends(get_db)):
+    from app.services import routes
+    cfg = routes.config(db)
+    b = routes.building_by_slug(cfg, slug)
+    if not b or not cfg["enabled"]:
+        raise HTTPException(404, "Not found")
+    zone = routes.zone_for(cfg, b["postcodes"][0])
+    info = routes.describe(cfg, zone)
+    return render(request, "site/building.html", b=b, info=info, crumb=b["name"], noindex=True)

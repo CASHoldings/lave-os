@@ -120,6 +120,8 @@ def available_slots(
                 continue
             if route_cfg and not routes.fits(route_cfg, zone, day, t.start):
                 continue
+            if route_cfg and route_cfg["enabled"] and zone and zone.get("building") and not routes.building_open(zone, starts):
+                continue
             remaining = t.capacity - booked.get((t.id, starts), 0)
             slots.append(Slot(t.id, day, starts, datetime.combine(day, t.end), t.window_type, t.mode, t.fee_pence, max(0, remaining)))
     return slots

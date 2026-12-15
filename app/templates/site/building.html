@@ -1,0 +1,17 @@
+{% extends "site/base.html" %}
+{% block title %}LAVE at {{ b.name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block main %}
+<section class="auth"><div class="auth-card quote-approve">
+  <p class="eyebrow">For residents</p>
+  <h1>LAVE at {{ b.name }}</h1>
+  <p>LAVE collects from {{ b.name }} on {{ info.days }}, {{ info.hours }}. Leave your bag with the concierge{% if b.concierge %} ({{ b.concierge }}){% endif %}, and we return your pieces to the same desk on the next visit, cleaned and finished.</p>
+  <ul class="stack small">
+    <li>Book online by {{ b.cutoff_hours }} hours before a visit.</li>
+    <li>Choose "Leave at concierge" when you book. No need to be in.</li>
+    <li>We count your pieces at collection and send you the total before we charge your card.</li>
+  </ul>
+  <a class="btn dark wide" href="/book/?postcode={{ b.postcodes[0] | urlencode }}">Book your first collection</a>
+  <p class="small muted">Already a member? <a href="/account/login/?next=/book/">Sign in</a> and book as usual.</p>
+</div></section>
+{% endblock %}

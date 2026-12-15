@@ -2442,7 +2442,26 @@
           <p class="small muted">${r.coverage.postcodes_by_zone[z.code] ?? 0} postcodes${r.zone_text[z.code] ? " · Customers see: " + esc(r.zone_text[z.code]) : ""}</p>
           ${isAdmin ? `<div><button type="button" class="btn link small" data-zone-del="${i}">Remove this zone</button></div>` : ""}
         </fieldset>`;
+      const buildingForm = (b, i) => `<fieldset class="panel stack" data-building="${i}">
+          <div class="form-grid">
+            <label style="grid-column:span 2">Building<input name="name" value="${esc(b.name || "")}" required ${dis}></label>
+            <label>Link name<input name="slug" value="${esc(b.slug || "")}" placeholder="from the name" ${dis}></label>
+            <label style="grid-column:1/-1">Address (for us)<input name="address" value="${esc(b.address || "")}" ${dis}></label>
+            <label>Visit from<input name="start" type="time" value="${esc(b.start || "10:00")}" ${dis}></label>
+            <label>Until<input name="end" type="time" value="${esc(b.end || "12:00")}" ${dis}></label>
+            <label>Cut-off (hours before)<input name="cutoff_hours" type="number" min="0" value="${b.cutoff_hours ?? 24}" ${dis}></label>
+            <label>Concierge<input name="concierge" value="${esc(b.concierge || "")}" ${dis}></label>
+            <label>Concierge phone<input name="concierge_phone" value="${esc(b.concierge_phone || "")}" ${dis}></label>
+            <label style="grid-column:1/-1">Building postcodes (one per line, e.g. SW11 7BZ)<textarea name="postcodes" rows="2" ${dis}>${esc((b.postcodes || []).join("\n"))}</textarea></label>
+          </div>
+          <p class="small">Visit days (two a week, 48 hours apart): ${dayRow("bdays" + i, b.days || [])}</p>
+          <label class="check-label"><input type="checkbox" name="active" ${b.active !== false ? "checked" : ""} ${dis}> Active</label>
+          ${b.slug ? `<p class="small">Resident sign-up link: <a href="/buildings/${esc(b.slug)}/" target="_blank" rel="noopener">lavelondon.com/buildings/${esc(b.slug)}/</a> · <button type="button" class="btn link small" data-pack="${esc(b.slug)}">Pack lists</button></p>` : ""}
+          ${isAdmin ? `<div><button type="button" class="btn link small" data-building-del="${i}">Remove this building</button></div>` : ""}
+          <div data-pack-out="${esc(b.slug || "")}"></div>
+        </fieldset>`;
       let zones = r.zones.map((z) => ({ ...z }));
+      let buildings = (r.buildings || []).map((b) => ({ ...b }));
       const draw = () => {
         pane.innerHTML = `<form id="routes" class="stack">
           <section class="panel stack"><h2>Route days</h2>
@@ -2482,7 +2501,10 @@
           </section>
           <h2>Zones</h2>
           ${zones.map(zoneForm).join("")}
-          ${isAdmin ? `<div class="row"><button type="button" class="btn" id="zone-add">Add a zone</button><button class="btn primary">Save</button></div>` : ""}
+          <h2>Partner buildings</h2>
+          <p class="small muted">Concierge buildings get fixed visits instead of their zone's route days, and always run (no 8-collection rule). Residents are recognised by the building's postcode, can choose "Leave at concierge", and book by the cut-off.</p>
+          ${buildings.map(buildingForm).join("") || `<p class="empty">No partner buildings yet.</p>`}
+          ${isAdmin ? `<div class="row"><button type="button" class="btn" id="zone-add">Add a zone</button><button type="button" class="btn" id="building-add">Add a building</button><button class="btn primary">Save</button></div>` : ""}
         </form>
         <section class="panel stack"><h2>How the area splits</h2>
           ${r.coverage.unassigned.length ? `<p class="notice">Not in any zone, so customers there see every route day at any time: ${r.coverage.unassigned.map(esc).join(", ")}</p>` : `<p class="ok small">Every sector in the area is in a zone.</p>`}
@@ -2497,11 +2519,29 @@
             sectors: v("sectors").split("\n").map((x) => x.trim()).filter(Boolean),
             days: [...box.querySelectorAll(`[name="zdays${i}"]:checked`)].map((x) => Number(x.value)) };
         });
-        f.querySelector("#zone-add")?.addEventListener("click", () => { zones = [...read(), { code: "", name: "", start: "07:00", end: "12:00", sectors: [], days: [] }]; draw(); });
-        f.querySelectorAll("[data-zone-del]").forEach((b) => b.addEventListener("click", () => { zones = read().filter((_, i) => i !== Number(b.dataset.zoneDel)); draw(); }));
+        const readB = () => buildings.map((_, i) => {
+          const box = f.querySelector(`[data-building="${i}"]`), v = (n) => box.querySelector(`[name="${n}"]`).value;
+          return { name: v("name"), slug: v("slug"), address: v("address"), start: v("start"), end: v("end"), cutoff_hours: Number(v("cutoff_hours")),
+            concierge: v("concierge"), concierge_phone: v("concierge_phone"), active: box.querySelector('[name="active"]').checked,
+            postcodes: v("postcodes").split("\n").map((x) => x.trim()).filter(Boolean),
+            days: [...box.querySelectorAll(`[name="bdays${i}"]:checked`)].map((x) => Number(x.value)) };
+        });
+        f.querySelector("#zone-add")?.addEventListener("click", () => { zones = read(); buildings = readB(); zones.push({ code: "", name: "", start: "07:00", end: "12:00", sectors: [], days: [] }); draw(); });
+        f.querySelector("#building-add")?.addEventListener("click", () => { zones = read(); buildings = [...readB(), { name: "", start: "10:00", end: "12:00", cutoff_hours: 24, postcodes: [], days: [1, 3], active: true }]; draw(); });
+        f.querySelectorAll("[data-building-del]").forEach((b) => b.addEventListener("click", () => { zones = read(); buildings = readB().filter((_, i) => i !== Number(b.dataset.buildingDel)); draw(); }));
+        f.querySelectorAll("[data-pack]").forEach((btn) => btn.addEventListener("click", async () => {
+          const out = f.querySelector(`[data-pack-out="${btn.dataset.pack}"]`);
+          try {
+            const v = await api("GET", `/api/staff/buildings/${btn.dataset.pack}/visits`);
+            out.innerHTML = v.visits.map((x) => `<h3>${esc(D.format(parse(x.day)))}</h3>${x.stops.length ? `<div class="table-wrap"><table><thead><tr><th>Resident</th><th>Flat</th><th>Take</th><th>Bags</th><th>Concierge</th><th>Order</th></tr></thead>
+              <tbody>${x.stops.map((s) => `<tr><td>${esc(s.client)}</td><td>${esc(s.flat)}</td><td>${s.kind === "collection" ? "Collect" : "Return"}</td><td class="small">${s.bag_codes.map(esc).join(", ") || "–"}</td><td>${s.concierge ? "Leave at desk" : "Hand to resident"}</td>
+                <td>${s.order_id ? `<a href="#/orders/${s.order_id}">${esc(s.order_ref)}</a>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty small">Nothing booked yet.</p>`}`).join("");
+          } catch (e) { toast(e.message, true); }
+        }));
+        f.querySelectorAll("[data-zone-del]").forEach((b) => b.addEventListener("click", () => { buildings = readB(); zones = read().filter((_, i) => i !== Number(b.dataset.zoneDel)); draw(); }));
         f.addEventListener("submit", act((e) => {
           e.preventDefault();
-          return api("PUT", "/api/staff/routes", { enabled: f.enabled.checked, zones: read(),
+          return api("PUT", "/api/staff/routes", { enabled: f.enabled.checked, zones: read(), buildings: readB(),
             days: [...f.querySelectorAll('[name="days"]:checked')].map((x) => Number(x.value)),
             min_orders: Number(f.min_orders.value), confirm_days_before: Number(f.confirm_days_before.value), confirm_time: f.confirm_time.value,
             popular_at: Number(f.popular_at.value), quiet_below: Number(f.quiet_below.value), quiet_surcharge_pence: toPence(f.quiet_surcharge.value),

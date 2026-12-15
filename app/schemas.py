@@ -76,6 +76,7 @@ class BookingRequest(BaseModel):
     wardrobe_item_ids: list[int] = []
     notes: str = Field("", max_length=2000)
     phone: str = Field("", max_length=40)  # required at booking if we don't have a mobile number yet
+    leave_at_concierge: bool = False  # partner building residents: we collect from and return to the concierge desk
 
 
 class CancelRequest(BaseModel):

@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    false,
     Time,
     UniqueConstraint,
     func,
@@ -435,6 +436,8 @@ class Booking(Timestamped, Base):
     eta_to: Mapped[datetime | None] = mapped_column(DateTime)
     eta_sent_at: Mapped[datetime | None] = mapped_column(DateTime)
     near_sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # A partner building resident's visit: collected from, and returned to, the concierge desk (routes.py buildings).
+    leave_at_concierge: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     client: Mapped[Client] = relationship()
     order: Mapped[Order | None] = relationship(back_populates="bookings")

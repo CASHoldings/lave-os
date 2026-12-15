@@ -1889,6 +1889,39 @@ def send_route_times(day: str | None = None, staff: StaffUser = anyone, db: Sess
     return {**get_route_plan(d.isoformat(), staff, db), "sent": sent}
 
 
+# Partner buildings (concierge): each visit's pack list (services/routes.py buildings)
+
+@router.get("/buildings/{slug}/visits")
+def building_visits(slug: str, staff: StaffUser = anyone, db: Session = Depends(get_db)):
+    """The next visits, each with what to take back to the concierge and what to collect."""
+    from app.services import routes
+    cfg = routes.config(db)
+    b = next((x for x in cfg["buildings"] if x["slug"] == slug), None)
+    if not b:
+        raise HTTPException(404, "Building not found.")
+    today = local_now().date()
+    rows = db.scalars(select(Booking).join(Address, Booking.address_id == Address.id).where(
+        Booking.starts_at >= datetime.combine(today, time.min), Booking.starts_at < datetime.combine(today + timedelta(days=14), time.min),
+        Booking.status.not_in([BookingStatus.cancelled]), Booking.mode == BookingMode.lave_collects)
+        .order_by(Booking.starts_at)).all()
+    rows = [r for r in rows if r.address and routes._norm_postcode(r.address.postcode) in b["postcodes"]]
+    visits: dict[str, list] = {}
+    for r in rows:
+        visits.setdefault(r.starts_at.date().isoformat(), []).append({
+            "id": r.id, "kind": r.kind.value, "status": r.status.value, "client": r.client.first_name + " " + (r.client.last_name or ""),
+            "flat": r.address.line1, "concierge": r.leave_at_concierge, "order_id": r.order_id,
+            "order_ref": r.order.ref if r.order else "", "bag_codes": r.bag_codes,
+            "phone": r.client.phone or ""})
+    nxt = []
+    d = today
+    while len(nxt) < 4 and d < today + timedelta(days=28):
+        if d.weekday() in b["days"]:
+            nxt.append(d.isoformat())
+        d += timedelta(days=1)
+    return {"building": b, "link": f"/buildings/{b['slug']}/",
+            "visits": [{"day": day, "stops": visits.get(day, [])} for day in sorted(set(nxt) | set(visits))]}
+
+
 # Resell pieces (Atelier → Rehome → Resell)
 
 @router.get("/resell")

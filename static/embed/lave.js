@@ -392,8 +392,8 @@
   /* Week grid of slots, shared by booking and Vault returns. */
   class SlotPicker {
     constructor(owner, el, { mode, windowType = "hour", after = null, onPick, allowWindowChoice = true, note = () => "", priced = true,
-                             autoPick = false, preselect = null, postcode = null, lead = false }) {
-      Object.assign(this, { owner, el, mode, windowType, after, onPick, allowWindowChoice, note, priced, autoPick, preselect, postcode, lead });
+                             autoPick = false, preselect = null, postcode = null, lead = false, onRoute = null }) {
+      Object.assign(this, { owner, el, mode, windowType, after, onPick, allowWindowChoice, note, priced, autoPick, preselect, postcode, lead, onRoute });
       // Zones and route days: only the customer's route days show, as columns, a week at a time.
       this.routes = !!owner.config.routes_on && mode === "lave_collects";
       this.span = this.routes ? 7 : 5;
@@ -437,6 +437,7 @@
         this.el.innerHTML = `<div class="error">${esc(e.message)}</div>`;
         return;
       }
+      this.onRoute?.(this.route);
       // A time chosen before (kept while signing in), or the earliest one when asked to choose for them.
       const want = this.preselect, pick = !this.selected && (want
         ? this.slots.find((x) => x.available && x.template_id === want.template_id && x.day === want.day)
@@ -768,7 +769,8 @@
         const saved = JSON.parse(sessionStorage.getItem(SAVED_KEY) || "null");
         sessionStorage.removeItem(SAVED_KEY);
         if (saved && !wantsDropoff) {
-          Object.assign(this.state, { notes: saved.notes || "", bag: saved.bag || [], returnPref: saved.returnPref || this.state.returnPref });
+          Object.assign(this.state, { notes: saved.notes || "", bag: saved.bag || [], returnPref: saved.returnPref || this.state.returnPref,
+            concierge: saved.concierge ?? null });
           this.preselect = saved.collection;
           if (!this.state.addressId && saved.address?.line1) {
             const a = await this.call("POST", "/api/me/addresses", saved.address).catch(() => null);
@@ -1040,10 +1042,29 @@
           mode: "lave_collects", preselect: this.preselect, postcode: () => this.homePostcode(), lead: true,
           windowType: this.config.routes_on ? "saver" : "hour",  // stage 1: Saver first, one-hour as the upgrade
           onPick: (slot) => { s.collection = slot; this.collectionChanged(); },
+          onRoute: (r) => this.drawConcierge(r?.building || null),
         });
         this.preselect = null;
       }
       if (this.collected) { this.drawDelivery(); this.drawSummary(); }
+    }
+
+    /* Partner buildings: residents can leave their bag with the concierge, and have it returned there. */
+    drawConcierge(building) {
+      const s = this.state;
+      let el = this.$("#concierge");
+      if (!building) { el?.remove(); s.concierge = false; return; }
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "concierge";
+        el.className = "stack";
+        this.$("#collect").after(el);
+        if (s.concierge === undefined || s.concierge === null) s.concierge = true;
+      }
+      el.innerHTML = `<label style="flex-direction:row;display:flex;gap:10px;align-items:center;justify-content:center;text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="concierge-on" ${s.concierge ? "checked" : ""} style="width:auto">
+        Leave at concierge: we collect your bag from ${building.concierge ? esc(building.concierge) + " at " : ""}the ${esc(building.name)} concierge desk, and return it there</label>
+        <p class="center muted small">LAVE visits ${esc(building.name)} on fixed days. Book by ${building.cutoff_hours} hours before a visit.</p>`;
+      el.querySelector("#concierge-on").addEventListener("change", (e) => { s.concierge = e.target.checked; });
     }
 
     /* Atelier drop-off: a location card, then a day it's open, then how many bags. */
@@ -1217,7 +1238,7 @@
         if (e.status === 409) {
           // Already a customer: keep their choices on this device for when they come back from the emailed link.
           sessionStorage.setItem(SAVED_KEY, JSON.stringify({ collection: s.collection && { template_id: s.collection.template_id, day: s.collection.day,
-            window_type: s.collection.window_type }, notes: s.notes, bag: s.bag, returnPref: s.returnPref, address }));
+            window_type: s.collection.window_type }, notes: s.notes, bag: s.bag, returnPref: s.returnPref, concierge: s.concierge, address }));
         }
         return fail(e.message);
       }
@@ -1257,6 +1278,7 @@
           delivery: withReturn ? { template_id: s.delivery.template_id, day: s.delivery.day } : null,
           address_id: s.addressId, return_preference: s.returnPref, requested_services: s.bag, notes: s.notes,
           wardrobe_item_ids: s.pieces.map((p) => p.id), phone: this.client.phone ? "" : (s.phone || ""),
+          leave_at_concierge: s.mode === "lave_collects" && !!s.concierge,
         });
         let done = order;
         if (order.payment?.status === "requires_action") {
