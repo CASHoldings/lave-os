@@ -841,10 +841,25 @@
           <button class="btn link" id="go-checkout">Go to checkout</button>
           <button class="btn link" id="change-slot">Change time</button>
         </div>
+        ${this.moreTimeButton()}
       </div>`;
+      this.bindMoreTime(() => this.renderReserved());
       this.$("#go-checkout").addEventListener("click", () => { this.stage = "checkout"; this.renderFlow(); });
       this.$("#change-slot").addEventListener("click", () => this.changeSlot());
       this.view.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }
+
+    /* "Need more time? +15 minutes" (Stanley, 15 Dec 2026). */
+    moreTimeButton() {
+      return `<div class="center"><button class="btn link small" id="more-time">Need more time? +${this.config.hold_extra_minutes || 15} minutes</button><p class="error small" id="more-time-error" hidden></p></div>`;
+    }
+
+    bindMoreTime(redraw) {
+      this.$("#more-time")?.addEventListener("click", async () => {
+        const err = this.$("#more-time-error");
+        try { this.hold = await this.call("POST", "/api/hold/extend", null, false); redraw(); }
+        catch (e) { err.textContent = e.message; err.hidden = false; }
+      });
     }
 
     async changeSlot() {
@@ -916,6 +931,7 @@
           <p class="eyebrow">Your reserved slot</p>
           <p>We're keeping your collection until <strong>${clockTime(this.hold.expires_at)}</strong>. Check out before then to confirm it.</p>
           <div class="row center wrap"><a class="btn link" href="/atelier/prices/">Add services</a><a class="btn link" href="/apothecary/">Add formulas</a><button class="btn link" id="change-slot">Change time</button></div>
+          ${this.moreTimeButton()}
         </div>` + (this.checkoutShort() ? `<div class="card stack center"><p class="notice">${esc(this.shortText(this.checkoutShort(), "home"))}</p>
           <div class="row center wrap"><a class="btn primary" href="/atelier/prices/">Shop fabric care services</a></div></div>`
           : this.laterSections(needsCard, later)) : `
@@ -949,7 +965,7 @@
         <section class="stack" id="reserve" ${this.collected && this.reserving ? "" : "hidden"}>
           <p class="error" id="reserve-error" hidden></p>
           <div class="row center"><button class="btn primary" id="reserve-btn">Reserve this slot</button></div>
-          <p class="center muted small">We keep it for an hour while you choose what to send. You pay once, at checkout.</p>
+          <p class="center muted small">We keep it for ${this.config.hold_minutes || 30} minutes while you choose what to send. You pay once, at checkout.</p>
         </section>` + this.laterSections(needsCard, later);
 
       this.on("[data-mode]", "click", (_, b) => {
@@ -982,6 +998,7 @@
       this.$("#book")?.addEventListener("click", () => this.submit());
       this.$("#reserve-btn")?.addEventListener("click", () => this.reserve());
       this.$("#change-slot")?.addEventListener("click", () => this.changeSlot());
+      if (checkout) this.bindMoreTime(() => this.renderFlow());
       if (checkout) { this.ensureCard(); this.drawSummary(); return; }
 
       const onAddress = (id) => { s.addressId = id; this.drawSummary(); this.collectPicker?.reload(); };

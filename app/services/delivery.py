@@ -37,6 +37,10 @@ DEFAULTS = {
     # Price-list categories outside the 48-hour promise (as well as anything sold as a quote).
     "confirmed_categories": ["Alterations", "Repairs", "Curtains & blinds", "Rugs"],
     "dropoff_enabled": True,
+    # A chosen collection is kept while the customer shops (Stanley, 15 Dec 2026: 30 minutes, with a "Need more time?
+    # +15 minutes" button; tighten once days start filling).
+    "hold_minutes": 30,
+    "hold_extra_minutes": 15,
 }
 LONGER_NOTE = "Some items in your order need longer. We'll confirm their return date after we've inspected them."
 ONE_CHARGE_NOTE = "One charge covers both collection and return."

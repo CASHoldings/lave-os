@@ -2358,6 +2358,12 @@
             <label style="grid-column:span 3">Categories confirmed per order (one per line; anything sold as a quote is always included)
               <textarea name="confirmed_categories" rows="4" ${dis}>${esc(d.confirmed_categories.join("\n"))}</textarea></label>
           </div>
+          <h2>Reserved slots</h2>
+          <p class="small muted">A chosen collection is kept while the customer shops, then released. Near the end, they can add more time with "Need more time?".</p>
+          <div class="form-grid">
+            <label>Keep a reserved slot for (minutes)<input name="hold_minutes" type="number" min="5" value="${d.hold_minutes}" ${dis}></label>
+            <label>"Need more time?" adds (minutes)<input name="hold_extra_minutes" type="number" min="5" value="${d.hold_extra_minutes}" ${dis}></label>
+          </div>
           <label class="check-label"><input type="checkbox" name="dropoff_enabled" ${d.dropoff_enabled ? "checked" : ""} ${dis}> Members can drop off at an atelier</label>
           ${isAdmin ? `<div><button class="btn primary">Save</button></div>` : ""}
         </form>
@@ -2385,6 +2391,8 @@
         ["home_minimum_pence", "dropoff_minimum_pence", "nonmember_saver_under_pence", "nonmember_one_hour_pence", "essence_saver_pence", "essence_one_hour_pence",
           "elevate_eclat_saver_pence", "elevate_eclat_one_hour_pence", "member_missed_visit_pence"].forEach((k) => { body[k] = toPence(f[k].value); });
         body.turnaround_hours = Number(f.turnaround_hours.value);
+        body.hold_minutes = Number(f.hold_minutes.value);
+        body.hold_extra_minutes = Number(f.hold_extra_minutes.value);
         body.confirmed_categories = f.confirmed_categories.value.split("\n").map((x) => x.trim()).filter(Boolean);
         body.dropoff_enabled = f.dropoff_enabled.checked;
         return api("PUT", "/api/staff/delivery-settings", body);
