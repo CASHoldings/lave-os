@@ -13,10 +13,10 @@ from app.services.slots import available_slots
 # Charges (§6)
 
 @pytest.mark.parametrize("case, level, value, one_hour, expected", [
-    ("C1", None, 6000, False, 0),
+    ("C1", None, 6000, False, 495),    # no free-collection threshold (Stanley, 15 Dec 2026)
     ("C2", None, 6000, True, 695),     # one-hour collection, Saver return
     ("C3", None, 6000, True, 695),     # one-hour both ways: once
-    ("C4", None, 4500, False, 0),      # inclusive
+    ("C4", None, 4500, False, 495),
     ("C5", None, 4499, False, 495),
     ("C6", None, 3000, True, 695),     # not £11.90
     ("C7", "essence", 2000, False, 0),
@@ -48,8 +48,9 @@ def _order_with_legs(db, kinds: list[WindowType], estimate: int, level=None) -> 
 
 
 @pytest.mark.parametrize("case, estimate, counted, kinds, at_booking, final", [
-    ("C12", 5000, 4000, [WindowType.saver, WindowType.saver], 0, 495),
-    ("C13", 4000, 5000, [WindowType.saver, WindowType.saver], 495, 0),
+    # No free-collection threshold (Stanley, 15 Dec 2026): the counted value no longer changes a Saver charge.
+    ("C12", 5000, 4000, [WindowType.saver, WindowType.saver], 495, 495),
+    ("C13", 4000, 5000, [WindowType.saver, WindowType.saver], 495, 495),
     ("C14", 4000, 5000, [WindowType.hour, WindowType.saver], 695, 695),
 ])
 def test_final_charge_follows_the_counted_value(db_session, case, estimate, counted, kinds, at_booking, final):
@@ -80,7 +81,7 @@ def test_staff_can_override_the_charge(api, staff_headers, db_session):
 def test_cell_labels(db_session):
     with db_session() as db:
         cfg = delivery.config(db)
-        assert delivery.cell_labels(cfg, None, 4500) == {"saver": "Free", "hour": "£6.95"}
+        assert delivery.cell_labels(cfg, None, 9000) == {"saver": "£4.95", "hour": "£6.95"}
         assert delivery.cell_labels(cfg, None, 4499) == {"saver": "£4.95", "hour": "£6.95"}
         assert delivery.cell_labels(cfg, "essence", 0) == {"saver": "Free", "hour": "£4.95"}
         assert delivery.cell_labels(cfg, "eclat", 0) == {"saver": "Included", "hour": "Included"}
@@ -88,8 +89,9 @@ def test_cell_labels(db_session):
 
 def test_charges_are_editable_without_a_deploy(api, staff_headers):
     r = api.put("/api/staff/delivery-settings", headers=staff_headers,
-                json={"nonmember_one_hour_pence": 750, "free_saver_threshold_pence": 5000, "turnaround_hours": 48})
-    assert r.status_code == 200 and r.json()["nonmember_one_hour_pence"] == 750 and r.json()["free_saver_threshold_pence"] == 5000
+                json={"nonmember_one_hour_pence": 750, "nonmember_saver_under_pence": 550, "turnaround_hours": 48})
+    assert r.status_code == 200 and r.json()["nonmember_one_hour_pence"] == 750 and r.json()["nonmember_saver_under_pence"] == 550
+    assert "free_saver_threshold_pence" not in r.json()
     assert "2026-12-28" in r.json()["bank_holidays"]
 
 
@@ -244,7 +246,7 @@ def _return_slot(api, window, after="2026-10-14T10:00:00"):
 
 @pytest.mark.parametrize("case, plan, window, fee", [
     ("D4", "essence", "saver", 0),
-    ("D5", "essence", "hour", 495),
+    ("D5", "essence", "hour", 0),  # drop-offs never carry a charge (Stanley, 15 Dec 2026)
     ("D6", "elevate", "hour", 0),
 ])
 def test_dropoff_charges(api, client_headers, staff_headers, db_session, case, plan, window, fee):
@@ -395,17 +397,21 @@ def test_return_booked_later_keeps_one_charge(api, client_headers, staff_headers
 def test_staff_book_a_return(api, client_headers, staff_headers):
     from tests.test_flow import _address, _slots
     addr = _address(api, client_headers)
-    coll = _slots(api)[0]
+    coll = _slots(api, window="saver")[0]
     order = api.post("/api/me/bookings", headers=client_headers,
                      json={"collection": {"template_id": coll["template_id"], "day": coll["day"]}, "address_id": addr}).json()
-    saver = next(s for s in _slots(api, start="2026-10-08", window="saver") if s["starts_at"] >= "2026-10-08T07:00:00")
+    saver = next(s for s in _slots(api, start="2026-10-08", window="saver") if s["starts_at"] >= "2026-10-08T10:00:00")
     r = api.post(f"/api/staff/orders/{order['id']}/return", headers=staff_headers,
                  json={"slot": {"template_id": saver["template_id"], "day": saver["day"]}, "address_id": addr})
     assert r.status_code == 201, r.text
-    assert [b["kind"] for b in r.json()["bookings"]] == ["collection", "delivery"] and r.json()["fees_pence"] == 695
+    # Saver both ways, non-member: one £4.95 charge for both legs (no free-collection threshold, 15 Dec 2026).
+    assert [b["kind"] for b in r.json()["bookings"]] == ["collection", "delivery"] and r.json()["fees_pence"] == 495
 
 
-def test_dropoff_has_its_own_lower_minimum(api, client_headers, staff_headers, db_session):
+def test_dropoff_has_its_own_lower_minimum(api, client_headers, staff_headers, db_session, monkeypatch):
+    """The drop-off minimum is its own setting (£40 by default, Stanley 15 Dec 2026); £20 here to test a lower one."""
+    from app.services import repository as _repo
+    monkeypatch.setitem(_repo.MINIMUM_DEFAULTS, "dropoff_minimum_pence", 2000)
     from tests.test_flow import _address
     loc = _atelier(api, staff_headers)
     _member(db_session)

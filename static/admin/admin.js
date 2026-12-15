@@ -2191,15 +2191,14 @@
         <div class="form-grid">
           <label>Minimum order, home (£)<input name="home_min" value="${(r.home_minimum_pence / 100).toFixed(2)}"></label>
           <label>Minimum order, drop-off (£)<input name="drop_min" value="${(r.dropoff_minimum_pence / 100).toFixed(2)}"></label>
-          <label>Free collection from (£)<input name="free" value="${(r.free_delivery_from_pence / 100).toFixed(2)}"></label>
           <label>Minimum margin (%)<input name="minimum_margin" type="number" min="0" max="95" value="${r.minimum_margin}"></label>
         </div>
-        <p class="small muted">The minimum orders and free-collection amount are shown to clients and used in their list. The minimum margin colours the Margin column here.</p>
+        <p class="small muted">The minimum orders are shown to clients and used in their list. The minimum margin colours the Margin column here.</p>
         <label>Rules and notes (private)<textarea name="text" rows="18">${esc(r.text)}</textarea></label>
         <div><button class="btn primary">Save rules</button></div>
       </form>`;
     pane.querySelector("#rules").addEventListener("submit", act((e) => { e.preventDefault(); const f = e.target;
-      return api("PUT", "/api/staff/repository/rules", { home_minimum_pence: toPence(f.home_min.value), dropoff_minimum_pence: toPence(f.drop_min.value), free_delivery_from_pence: toPence(f.free.value),
+      return api("PUT", "/api/staff/repository/rules", { home_minimum_pence: toPence(f.home_min.value), dropoff_minimum_pence: toPence(f.drop_min.value),
         minimum_margin: Number(f.minimum_margin.value), text: f.text.value }); }, "Rules saved"));
   }
 
@@ -2294,8 +2293,7 @@
           <h2>Charges</h2>
           <p class="small muted">One charge per booking covers collection and return. If either leg is one-hour, the one-hour charge applies, once.</p>
           <div class="form-grid">
-            <label>Free Saver from (£, non-members)<input name="free_saver_threshold_pence" value="${p("free_saver_threshold_pence")}" ${dis}></label>
-            ${field("nonmember_saver_under_pence", "Non-member Saver, under that (£)")}
+            ${field("nonmember_saver_under_pence", "Non-member Saver (£)")}
             ${field("nonmember_one_hour_pence", "Non-member one-hour (£)")}
             ${field("essence_saver_pence", "Essence Saver (£)")}
             ${field("essence_one_hour_pence", "Essence one-hour (£)")}
@@ -2335,7 +2333,7 @@
       pane.querySelector("#delivery").addEventListener("submit", act((e) => {
         e.preventDefault();
         const f = e.target, body = {};
-        ["home_minimum_pence", "dropoff_minimum_pence", "free_saver_threshold_pence", "nonmember_saver_under_pence", "nonmember_one_hour_pence", "essence_saver_pence", "essence_one_hour_pence",
+        ["home_minimum_pence", "dropoff_minimum_pence", "nonmember_saver_under_pence", "nonmember_one_hour_pence", "essence_saver_pence", "essence_one_hour_pence",
           "elevate_eclat_saver_pence", "elevate_eclat_one_hour_pence", "member_missed_visit_pence"].forEach((k) => { body[k] = toPence(f[k].value); });
         body.turnaround_hours = Number(f.turnaround_hours.value);
         body.confirmed_categories = f.confirmed_categories.value.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -3158,7 +3156,7 @@
     const weighted = (k) => valued ? Math.round(recent.reduce((n, w) => n + (w[k] || 0) * w.valued_orders, 0) / valued) : null;
     const tile = (value, label, good, note) => `<div class="stat-tile"><strong class="${value == null ? "" : good ? "ok" : "warn-text"}">${value ?? "–"}</strong><span>${esc(label)}</span>${note ? `<small class="muted">${esc(note)}</small>` : ""}</div>`;
     const perDay = days ? Math.round(jobs / days * 10) / 10 : null;
-    const avg = weighted("average_order_pence"), under = weighted("under_free_share"), contrib = weighted("contribution_per_order_pence");
+    const avg = weighted("average_order_pence"), feeShare = weighted("fee_share"), contrib = weighted("contribution_per_order_pence");
     const afterRoute = sum("after_route_pence");
     const day = (wd) => WEEKDAYS[wd];
     const goodBad = (v, target) => v == null ? "" : v >= target ? "ok" : "warn-text";
@@ -3169,7 +3167,7 @@
         <div class="stat-tiles">
           ${tile(perDay, "Jobs per route day", perDay != null && perDay >= a.target_jobs_per_day, `target ${a.target_jobs_per_day}+, run a day from ${a.min_jobs_per_day}`)}
           ${tile(avg == null ? null : money(avg), "Average order", avg != null && avg >= a.target_order_pence, `target ${money(a.target_order_pence)}+`)}
-          ${tile(under == null ? null : under + "%", `Orders under ${money(L.free_saver_threshold_pence)}`, under != null && under <= 50, "pay the under-threshold charge")}
+          ${tile(feeShare == null ? null : feeShare + "%", "Orders paying collection and delivery", feeShare != null && feeShare >= 50, "non-members on a home collection")}
           ${tile(contrib == null ? null : money(contrib), "Contribution per order", contrib != null && contrib >= a.target_contribution_pence, `target ${money(a.target_contribution_pence)}+, before route costs`)}
           ${tile(orders ? signed(afterRoute) : null, "After route-day costs", afterRoute >= 0, `${days} route day${days === 1 ? "" : "s"} at ${money(a.route_day_pence)}`)}
         </div>
@@ -3177,22 +3175,21 @@
       </section>
 
       <section class="panel"><h2>Week by week</h2><div class="table-wrap"><table>
-        <thead><tr><th>Week of</th><th class="num">Route days</th><th class="num">Jobs</th><th class="num">Jobs / day</th><th class="num">Trip cost / job</th><th class="num">Orders</th><th class="num">Average order</th><th class="num">Under ${money(L.free_saver_threshold_pence)}</th><th class="num">Contribution / order</th><th class="num">After route costs</th><th class="num">After fixed costs</th></tr></thead>
+        <thead><tr><th>Week of</th><th class="num">Route days</th><th class="num">Jobs</th><th class="num">Jobs / day</th><th class="num">Trip cost / job</th><th class="num">Orders</th><th class="num">Average order</th><th class="num">Paying delivery</th><th class="num">Contribution / order</th><th class="num">After route costs</th><th class="num">After fixed costs</th></tr></thead>
         <tbody>${W.slice().reverse().map((w) => `<tr${w.current ? ' class="muted"' : ""}><td>${D.format(parse(w.week))}${w.current ? " (this week)" : ""}</td>
           <td class="num">${w.route_days}</td><td class="num">${w.jobs}</td>
           <td class="num ${goodBad(w.jobs_per_route_day, a.target_jobs_per_day)}">${w.jobs_per_route_day ?? "–"}</td>
           <td class="num">${w.trip_cost_per_job_pence == null ? "–" : money(w.trip_cost_per_job_pence)}</td>
           <td class="num">${w.orders}</td><td class="num ${goodBad(w.average_order_pence, a.target_order_pence)}">${w.average_order_pence == null ? "–" : money(w.average_order_pence)}</td>
-          <td class="num">${w.under_free_share == null ? "–" : w.under_free_share + "%"}</td>
+          <td class="num">${w.fee_share == null ? "–" : w.fee_share + "%"}</td>
           <td class="num ${goodBad(w.contribution_per_order_pence, a.target_contribution_pence)}">${w.contribution_per_order_pence == null ? "–" : money(w.contribution_per_order_pence)}</td>
           <td class="num">${w.orders || w.route_days ? signed(w.after_route_pence) : "–"}</td><td class="num">${w.orders || w.route_days ? signed(w.after_fixed_pence) : "–"}</td></tr>`).join("")}</tbody>
       </table></div><p class="small muted">Fixed costs are spread evenly: ${money(a.fixed_month_pence)} a month is ${money(Math.round(a.fixed_month_pence * 12 / 52))} a week.</p></section>
 
       <section class="panel"><h2>Your levers</h2><div class="table-wrap"><table><tbody>
         ${lever("1. Minimum order, home collection", money(L.home_minimum_pence), "#/settings?tab=delivery", "No home order earns less than this covers.")}
-        ${lever("2. Minimum order, atelier drop-off", money(L.dropoff_minimum_pence), "#/settings?tab=delivery", "Only the return trip needs covering.")}
-        ${lever("3. Charge under the free threshold (non-members)", money(L.nonmember_saver_under_pence), "#/settings?tab=delivery", "Tops up mid-sized orders.")}
-        ${lever("4. Free Saver delivery from", money(L.free_saver_threshold_pence), "#/settings?tab=delivery", "About where an order pays its full share.")}
+        ${lever("2. Minimum order, atelier drop-off", money(L.dropoff_minimum_pence), "#/settings?tab=delivery", "No collection or delivery charge on a drop-off.")}
+        ${lever("3. Saver collection and return (non-members)", money(L.nonmember_saver_under_pence), "#/settings?tab=delivery", "On every non-member home order: there's no free-collection threshold.")}
         ${lever("5. One-hour window (non-members)", money(L.nonmember_one_hour_pence), "#/settings?tab=delivery", "Fixed-time stops break up routes, so they're always charged.")}
         ${lever("7. Essence one-hour", money(L.essence_one_hour_pence), "#/settings?tab=delivery", "Saver is free for members; one-hour is included for Elevate and Éclat.")}
         ${lever("12. Item margins", L.items_missing_cost ? `${L.items_missing_cost} items without a cost` : "All costed", isAdmin ? "#/products" : "", `${L.items_below_margin} below ${L.minimum_margin}%. Costs keep the ${a.margin_pct}% margin used here honest.`)}

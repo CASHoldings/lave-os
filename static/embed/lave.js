@@ -424,7 +424,7 @@
         </div>
         <p class="center muted">${this.windowType === "hour"
           ? "Perfect if you need us within a one-hour window. On the day, we'll text you when the driver is close."
-          : this.priced ? "A wider three-hour window, free from £45, otherwise £4.95 for collection and return together. We'll text you when the driver is close."
+          : this.priced ? "A wider three-hour window, £4.95 for collection and return together (included for members). We'll text you when the driver is close."
             : "A wider three-hour window. We'll text you when the driver is close."}</p>` : "";
 
       const visibleDays = days.filter((d) => d <= horizon);
@@ -617,6 +617,7 @@
   const clockTime = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true }).replace(" ", "");
 
   /* Under the return calendar: one charge covers both legs, so say what (if anything) the return changes. */
+  const DROPOFF_NOTE = "There's no collection or delivery charge on a drop-off.";  // Stanley, 15 Dec 2026
   function returnChargeNote(t, collectedHour, windowType, knowSaver = true) {
     const saver = t.amounts?.saver || 0, hour = t.amounts?.hour || 0;
     if (collectedHour || windowType !== "hour" || hour === saver) return "One charge covers both collection and return, so your return adds nothing.";
@@ -685,7 +686,7 @@
 
     get collected() { return this.state.mode === "atelier" ? !!this.state.dropoff?.day : !!this.state.collection; }
 
-    /* Checkout opens once services reach the minimum (Stanley, 15 Dec 2026: £40; Saver free from £45). Wardrobe pieces sent again count
+    /* Checkout opens once services reach the minimum (Stanley, 15 Dec 2026: £40 home and drop-off). Wardrobe pieces sent again count
        on the server. */
     checkoutShort() {
       const m = this.terms.minimum || {};
@@ -992,8 +993,7 @@
       const note = (windowType) => [
         s.ready ? `<p class="muted">${esc(s.ready.text)}</p>` : "",
         s.returnPref === "split" ? `<p class="muted small">Your 48-hour items come back in this slot. We'll confirm a date for the rest after we've inspected them.</p>` : "",
-        !t.level && windowType === "saver" && t.to_free_pence > 0 && !collectedHour ? `<p class="small">Add ${money(t.to_free_pence)} more for free Saver collection and delivery.</p>` : "",
-        `<p class="muted small">${esc(returnChargeNote(t, collectedHour, windowType))}</p>`,
+        `<p class="muted small">${esc(s.mode === "atelier" ? DROPOFF_NOTE : returnChargeNote(t, collectedHour, windowType))}</p>`,
       ].join("");
       new SlotPicker(this, el, {
         mode: "lave_collects", after: s.ready?.earliest_return || null, note, priced: false, autoPick: true,
@@ -1013,13 +1013,14 @@
 
     chargePence() {
       const s = this.state, t = this.terms;
+      if (s.mode === "atelier") return 0;  // drop-offs carry no collection or delivery charge (Stanley, 15 Dec 2026)
       const oneHour = (s.mode === "lave_collects" && s.collection?.window_type === "hour") || s.delivery?.window_type === "hour";
       return t.amounts?.[oneHour ? "hour" : "saver"] || 0;
     }
 
     chargeText() {
       const fee = this.chargePence();
-      return fee ? `${money(fee)}, one charge for both collection and return` : this.terms.level ? "Included with your membership" : "Free";
+      return fee ? `${money(fee)}, one charge for both collection and return` : this.state.mode === "atelier" ? "No charge for a drop-off" : this.terms.level ? "Included with your membership" : "Free";
     }
 
     /* Paid at booking, in one payment: fixed-price items and the collection & delivery charge, less any LAVE account
@@ -1147,7 +1148,7 @@
             <dt>Bag labels</dt><dd>${coll.bag_codes.map(esc).join(", ")}</dd>`
             : `<dt>Collection</dt><dd>${esc(when(coll))}</dd>`}
           <dt>Return</dt><dd>${del ? esc(when(del)) : order.return_preference === "together" ? "Together, once everything is ready" : "To arrange from your account"}</dd>
-          <dt>Collection and delivery</dt><dd>${order.fees_pence ? `${money(order.fees_pence)} <span class="muted small">covers collection and return</span>` : this.terms.level ? "Included with your membership" : "Free"}</dd>
+          <dt>Collection and delivery</dt><dd>${order.fees_pence ? `${money(order.fees_pence)} <span class="muted small">covers collection and return</span>` : coll.atelier ? "No charge for a drop-off" : this.terms.level ? "Included with your membership" : "Free"}</dd>
           ${order.paid_pence ? `<dt>Paid now</dt><dd>${money(order.paid_pence)}</dd>` : ""}
           ${order.credit_used_pence ? `<dt>Account credit used</dt><dd>${money(order.credit_used_pence)}</dd>` : ""}
         </dl>
@@ -1278,7 +1279,7 @@
       addressBlock(this, box.querySelector("#r-address"), { selectedId: addressId, purpose: "deliver", onChange: (id) => { addressId = id; } });
       new SlotPicker(this, box.querySelector("#r-slots"), { mode: "lave_collects", after: ready?.earliest_return || null, priced: false,
         note: (windowType) => (ready ? `<p class="muted">${esc(ready.text)}</p>` : "")
-          + `<p class="muted small">${esc(returnChargeNote(this.terms, first.window_type === "hour" && !first.atelier, windowType, false))}</p>`,
+          + `<p class="muted small">${esc(first.atelier ? DROPOFF_NOTE : returnChargeNote(this.terms, first.window_type === "hour" && !first.atelier, windowType, false))}</p>`,
         onPick: (s) => { slot = s; box.querySelector("#r-book").disabled = !s; } });
       box.querySelector("#r-book").addEventListener("click", async () => {
         const err = box.querySelector(".error");
