@@ -20,53 +20,69 @@
       <button class="btn">+ {{ q.label }} <span class="muted">{{ q.price_pence|gbp }}</span></button></form>{% endfor %}
   </div>
   {% endif %}
-  <ul class="list-lines">
-    {% for line in summary.lines %}
-    <li class="list-line">
-      <div class="list-what">
-        <span class="price-name">{{ line.name }}</span>
-        {% if line.kind == "pack" %}<span class="price-meta">Pack · {{ line.detail }}</span>
-        {% elif line.priced_later %}<span class="price-meta">{{ "Quoted after inspection" if line.sale_mode == "quote" else "Measured at the atelier" }}</span>{% endif %}
-      </div>
-      <form method="post" action="/atelier/list/" class="qty-form">
-        <input type="hidden" name="action" value="set"><input type="hidden" name="kind" value="{{ line.kind }}">
-        <input type="hidden" name="id" value="{{ line.id }}"><input type="hidden" name="back" value="/atelier/list/">
-        <button class="qty-btn" name="qty" value="{{ line.qty - 1 }}" aria-label="One fewer {{ line.name }}">−</button>
-        <span class="qty">{{ line.qty }}</span>
-        <button class="qty-btn" name="qty" value="{{ line.qty + 1 }}" aria-label="One more {{ line.name }}">+</button>
-      </form>
-      <span class="list-total">{% if line.priced_later %}<span class="muted">from {{ line.unit_pence|gbp }}</span>{% else %}{{ line.total_pence|gbp }}{% endif %}</span>
-      {% if line.kind == "item" and line.name == quote_name %}
-      <form method="post" action="/atelier/list/quote/" enctype="multipart/form-data" class="quote-note" id="quote">
-        <label for="quote-text"><strong>Tell us about it</strong> <span class="muted small">so we can quote before it arrives</span></label>
-        <textarea id="quote-text" name="text" rows="3" maxlength="{{ quote_max_text }}" placeholder="What it is, the fabric if you know it, and anything we should look at. For example: a cream wool cape coat with a fur collar, a wine stain on the left sleeve.">{{ quote_note.text }}</textarea>
-        {% if quote_error %}<p class="notice-line small" role="alert">{{ quote_error }}</p>{% endif %}
-        {% if quote_note.photos %}<div class="quote-photos">
-          {% for p in quote_note.photos %}<figure><img src="/atelier/list/quote/photo/{{ loop.index0 }}" alt="Your photo {{ loop.index }}">
-            <button class="link small" name="remove" value="{{ loop.index0 }}">Remove</button></figure>{% endfor %}
-        </div>{% endif %}
-        <div class="quote-actions">
-          {% if quote_note.photos|length < quote_max_photos %}<label class="quote-file"><input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/*">
-            <span class="btn">Add a photo</span>
-            <span class="small muted" data-file-name>{% if quote_note.photos %}{{ quote_note.photos|length }} of {{ quote_max_photos }}{% else %}Optional, up to {{ quote_max_photos }}{% endif %}</span></label>{% endif %}
-          <button class="btn">Save</button>
+  {% set counted = summary.counted_pence %}{% set short = summary.short_pence("home") %}
+  <div class="lb">
+    <ul class="lb-lines" aria-label="Pieces in your list">
+      {% for line in summary.lines %}
+      <li class="lb-line">
+        <a class="lb-img{% if not line.image %} empty{% endif %}" href="{{ line.href or '#' }}" tabindex="-1" aria-hidden="true">{% if line.image %}<img src="{{ line.image|small }}" alt="" loading="lazy" decoding="async">{% else %}<img class="price-mark" src="{{ footer.anagram }}" alt="" loading="lazy">{% endif %}</a>
+        <div class="lb-what">
+          <a class="lb-name" href="{{ line.href or '#' }}">{{ line.name }}</a>
+          <span class="price-meta">{{ line.meta }}{% if line.kind == "pack" %} · {{ line.detail }}{% elif line.priced_later %} · {{ "Quoted after inspection" if line.sale_mode == "quote" else "Measured at the atelier" }}{% else %} · {{ line.unit_pence|gbp }} each{% endif %}</span>
+          <div class="lb-controls">
+            <form method="post" action="/atelier/list/" class="qty-form">
+              <input type="hidden" name="action" value="set"><input type="hidden" name="kind" value="{{ line.kind }}">
+              <input type="hidden" name="id" value="{{ line.id }}"><input type="hidden" name="back" value="/atelier/list/">
+              <button class="qty-btn" name="qty" value="{{ line.qty - 1 }}" aria-label="One fewer {{ line.name }}">−</button>
+              <span class="qty">{{ line.qty }}</span>
+              <button class="qty-btn" name="qty" value="{{ line.qty + 1 }}" aria-label="One more {{ line.name }}">+</button>
+            </form>
+            <form method="post" action="/atelier/list/"><input type="hidden" name="action" value="remove"><input type="hidden" name="kind" value="{{ line.kind }}">
+              <input type="hidden" name="id" value="{{ line.id }}"><input type="hidden" name="back" value="/atelier/list/"><button class="link small">Remove</button></form>
+          </div>
         </div>
-        {% if quote_note.text or quote_note.photos %}<p class="small muted" role="status">Saved. It goes with your booking.</p>{% endif %}
-      </form>
-      {% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  <div class="list-sum">
-    <div><span class="eyebrow">Estimate</span><strong class="list-estimate">{{ summary.estimate_pence|gbp }}</strong>
-      {% if summary.lines|selectattr("priced_later")|list %}<span class="muted small">plus pieces quoted after inspection</span>{% endif %}</div>
-    <p class="small">Saver collection and return: {{ terms.saver }}, one charge for both (included for members). No charge if you drop off at a LAVE atelier.</p>
+        <span class="lb-total">{% if line.priced_later %}<span class="muted">from {{ line.unit_pence|gbp }}</span>{% else %}{{ line.total_pence|gbp }}{% endif %}</span>
+        {% if line.kind == "item" and line.name == quote_name %}
+        <form method="post" action="/atelier/list/quote/" enctype="multipart/form-data" class="quote-note" id="quote">
+          <label for="quote-text"><strong>Tell us about it</strong> <span class="muted small">so we can quote before it arrives</span></label>
+          <textarea id="quote-text" name="text" rows="3" maxlength="{{ quote_max_text }}" placeholder="What it is, the fabric if you know it, and anything we should look at. For example: a cream wool cape coat with a fur collar, a wine stain on the left sleeve.">{{ quote_note.text }}</textarea>
+          {% if quote_error %}<p class="notice-line small" role="alert">{{ quote_error }}</p>{% endif %}
+          {% if quote_note.photos %}<div class="quote-photos">
+            {% for p in quote_note.photos %}<figure><img src="/atelier/list/quote/photo/{{ loop.index0 }}" alt="Your photo {{ loop.index }}">
+              <button class="link small" name="remove" value="{{ loop.index0 }}">Remove</button></figure>{% endfor %}
+          </div>{% endif %}
+          <div class="quote-actions">
+            {% if quote_note.photos|length < quote_max_photos %}<label class="quote-file"><input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/*">
+              <span class="btn">Add a photo</span>
+              <span class="small muted" data-file-name>{% if quote_note.photos %}{{ quote_note.photos|length }} of {{ quote_max_photos }}{% else %}Optional, up to {{ quote_max_photos }}{% endif %}</span></label>{% endif %}
+            <button class="btn">Save</button>
+          </div>
+          {% if quote_note.text or quote_note.photos %}<p class="small muted" role="status">Saved. It goes with your booking.</p>{% endif %}
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    <aside class="lb-summary" aria-label="Summary">
+      <h2>Summary</h2>
+      <dl>
+        <div><dt>{{ summary.count }} piece{{ "s" if summary.count != 1 }}</dt><dd>{{ summary.estimate_pence|gbp }}</dd></div>
+        <div><dt>Saver collection and return</dt><dd>{{ terms.saver }}</dd></div>
+      </dl>
+      {% if summary.lines|selectattr("priced_later")|list %}<p class="muted small">Plus pieces quoted after inspection.</p>{% endif %}
+      <div class="lb-min" role="status">
+        <div class="lb-bar"><span style="width: {{ 100 if not short else [100, (counted * 100 // (minimum_pence or 1))]|min }}%"></span></div>
+        <p class="small">{% if short %}{{ short|gbp }} more to reach the {{ minimum_pence|gbp }} minimum.{% else %}Minimum order of {{ minimum_pence|gbp }} reached.{% endif %}</p>
+      </div>
+      {% if list_blocked %}<span class="btn dark wide" role="link" aria-disabled="true" title="Add to your list to reach the minimum order">{{ "Checkout" if held else "Choose a collection time" }}</span>
+      {%- else %}<a class="btn dark wide" href="/book/">{{ "Checkout" if held else "Choose a collection time" }}</a>{% endif %}
+      <a class="btn wide" href="/atelier/prices/">Keep shopping</a>
+      <p class="muted small">Members: Saver included. No charge if you drop off at a LAVE atelier. We confirm each piece and its price when it arrives, before we charge.</p>
+      <form method="post" action="/atelier/list/"><input type="hidden" name="action" value="clear"><button class="link small">Clear the list</button></form>
+    </aside>
   </div>
-  <div class="ctas">{% if list_blocked %}<span class="btn dark" role="link" aria-disabled="true" title="Add to your list to reach the minimum order">{{ "Checkout" if held else "Choose a collection time" }}</span>
-    {%- else %}<a class="btn dark" href="/book/">{{ "Checkout" if held else "Choose a collection time" }}</a>{% endif %}<a class="btn" href="/atelier/prices/">Keep browsing</a></div>
-  <form method="post" action="/atelier/list/" class="center"><input type="hidden" name="action" value="clear"><button class="link small">Clear the list</button></form>
 {% else %}
-  <p class="center">Your list is empty. Browse the <a href="/atelier/prices/">prices</a> or <a href="/atelier/packs/">bundles</a> and add what you're sending. Can't find something? Add "Something else? We'll quote it".</p>
+  <p class="center">Your list is empty. Browse <a href="/atelier/prices/">Shop services</a> or <a href="/atelier/packs/">bundles</a> and add what you're sending. Can't find something? Add "Something else? We'll quote it".</p>
 {% endif %}
 </section>
 {% endblock %}

@@ -71,16 +71,36 @@
     const rows = [...document.querySelectorAll(".price-row")];
     const results = document.querySelector("[data-search-results]");
     const cards = document.querySelector("[data-shop-cards]");
+    const groups = [...document.querySelectorAll("[data-result-group]")];
+    const ROW = 5; // one row of tiles per category; "Show all" opens the rest
+    const open = new Set();
     const run = () => {
       const q = search.value.trim().toLowerCase();
-      rows.forEach((r) => { r.hidden = q && !r.dataset.name.includes(q); });
+      const words = q.split(/\s+/).filter(Boolean);
+      const hit = (el) => words.every((w) => el.dataset.name.includes(w));
+      rows.forEach((r) => { r.hidden = q && !hit(r); });
       if (results) { results.hidden = !q; if (cards) cards.hidden = !!q; }
+      let found = 0;
+      groups.forEach((g, i) => {
+        const tiles = [...g.querySelectorAll("[data-name]")];
+        const matches = q ? tiles.filter(hit) : [];
+        const shown = open.has(i) ? matches.length : ROW;
+        tiles.forEach((t) => { t.hidden = true; });
+        matches.forEach((t, n) => { t.hidden = n >= shown; });
+        g.hidden = !matches.length;
+        found += matches.length;
+        g.querySelector("[data-result-count]").textContent = `${matches.length} match${matches.length === 1 ? "" : "es"}`;
+        const more = g.querySelector("[data-result-more]");
+        more.hidden = matches.length <= ROW;
+        more.textContent = open.has(i) ? "Show fewer" : `Show all ${matches.length}`;
+        more.onclick = () => { open.has(i) ? open.delete(i) : open.add(i); run(); };
+      });
       document.querySelectorAll("[data-cat]").forEach((c) => { c.hidden = !c.querySelector(".price-row:not([hidden])"); });
       document.querySelectorAll("[data-dept]").forEach((d) => { d.hidden = !d.querySelector("[data-cat]:not([hidden])"); });
       const empty = document.querySelector("[data-price-empty]");
-      if (empty) empty.hidden = !q || !!document.querySelector(".price-row:not([hidden])");
+      if (empty) empty.hidden = !q || (groups.length ? found > 0 : !!document.querySelector(".price-row:not([hidden])"));
     };
-    search.addEventListener("input", run);
+    search.addEventListener("input", () => { open.clear(); run(); });
     if (search.value) run();
   }
 })();
