@@ -5,6 +5,8 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT = Path(__file__).resolve().parent.parent
+# LAVE's verified Google Business Profile "Ask for reviews" link (Stanley, 15 Dec 2026).
+GOOGLE_REVIEW_URL = "https://g.page/r/CT7jsRW-82WMEBM/review"
 
 
 class Settings(BaseSettings):
@@ -69,7 +71,8 @@ class Settings(BaseSettings):
     klaviyo_public_key: str = ""
     klaviyo_list_id: str = ""
     # Google review page for LAVE ("Ask for reviews" link in Google Business Profile). Shown after a 4 or 5 feedback score.
-    google_review_url: str = ""
+    # A blank LAVE_GOOGLE_REVIEW_URL keeps this verified link; set the variable only to point somewhere else.
+    google_review_url: str = GOOGLE_REVIEW_URL
     # Where error alerts go (services/alerts.py). Empty: the contact address.
     alert_email: str = ""
     # Text messages (Twilio). Without them, "driver on the way" messages go by email instead.
@@ -110,6 +113,11 @@ class Settings(BaseSettings):
             problems.append("LAVE_STORAGE_BUCKET, _ENDPOINT, _KEY_ID and _SECRET must all be set (Cloudflare R2)")
         if problems:
             raise RuntimeError("LAVE OS won't start in production: " + "; ".join(problems))
+
+    @field_validator("google_review_url")
+    @classmethod
+    def _review_default(cls, v: str) -> str:
+        return v.strip() or GOOGLE_REVIEW_URL
 
     @field_validator("database_url")
     @classmethod
