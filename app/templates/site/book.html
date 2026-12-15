@@ -11,6 +11,9 @@
   <span><strong>Your list goes with this booking:</strong> {{ planned.count }} item(s), estimate {{ planned.estimate_pence|gbp }}{% if planned.lines|selectattr("priced_later")|list %} plus pieces quoted after inspection{% endif %}.</span>
   <a class="link small" href="/atelier/list/">Review list</a>
 </div>
+{% if planned.lines|selectattr("name", "equalto", quote_name)|list and not request.cookies.get("lave_quote") %}
+<p class="list-preview small">Sending something to quote? <a class="link" href="/atelier/list/#quote">Describe it or add a photo</a> so we can price it sooner.</p>
+{% endif %}
 {% endif %}
 {% if short %}
 <section class="welcome tight">

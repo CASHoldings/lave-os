@@ -349,6 +349,15 @@ def get_order(order_id: int, staff: StaffUser = Depends(ops), db: Session = Depe
     return out
 
 
+@router.get("/orders/{order_id}/quote-photos/{index}")
+def quote_photo(order_id: int, index: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    """A photo the client added to the piece they want quoted (services/quote_notes.py)."""
+    from fastapi.responses import FileResponse
+    from app.services import quote_notes
+    name = quote_notes.order_photo(_order(db, order_id), index)
+    return FileResponse(quote_notes.photo_path(name), headers={"Cache-Control": "private, max-age=86400"})
+
+
 @router.patch("/orders/{order_id}")
 def patch_order(order_id: int, body: OrderPatch, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
     o = _order(db, order_id)

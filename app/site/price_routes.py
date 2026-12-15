@@ -1,14 +1,14 @@
 """Client-facing prices, packs and the client's list (what they plan to send with their next collection)."""
 from datetime import date
 
-from fastapi import APIRouter, Cookie, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi import APIRouter, Cookie, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Service
-from app.services import delivery
+from app.services import delivery, quote_notes
 from app.services import repository as repo
 from app.site.routes import render
 from app.site.store import site_dependency
@@ -115,14 +115,58 @@ def packs(request: Request, lave_list: str | None = Cookie(default=None), db: Se
 
 
 @router.get("/atelier/list/", response_class=HTMLResponse)
-def my_list(request: Request, lave_list: str | None = Cookie(default=None), db: Session = Depends(get_db)):
+def my_list(request: Request, error: str = "", lave_list: str | None = Cookie(default=None),
+            lave_quote: str | None = Cookie(default=None), db: Session = Depends(get_db)):
     atelier, clean = _atelier(request)
     summary = repo.summarise(db, _list_entries(lave_list))
     # Under the home minimum, booking is still open if the list reaches the drop-off minimum and members can drop off.
     blocked = summary.short_pence("home") and (summary.short_pence("dropoff") or not repo.dropoff_offered(db))
     return render(request, "site/list.html", section=atelier, subnav=clean, crumb="Your list", summary=summary,
                   list_blocked=blocked, rules=repo.rules(db), terms=delivery.public_terms(db),
-                  minimum_pence=repo.minimums(db)["home"])
+                  minimum_pence=repo.minimums(db)["home"], quote_note=quote_notes.load(lave_quote), quote_name=repo.QUOTE_IT,
+                  quote_error=error[:200], quote_max_photos=quote_notes.MAX_PHOTOS, quote_max_text=quote_notes.MAX_TEXT)
+
+
+# The piece to quote: a description and up to three photos, kept with the list until booking (services/quote_notes.py)
+
+@router.post("/atelier/list/quote/")
+async def change_quote_note(request: Request, text: str = Form(""), remove: int = Form(-1),
+                            photo: UploadFile | None = File(None), lave_quote: str | None = Cookie(default=None)):
+    from urllib.parse import quote
+    from app.services import accounts
+    note = quote_notes.load(lave_quote)
+    note["text"] = quote_notes.clean(text)
+    if 0 <= remove < len(note["photos"]):
+        note["photos"].pop(remove)
+    error = ""
+    data = await photo.read(quote_notes.MAX_PHOTO + 1) if photo is not None and photo.filename else b""
+    if data:
+        ip = request.client.host if request.client else "?"
+        if len(note["photos"]) >= quote_notes.MAX_PHOTOS:
+            error = f"You can add up to {quote_notes.MAX_PHOTOS} photos. Remove one to add another."
+        elif not accounts.allow(f"quote-photo:{ip}", limit=30, window_seconds=60 * 60):
+            error = "Too many photos sent from this connection. Try again in an hour."
+        else:
+            try:
+                note["photos"].append(quote_notes.save_photo(data))
+            except HTTPException as e:
+                error = str(e.detail)
+    response = RedirectResponse("/atelier/list/" + (f"?error={quote(error)}" if error else "") + "#quote", status_code=303)
+    if quote_notes.has(note):
+        response.set_cookie(quote_notes.COOKIE, quote_notes.dump(note), max_age=60 * 60 * 24 * 60, httponly=True,
+                            samesite="lax", secure=request.url.scheme == "https", path="/")
+    else:
+        response.delete_cookie(quote_notes.COOKIE, path="/")
+    return response
+
+
+@router.get("/atelier/list/quote/photo/{index}")
+def quote_photo(index: int, lave_quote: str | None = Cookie(default=None)):
+    """The visitor's own photos only: names come from their cookie."""
+    photos = quote_notes.load(lave_quote)["photos"]
+    if not 0 <= index < len(photos):
+        raise HTTPException(404, "Photo not found.")
+    return FileResponse(quote_notes.photo_path(photos[index]), headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.post("/atelier/list/")
@@ -159,4 +203,6 @@ def change_list(request: Request, action: str = Form("add"), kind: str = Form("i
                             secure=request.url.scheme == "https", path="/")
     else:
         response.delete_cookie(repo.LIST_COOKIE, path="/")
+    if action == "clear":
+        response.delete_cookie(quote_notes.COOKIE, path="/")
     return response

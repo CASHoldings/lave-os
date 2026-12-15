@@ -323,3 +323,6 @@ table.scorecard td:first-child { width: 40%; }
 .notes-read .notice { margin: 16px 0 0; }
 .notes-read hr { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
 .notes-edit { min-height: 520px; font-size: 14.5px; line-height: 1.7; padding: 16px 18px; max-width: 980px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; }
+
+/* A piece to quote: the client's description and photos */
+.quote-note .thumb-row img { width: 96px; height: 96px; }

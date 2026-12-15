@@ -200,3 +200,15 @@ document.addEventListener("click", (e) => {
   bar.innerHTML = `Collection reserved until <strong>${label}</strong> · <a href="/atelier/list/">Basket</a> · <a href="/book/">Checkout</a>`;
   document.body.prepend(bar);
 })();
+
+/* Your list, the piece to quote: a chosen photo is sent straight away (with the description typed so far). */
+(() => {
+  document.querySelectorAll(".quote-note input[type=file]").forEach((input) => {
+    input.addEventListener("change", () => {
+      if (!input.files.length) return;
+      const name = input.form.querySelector("[data-file-name]");
+      if (name) name.textContent = "Adding your photo…";
+      input.form.submit();
+    });
+  });
+})();

@@ -36,6 +36,24 @@
         <button class="qty-btn" name="qty" value="{{ line.qty + 1 }}" aria-label="One more {{ line.name }}">+</button>
       </form>
       <span class="list-total">{% if line.priced_later %}<span class="muted">from {{ line.unit_pence|gbp }}</span>{% else %}{{ line.total_pence|gbp }}{% endif %}</span>
+      {% if line.kind == "item" and line.name == quote_name %}
+      <form method="post" action="/atelier/list/quote/" enctype="multipart/form-data" class="quote-note" id="quote">
+        <label for="quote-text"><strong>Tell us about it</strong> <span class="muted small">so we can quote before it arrives</span></label>
+        <textarea id="quote-text" name="text" rows="3" maxlength="{{ quote_max_text }}" placeholder="What it is, the fabric if you know it, and anything we should look at. For example: a cream wool cape coat with a fur collar, a wine stain on the left sleeve.">{{ quote_note.text }}</textarea>
+        {% if quote_error %}<p class="notice-line small" role="alert">{{ quote_error }}</p>{% endif %}
+        {% if quote_note.photos %}<div class="quote-photos">
+          {% for p in quote_note.photos %}<figure><img src="/atelier/list/quote/photo/{{ loop.index0 }}" alt="Your photo {{ loop.index }}">
+            <button class="link small" name="remove" value="{{ loop.index0 }}">Remove</button></figure>{% endfor %}
+        </div>{% endif %}
+        <div class="quote-actions">
+          {% if quote_note.photos|length < quote_max_photos %}<label class="quote-file"><input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/*">
+            <span class="btn">Add a photo</span>
+            <span class="small muted" data-file-name>{% if quote_note.photos %}{{ quote_note.photos|length }} of {{ quote_max_photos }}{% else %}Optional, up to {{ quote_max_photos }}{% endif %}</span></label>{% endif %}
+          <button class="btn">Save</button>
+        </div>
+        {% if quote_note.text or quote_note.photos %}<p class="small muted" role="status">Saved. It goes with your booking.</p>{% endif %}
+      </form>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>
