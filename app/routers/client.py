@@ -137,7 +137,7 @@ def _need_phone(client: Client, phone: str) -> None:
 
 @router.post("/bookings", status_code=201)
 def book(body: BookingRequest, response: Response, lave_list: str | None = Cookie(default=None),
-         lave_hold: str | None = Cookie(default=None),
+         lave_hold: str | None = Cookie(default=None), lave_quote: str | None = Cookie(default=None),
          client: Client = Depends(current_client), db: Session = Depends(get_db)):
     address = _own_address(db, client, body.address_id) if body.address_id is not None else None
     pieces = wardrobe_svc.owned(db, client.id, body.wardrobe_item_ids)
@@ -147,7 +147,8 @@ def book(body: BookingRequest, response: Response, lave_list: str | None = Cooki
     # The client's list from the price list goes with the booking as an estimate, then the list is cleared.
     from app.services import repository as repo
     planned = repo.summarise(db, repo.parse_list(lave_list))
-    booked = repo.snapshot(planned) + wardrobe_svc.as_booked_lines(pieces)
+    from app.services import quote_notes
+    booked = quote_notes.attach(repo.snapshot(planned), quote_notes.load(lave_quote)) + wardrobe_svc.as_booked_lines(pieces)
     estimate = sum(line["unit_pence"] * line["qty"] for line in booked if not line["priced_later"])
     order = bookings_svc.place(
         db, client, address=address,
@@ -171,6 +172,8 @@ def book(body: BookingRequest, response: Response, lave_list: str | None = Cooki
         notices.booking_confirmed(db, order)
     if lave_list:
         response.delete_cookie(repo.LIST_COOKIE, path="/")
+    if lave_quote:
+        response.delete_cookie(quote_notes.COOKIE, path="/")
     if lave_hold:  # the reserved slot is now a booking
         from app.services import slots as slot_svc
         slot_svc.release(db, lave_hold)

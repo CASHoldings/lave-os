@@ -6,6 +6,13 @@
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const money = (p) => "£" + ((p || 0) / 100).toFixed(2);
   const toPence = (v) => Math.round(parseFloat(String(v).replace(/[£,\s]/g, "")) * 100);
+  // What the client told us about a piece to quote: their description and photos (services/quote_notes.py).
+  function quoteNote(o, l) {
+    if (!l.note && !l.photos?.length) return "";
+    const before = o.requested_items.slice(0, o.requested_items.indexOf(l)).reduce((n, x) => n + (x.photos?.length || 0), 0);
+    return `<div class="quote-note">${l.note ? `<p class="small" style="white-space:pre-wrap;margin:4px 0">“${esc(l.note)}”</p>` : ""}
+      ${l.photos?.length ? `<div class="thumb-row">${l.photos.map((_, i) => `<a href="/api/staff/orders/${o.id}/quote-photos/${before + i}" target="_blank" rel="noopener"><img src="/api/staff/orders/${o.id}/quote-photos/${before + i}" alt="Client's photo of the piece to quote" loading="lazy"></a>`).join("")}</div>` : ""}</div>`;
+  }
   const parse = (iso) => new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
   const D = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
   const DT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -550,6 +557,7 @@
       ${o.requested_wardrobe?.length ? `<div class="notice"><strong>Sending again from their Wardrobe:</strong> ${o.requested_wardrobe.map((w) => esc(w.title)).join(", ")}</div>` : ""}
       ${o.requested_items?.length ? `<div class="notice"><strong>Client's list${o.estimate_pence != null ? ` · estimate ${money(o.estimate_pence)}` : ""}:</strong>
         <ul class="plain-list">${o.requested_items.map((l) => `<li>${l.qty} × ${esc(l.name)}${l.kind === "pack" ? ` <span class="small muted">pack: ${esc(l.detail)}</span>` : ""}${l.priced_later ? ` <span class="small muted">(quote)</span>` : ""}
+          ${quoteNote(o, l)}
           ${itemsEditable && l.kind === "item" ? `<button class="link small" data-prefill="${l.id}" data-name="${esc(l.name)}">Add</button>` : ""}</li>`).join("")}</ul></div>` : ""}
       ${o.client_notes || o.requested_services.length ? `<div class="notice"><strong>From the client:</strong> ${esc(o.requested_services.map(human).join(", "))}${o.client_notes ? (o.requested_services.length ? " · " : "") + esc(o.client_notes) : ""}</div>` : ""}
       <div class="cols-3">

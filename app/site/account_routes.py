@@ -239,4 +239,4 @@ def book(request: Request, mode: str = "", items: str = "", postcode: str = "", 
     # (Wardrobe pieces sent again also count; the booking screen and the server check those.)
     short = False  # times first (Stanley, 14 Dec 2026): the minimum is checked at checkout, in the booking widget
     return render(request, "site/book.html", crumbs=[("Home", "/"), ("Atelier", "/atelier/"), ("Book a collection", "/book/")], client=client, mode="drop_off" if mode == "drop_off" or (can_drop and planned.short_pence("home")) else "",
-                  items=items, planned=planned, short=short, postcode=postcode[:12])
+                  items=items, planned=planned, short=short, postcode=postcode[:12], quote_name=repo.QUOTE_IT)

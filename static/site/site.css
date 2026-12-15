@@ -1032,3 +1032,16 @@ html { font-size: 100%; }
 .lb-min p { margin: 8px 0 0; }
 @media (max-width: 560px) { .lb-line { grid-template-columns: 84px minmax(0, 1fr); gap: 14px; } .lb-img { width: 84px; } .lb-total { grid-column: 2; text-align: left; } .lb-summary { position: static; } }
 .search-tiles { padding: 0; margin-top: 0; }
+
+/* Your list: what the client tells us about the piece to quote (services/quote_notes.py) */
+.lb-line .quote-note { grid-column: 2 / -1; display: grid; gap: 10px; background: var(--panel); padding: 16px; }
+.quote-note textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); background: #fff; resize: vertical; }
+.quote-photos { display: flex; gap: 12px; flex-wrap: wrap; }
+.quote-photos figure { margin: 0; display: grid; gap: 4px; justify-items: start; }
+.quote-photos img { width: 96px; height: 96px; object-fit: cover; }
+.quote-actions { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.quote-file { display: flex; gap: 12px; align-items: center; cursor: pointer; position: relative; }
+.quote-file .btn { white-space: nowrap; }
+.quote-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.quote-file input:focus-visible + .btn { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 560px) { .lb-line .quote-note { grid-column: 1 / -1; } }
