@@ -295,6 +295,7 @@
         ${d.partners ? d.partners.due_today.map((r) => `<a class="alert" href="#/partners/batches/${r.id}">Collect ${esc(r.ref)} from ${esc(r.partner)} today (${r.outstanding} items)</a>`).join("") : ""}
         ${d.partners?.open_incidents ? `<a class="alert" href="#/partners/batches">${d.partners.open_incidents} open partner incident${d.partners.open_incidents === 1 ? "" : "s"}</a>` : ""}
       </div>` : ""}
+      ${d.route_advice?.length ? `<section class="panel"><h2>Route suggestions</h2><p class="small muted">Suggestions only: nothing has been moved. Thin days need 8 collections by their cut-off; returns at risk are those the partner can't have back in time.</p><div class="alerts">${d.route_advice.map((n) => `<a class="alert" href="${esc(n.href)}">${esc(n.text)}</a>`).join("")}</div></section>` : ""}
       ${me.role !== "driver" ? `<section class="panel" id="run"><h2>Tomorrow's run</h2><p class="loading">Loading…</p></section>` : ""}
       ${me.role !== "driver" ? `<section class="panel" id="coming-up"><h2>Coming up for members</h2><p class="loading">Loading…</p></section>` : ""}
       <section class="panel"><h2>Drop-off check-in</h2>
@@ -2472,6 +2473,12 @@
               <label>Minutes per stop (door and drive)<input name="minutes_per_stop" type="number" min="5" value="${r.minutes_per_stop}" ${dis}></label>
               <label>Send arrival times at<input name="send_eta_at" type="time" value="${esc(r.send_eta_at)}" ${dis}></label>
             </div>
+            <h3>Partner turnaround</h3>
+            <p class="small muted">Bags reach the partner's evening drop-off on the collection day. A return booked before they can be back shows on Today as at risk, with the route day it can really make.</p>
+            <div class="form-grid">
+              <label>Hand-off time on the collection day<input name="handover_time" type="time" value="${esc(r.handover_time)}" ${dis}></label>
+              <label>Partner turnaround (hours)<input name="partner_hours" type="number" min="1" value="${r.partner_hours}" ${dis}></label>
+            </div>
           </section>
           <h2>Zones</h2>
           ${zones.map(zoneForm).join("")}
@@ -2498,7 +2505,8 @@
             days: [...f.querySelectorAll('[name="days"]:checked')].map((x) => Number(x.value)),
             min_orders: Number(f.min_orders.value), confirm_days_before: Number(f.confirm_days_before.value), confirm_time: f.confirm_time.value,
             popular_at: Number(f.popular_at.value), quiet_below: Number(f.quiet_below.value), quiet_surcharge_pence: toPence(f.quiet_surcharge.value),
-            minutes_per_stop: Number(f.minutes_per_stop.value), send_eta_at: f.send_eta_at.value });
+            minutes_per_stop: Number(f.minutes_per_stop.value), send_eta_at: f.send_eta_at.value,
+            handover_time: f.handover_time.value, partner_hours: Number(f.partner_hours.value) });
         }, "Zones and route days saved"));
         f.querySelectorAll("[data-run]").forEach((b) => b.addEventListener("click", act(() => {
           const days = new Set(r.run_anyway);

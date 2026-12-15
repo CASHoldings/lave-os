@@ -95,3 +95,43 @@ def test_driver_two_stops_away(api, staff_headers, db_session):
     api.patch(f"/api/staff/bookings/{ids[1]}", headers=staff_headers, json={"status": "missed"})
     with db_session() as db:
         assert {b.id for b in db.scalars(select(Booking).where(Booking.near_sent_at.is_not(None)))} == {ids[2], ids[3]}
+
+
+# Daily suggestions and returns at risk (app/services/route_advice.py)
+
+def test_a_thin_day_near_its_cut_off_is_offered_a_fuller_day(api, staff_headers, db_session):
+    from tests.test_routes import _book
+    _on(api, staff_headers)
+    _book(db_session, date(2026, 10, 8), 3)
+    _book(db_session, date(2026, 10, 10), 6)
+    advice = api.get("/api/staff/dashboard", headers=staff_headers).json()["route_advice"]
+    thu = next(a for a in advice if a["day"] == "2026-10-08")
+    assert "3 of 8 collections, cut-off Tue 6 Oct 6pm" in thu["text"] and "Sat 10 Oct (6 booked)" in thu["text"]
+    # Saturday's cut-off is more than two days off: no line yet. Tuesday is past its cut-off with nothing booked.
+    assert {a["day"] for a in advice} == {"2026-10-08"}
+
+
+def test_returns_the_partner_cannot_make_are_flagged(api, staff_headers, db_session):
+    from app.models import Address, Order
+    from app.services import route_advice
+    _on(api, staff_headers)
+    with db_session() as s:
+        c = Client(email=f"r{secrets.token_hex(4)}@example.com", first_name="Robin")
+        s.add(c)
+        s.flush()
+        a = Address(client_id=c.id, line1="22 Northcote Road", postcode="SW11 1YF", city="London")
+        o = Order(client_id=c.id)
+        s.add_all([a, o])
+        s.flush()
+        for kind, day in ((BookingKind.collection, 8), (BookingKind.delivery, 10)):
+            s.add(Booking(client_id=c.id, order_id=o.id, address_id=a.id, kind=kind, mode=BookingMode.lave_collects,
+                          window_type=WindowType.saver, starts_at=datetime(2026, 10, day, 16), ends_at=datetime(2026, 10, day, 19)))
+        s.commit()
+    # Handed over Thursday 10pm + 48 hours = Saturday 10pm: Saturday's 4pm return can't be made; Tuesday can.
+    with db_session() as db:
+        risk = route_advice.returns_at_risk(db)
+    assert len(risk) == 1 and "Next route day it can make: Tue 13 Oct" in risk[0]["text"]
+    # Once partners turn around in 32 hours (Saturday 6am), it's fine.
+    _on(api, staff_headers, partner_hours=32)
+    with db_session() as db:
+        assert route_advice.returns_at_risk(db) == []
