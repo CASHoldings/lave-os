@@ -135,9 +135,31 @@ def set_setting(db: Session, key: str, value) -> None:
     db.add(row)
 
 
+# Saved private rules text brought up to date on deploy (old wording, new wording): no free-collection threshold,
+# drop-offs £40 with no charge and collected from the atelier (Stanley, 15 Dec 2026). Notes edited by hand are kept.
+RULES_TEXT_CHANGES = [
+    ("Non-members: Saver free from £45, else £4.95; one-hour £6.95.",
+     "Non-members: Saver £4.95 on every home order (no free-collection threshold, 15 Dec 2026); one-hour £6.95. "
+     "Atelier drop-offs: no charge, minimum £40, collected from the atelier."),
+    (" · free collection & delivery from £45 (non-members)", ""),
+]
+
+
+def update_rules_text(db: Session) -> int:
+    """Apply RULES_TEXT_CHANGES to the saved rules and notes. Returns how many changed. Caller commits."""
+    row = db.get(SiteSetting, "repository.rules_text")
+    if not row or not row.value:
+        return 0
+    text, changed = row.value, 0
+    for old, new in RULES_TEXT_CHANGES:
+        if old in text:
+            text, changed = text.replace(old, new), changed + 1
+    row.value = text
+    return changed
+
+
 def rules(db: Session) -> dict:
     return {**{k: setting(db, k, v) for k, v in MINIMUM_DEFAULTS.items()},
-            "free_delivery_from_pence": setting(db, "free_delivery_from_pence", 4500),
             "minimum_margin": setting(db, "minimum_margin", 65),
             "text": setting(db, "rules_text", RULES_MD.read_text() if RULES_MD.exists() else "")}
 
@@ -421,7 +443,6 @@ class ListSummary:
     lines: list[ListLine] = field(default_factory=list)
     estimate_pence: int = 0
     warnings: list[str] = field(default_factory=list)
-    free_delivery_from_pence: int = 4500
     count: int = 0
     counted_pence: int = 0  # towards the minimum order (quotes at their "from" price)
     minimums: dict = field(default_factory=dict)  # {"home": pence, "dropoff": pence}; empty: no minimum (curated pack)
@@ -433,15 +454,11 @@ class ListSummary:
             return 0  # something to quote: priced at the atelier, and topped up to the minimum there if under it
         return max(0, self.minimums.get(mode, 0) - self.counted_pence)
 
-    @property
-    def to_free_delivery_pence(self) -> int:
-        return max(0, self.free_delivery_from_pence - self.estimate_pence)
-
 
 # Minimum order: the items in a booking must come to at least the home-collection or drop-off minimum (Settings →
 # Collection & delivery). Quotes and measured items count at their "from" price. A booking with a curated pack has no
 # minimum. A booking with no list is topped up to the minimum at review if its counted items come to less.
-MINIMUM_DEFAULTS = {"home_minimum_pence": 4000, "dropoff_minimum_pence": 2000}
+MINIMUM_DEFAULTS = {"home_minimum_pence": 4000, "dropoff_minimum_pence": 4000}
 # Quick-add buttons offered when a list is under the minimum: (label, price-list item).
 QUICK_ADD = [("Shirt", "Shirt, non-member hung"), ("Trousers", "Trousers, standard"), ("T-shirt", "T-shirt, washable"),
              ("Knitwear", "Knitwear, light")]
@@ -483,8 +500,7 @@ def dropoff_offered(db: Session) -> bool:
 
 
 def summarise(db: Session, entries: dict[str, int]) -> ListSummary:
-    r = rules(db)
-    out = ListSummary(free_delivery_from_pence=r["free_delivery_from_pence"])
+    out = ListSummary()
     ids = [int(k[1:]) for k in entries if k[0] == "i"]
     by_id = {s.id: s for s in db.scalars(select(Service).where(Service.id.in_(ids)))} if ids else {}
     pack_ids = [int(k[1:]) for k in entries if k[0] == "p"]
@@ -508,7 +524,8 @@ def summarise(db: Session, entries: dict[str, int]) -> ListSummary:
         out.minimums = minimums(db)
     if short := out.short_pence("home"):
         out.warnings.append(short_text(db, short, "home") + (
-            f" For members dropping off at a LAVE atelier, it's {pounds(out.minimums['dropoff'])}." if dropoff_offered(db) else ""))
+            f" For members dropping off at a LAVE atelier, it's {pounds(out.minimums['dropoff'])}."
+            if dropoff_offered(db) and out.minimums["dropoff"] != out.minimums["home"] else ""))
         by_name = {s.name: s for s in db.scalars(select(Service).where(Service.name.in_([n for _, n in QUICK_ADD]),
                                                                       Service.active.is_(True)))}
         out.quick_add = [{"label": label, "id": by_name[name].id, "price_pence": by_name[name].price_pence}

@@ -408,7 +408,18 @@ POLICY_CHANGES = [
     ("/policies/terms/", "we charge the minimum, and Saver collection and delivery stays free.\n",
      "we charge the minimum.\n", "15 December 2026"),
     ("/policies/terms/", "Saver collection and delivery is free on every home collection that meets the £45 minimum.",
-     "Saver collection and delivery is free on orders of £45 or more, otherwise £4.95.", "15 December 2026"),
+     "Saver collection and delivery is £4.95.", "15 December 2026"),
+    # No free-collection threshold; drop-off minimum £40 with no collection or delivery charge (Stanley, 15 Dec 2026).
+    ("/policies/terms/", "Saver collection and delivery is free on orders of £45 or more, otherwise £4.95.",
+     "Saver collection and delivery is £4.95.", "15 December 2026"),
+    ("/policies/terms/", "For members dropping off at a LAVE atelier, the minimum is £20.",
+     "For members dropping off at a LAVE atelier, the minimum is also £40.", "15 December 2026"),
+    ("/policies/terms/", "including one-hour windows.\n- If our prices change",
+     "including one-hour windows.\n    - Atelier drop-offs: no collection or delivery charge, as you collect your pieces "
+     "from the atelier.\n- If our prices change", "15 December 2026"),
+    # Drop-off clients collect from the atelier (Stanley, 15 Dec 2026).
+    ("/policies/terms/", "Members can also drop items off at a LAVE atelier.\n",
+     "Members can also drop items off at a LAVE atelier and collect them there once they're ready.\n", "15 December 2026"),
 ]
 
 

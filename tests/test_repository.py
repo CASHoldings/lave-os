@@ -59,7 +59,7 @@ def test_figures_match_the_sheet(db_session):
 def test_price_list_shows_prices_but_never_costs(api):
     page = api.get("/atelier/prices/").text
     for text in ["Shirt, non-member hung", "£5.99", "5 for £29.95", "Best value in sets of 5", "Leather jacket", "from</span> £109.99",
-                 "Quoted after inspection", "per m²", "Bundles", "Shirts &amp; tops", "Pressing only", "Bathroom", "Intimates", "Free Saver collection and delivery on orders from £45"]:
+                 "Quoted after inspection", "per m²", "Bundles", "Shirts &amp; tops", "Pressing only", "Bathroom", "Intimates", "Collection and return in a 3-hour Saver window is £4.95, one charge for both"]:
         assert text in page, text
     for secret in ["American Standard", "SoFresh", "Market reference", "Margin", "American basis", "£1.40"]:
         assert secret not in page, secret
@@ -94,7 +94,7 @@ def test_client_list_estimate_and_rules(api, db_session):
     r = _add(api, "pack", week.id)
     assert r["estimate_pence"] == 2995 + 4395
     page = api.get("/atelier/list/").text
-    assert "The Work Week" in page and "Quoted after inspection" in page and "£73.90" in page and "Free Saver collection and delivery" in page
+    assert "The Work Week" in page and "Quoted after inspection" in page and "£73.90" in page and "Saver collection and return: £4.95, one charge for both" in page
     r = _add(api, "item", shirt.id, 0, action="set")
     assert r["qty"] == 0 and r["count"] == 2  # the jacket and the pack remain
     assert api.post("/atelier/list/", data={"action": "add", "kind": "item", "id": 999999}).status_code == 404
@@ -152,12 +152,13 @@ def test_admin_edits_items_and_packs_follow(api, staff_headers, db_session):
 
 def test_rules_drive_the_client_list(api, staff_headers, db_session):
     r = api.put("/api/staff/repository/rules", headers=staff_headers,
-                json={"home_minimum_pence": 3500, "dropoff_minimum_pence": 2000, "free_delivery_from_pence": 6000,
+                json={"home_minimum_pence": 3500, "dropoff_minimum_pence": 2000,
                       "minimum_margin": 70, "text": "House rules"})
     assert r.status_code == 200 and r.json()["home_minimum_pence"] == 3500
     shirt = _item(db_session, "Shirt, non-member hung")
     assert f"add £{(3500 - 5 * shirt.price_pence) / 100:.2f} more" in _add(api, "item", shirt.id, 5)["warnings"][0]
-    assert "Free Saver collection and delivery on orders from £60" in api.get("/atelier/prices/").text
+    page = api.get("/atelier/prices/").text
+    assert "Minimum order £35" in page and "Free Saver" not in page and "free on orders from" not in page
     assert _admin_overview(api, staff_headers)["stats"]["low_margin"] > 0
 
 
@@ -310,3 +311,18 @@ def test_shop_services_pages(api, db_session):
         pages = repo.shop_pages(db)
         shown = [x for x in repo.items(db, active_only=True) if x.show_online]
     assert sorted(x.id for p in pages for x in p["items"]) == sorted(x.id for x in shown)
+
+
+def test_pricing_rules_show_collection_fees_and_update_old_notes(api, staff_headers, db_session):
+    """The "Free collection from" box became the non-member collection & return charges (Stanley, 15 Dec 2026)."""
+    from app.services import repository as repo
+    rules = _admin_overview(api, staff_headers)["rules"]
+    assert "free_delivery_from_pence" not in rules and rules["nonmember_saver_pence"] == 495 and rules["nonmember_one_hour_pence"] == 695
+    r = api.put("/api/staff/repository/rules", headers=staff_headers, json={
+        "home_minimum_pence": 4000, "dropoff_minimum_pence": 4000, "nonmember_saver_pence": 550,
+        "nonmember_one_hour_pence": 750, "minimum_margin": 65, "text": "- 4. Non-members: Saver free from £45, else £4.95; one-hour £6.95."})
+    assert r.status_code == 200 and r.json()["nonmember_saver_pence"] == 550 and r.json()["nonmember_one_hour_pence"] == 750
+    with db_session() as db:
+        assert repo.update_rules_text(db) == 1 and repo.update_rules_text(db) == 0
+        db.commit()
+        assert "no free-collection threshold" in repo.rules(db)["text"]

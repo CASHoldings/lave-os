@@ -42,8 +42,7 @@
   <div class="list-sum">
     <div><span class="eyebrow">Estimate</span><strong class="list-estimate">{{ summary.estimate_pence|gbp }}</strong>
       {% if summary.lines|selectattr("priced_later")|list %}<span class="muted small">plus pieces quoted after inspection</span>{% endif %}</div>
-    {% if summary.to_free_delivery_pence %}<p class="small">Add {{ summary.to_free_delivery_pence|gbp }} more for free Saver collection and delivery. Under {{ terms.threshold }}, it's {{ terms.under }}, one charge for both collection and return.</p>
-    {% else %}<p class="small ok">Free Saver collection and delivery.</p>{% endif %}
+    <p class="small">Saver collection and return: {{ terms.saver }}, one charge for both (included for members). No charge if you drop off at a LAVE atelier.</p>
   </div>
   <div class="ctas">{% if list_blocked %}<span class="btn dark" role="link" aria-disabled="true" title="Add to your list to reach the minimum order">{{ "Checkout" if held else "Choose a collection time" }}</span>
     {%- else %}<a class="btn dark" href="/book/">{{ "Checkout" if held else "Choose a collection time" }}</a>{% endif %}<a class="btn" href="/atelier/prices/">Keep browsing</a></div>

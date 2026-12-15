@@ -90,13 +90,13 @@ def order_value(o: Order) -> int:
 def examples(db: Session, a: dict) -> list[dict]:
     """What one order earns at the current settings, against the trip cost of a job."""
     cfg = delivery.config(db)
-    home, drop, free = cfg["home_minimum_pence"], cfg["dropoff_minimum_pence"], cfg["free_saver_threshold_pence"]
+    home, drop = cfg["home_minimum_pence"], cfg["dropoff_minimum_pence"]
     rows = [
         ("Smallest home order, member", home, 0),
         ("Smallest home order, non-member", home, delivery.charge(cfg, None, home, False)),
-        ("Smallest drop-off, member", drop, 0),
-        (f"{repo.pounds(free)} order, non-member (free Saver)", free, delivery.charge(cfg, None, free, False)),
-        (f"{repo.pounds(free - 100)} order, non-member", free - 100, delivery.charge(cfg, None, free - 100, False)),
+        ("Smallest drop-off (no collection or delivery charge)", drop, 0),
+        (f"{repo.pounds(a['target_order_pence'])} order, non-member", a["target_order_pence"],
+         delivery.charge(cfg, None, a["target_order_pence"], False)),
     ]
     return [{"label": label, "items_pence": items, "fee_pence": fee, "contribution_pence": contribution(a, items, 0, fee)}
             for label, items, fee in rows]
@@ -113,7 +113,6 @@ def _week_start(d: date) -> date:
 def period(db: Session, a: dict, first: date, end: date) -> dict:
     """Route days, jobs, orders and contribution from `first` up to (not including) `end`."""
     start, stop = datetime.combine(first, time.min), datetime.combine(end, time.min)
-    free = delivery.config(db)["free_saver_threshold_pence"]
     stops = db.scalars(select(Booking).where(Booking.mode == BookingMode.lave_collects, Booking.status != BookingStatus.cancelled,
                                              Booking.starts_at >= start, Booking.starts_at < stop)).all()
     firsts = db.scalars(select(Booking).where(Booking.kind == BookingKind.collection, Booking.status != BookingStatus.cancelled,
@@ -134,7 +133,7 @@ def period(db: Session, a: dict, first: date, end: date) -> dict:
         "jobs_per_route_day": round(jobs / len(days), 1) if days else None,
         "trip_cost_per_job_pence": round(route_cost / jobs) if jobs else None,
         "orders": len(orders), "valued_orders": len(valued), "average_order_pence": round(sum(values) / len(values)) if values else None,
-        "under_free_share": round(100 * sum(1 for v in values if v < free) / len(values)) if values else None,
+        "fee_share": round(100 * sum(1 for o in valued if o.fees_pence) / len(valued)) if valued else None,
         "contribution_per_order_pence": round(total / len(contribs)) if contribs else None,
         "contribution_pence": total, "route_cost_pence": route_cost,
         "after_route_pence": total - route_cost,
@@ -164,7 +163,7 @@ def levers(db: Session) -> dict:
     floor = repo.rules(db)["minimum_margin"]
     return {
         "home_minimum_pence": cfg["home_minimum_pence"], "dropoff_minimum_pence": cfg["dropoff_minimum_pence"],
-        "free_saver_threshold_pence": cfg["free_saver_threshold_pence"], "nonmember_saver_under_pence": cfg["nonmember_saver_under_pence"],
+        "nonmember_saver_under_pence": cfg["nonmember_saver_under_pence"],
         "nonmember_one_hour_pence": cfg["nonmember_one_hour_pence"], "essence_one_hour_pence": cfg["essence_one_hour_pence"],
         "dropoff_enabled": cfg["dropoff_enabled"],
         "ateliers_active": len(db.scalars(select(AtelierLocation.id).where(AtelierLocation.status == "active")).all()),

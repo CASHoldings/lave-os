@@ -32,7 +32,7 @@ def test_first_missed_visit_is_free_then_the_charge_applies(api, client_headers,
     r = api.post(f"/api/me/bookings/{coll['id']}/move", headers=client_headers, json={"template_id": later["template_id"], "day": later["day"]})
     assert r.status_code == 200 and r.json()["status"] == "scheduled"
 
-    # Missed again: the non-member Saver charge (as for an order under £45) is added to the order.
+    # Missed again: the non-member Saver charge (£4.95) is added to the order.
     mailer.OUTBOX.clear()
     b = _mark(api, staff_headers, coll["id"], "missed")
     assert b["missed"] == 2 and b["missed_fee_pence"] == 495
