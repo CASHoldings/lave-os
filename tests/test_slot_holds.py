@@ -75,27 +75,42 @@ def test_something_else_to_quote_is_on_the_price_list(api, db_session):
 
 def test_minimum_spend_is_40(api):
     from app.services import repository
-    assert repository.MINIMUM_DEFAULTS["home_minimum_pence"] == 4500
+    assert repository.MINIMUM_DEFAULTS["home_minimum_pence"] == 4000
 
 
 def test_price_faq_one_answer_for_minimum_and_free_delivery(api):
     page = api.get("/atelier/prices/").text
     assert "Is there a minimum order, and is delivery free?" in page
     assert "Is collection and delivery free?" not in page
-    assert "every order that does gets free collection and delivery" in page  # £45 and £45
+    assert "Collection and delivery in a 3-hour Saver window is free on orders from £45" in page  # £40 minimum
+    assert "every order that does gets free collection and delivery" not in page
 
 
-def test_live_terms_and_price_boxes_follow_the_45_minimum(api, db_session):
+def test_live_terms_and_price_boxes_follow_the_40_minimum(api, db_session):
     from sqlalchemy import select
     from app.models import PageContent
     from app.services import content
     with db_session() as db:
         page = db.scalar(select(PageContent).where(PageContent.path == "/policies/terms/"))
-        page.body = (page.body.replace("must come to at least £45.", "must come to at least £29.95.")
-                     .replace("Our bundles can", "Our curated packs can"))
+        page.body = (page.body.replace("must come to at least £40.", "must come to at least £45.")
+                     .replace("Our bundles can", "Our curated packs can")
+                     .replace("we charge the minimum.\n", "we charge the minimum, and Saver collection and delivery stays free.\n")
+                     .replace("free on orders of £45 or more, otherwise £4.95.",
+                              "free on every home collection that meets the £45 minimum."))
         db.commit()
-        assert content.update_policies(db) == 2
+        assert content.update_policies(db) == 4
     terms = api.get("/policies/terms/").text
-    assert "at least £45." in terms and "curated packs" not in terms and "Last updated 15 December 2026" in terms
+    assert "at least £40." in terms and "curated packs" not in terms and "Last updated 15 December 2026" in terms
+    assert "stays free" not in terms and "free on orders of £45 or more, otherwise £4.95." in terms
     page = api.get("/atelier/prices/").text
-    assert "Minimum order £45, delivery free" in page and "packs of 5" not in page and "Orders under" not in page
+    assert "Minimum order £40" in page and "Minimum order £40, delivery free" not in page and "packs of 5" not in page
+    assert "Free Saver collection and delivery on orders from £45" in page
+
+
+def test_fee_says_it_covers_collection_and_return(api):
+    """£40 minimum, £4.95 Saver under £45: wherever the fee shows, it covers both legs (Stanley, 15 Dec 2026)."""
+    prices = api.get("/atelier/prices/").text
+    assert "one charge for both collection and return" in prices
+    from app.models import Order
+    from app.services import delivery
+    assert delivery.charge_text(Order(fees_pence=495)) == "£4.95, one charge for both collection and return"

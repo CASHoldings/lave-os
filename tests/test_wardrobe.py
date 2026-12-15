@@ -3,7 +3,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _old_minimum(monkeypatch):
-    """A coat and a silk blouse (about £42) were over the old minimum; the default is now £45."""
+    """A coat and a silk blouse (about £42) were over the old £29.95 minimum, under today's £40 default."""
     from app.services import repository as _repo
     monkeypatch.setitem(_repo.MINIMUM_DEFAULTS, "home_minimum_pence", 2995)
 

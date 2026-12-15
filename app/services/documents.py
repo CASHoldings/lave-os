@@ -57,7 +57,7 @@ def order_lines(order: Order) -> tuple[list[dict], int, bool]:
                           "amount_pence": 0 if quote else item["unit_pence"] * item.get("qty", 1), "quote": quote})
     if order.missed_visits_pence:
         lines.append({"what": "Missed visit", "detail": "See our terms, section 10", "amount_pence": order.missed_visits_pence})
-    lines.append({"what": "Collection and delivery", "detail": "" if order.fees_pence else delivery.charge_text(order),
+    lines.append({"what": "Collection and delivery", "detail": "One charge for both collection and return" if order.fees_pence else delivery.charge_text(order),
                   "amount_pence": order.fees_pence})
     if order.discount_pence:
         lines.append({"what": "Discount", "detail": "", "amount_pence": -order.discount_pence})

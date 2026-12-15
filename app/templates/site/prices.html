@@ -38,7 +38,7 @@
   {% if terms.home_minimum == terms.threshold %}
   <li><strong>Minimum order {{ terms.home_minimum }}, delivery free</strong>For a home collection, your items come to {{ terms.home_minimum }} or more, and collection and delivery in a 3-hour Saver window is then free. Prefer a one-hour window? {{ terms.hour }}. Members dropping off at a LAVE atelier need {{ terms.dropoff_minimum }}, and one-hour is {{ terms.essence_hour }} for Essence, included for Elevate and Éclat.</li>
   {% else %}
-  <li><strong>Minimum order {{ terms.home_minimum }}</strong>For a home collection, your items come to {{ terms.home_minimum }} or more ({{ terms.dropoff_minimum }} for members dropping off at a LAVE atelier). Free Saver collection and delivery on orders from {{ terms.threshold }}, in a 3-hour window; {{ terms.under }} under that. Prefer a one-hour window? {{ terms.hour }}. One-hour {{ terms.essence_hour }} for Essence members, included for Elevate and Éclat.</li>
+  <li><strong>Minimum order {{ terms.home_minimum }}</strong>For a home collection, your items come to {{ terms.home_minimum }} or more ({{ terms.dropoff_minimum }} for members dropping off at a LAVE atelier). Free Saver collection and delivery on orders from {{ terms.threshold }}, in a 3-hour window; under that, {{ terms.under }}, one charge for both collection and return. Prefer a one-hour window? {{ terms.hour }}. One-hour {{ terms.essence_hour }} for Essence members, included for Elevate and Éclat.</li>
   {% endif %}
   <li><strong>Bundles</strong>Everyday staples are best value in sets of 5. Bundles group pieces you send together at one price, and can always be booked on their own.</li>
   <li><strong>Quoted with care</strong>Specialist pieces show a "from" price. We quote after inspection, and nothing is charged until you approve.</li>
@@ -48,7 +48,7 @@
   <h2>Collection and delivery</h2>
   <details><summary>How quickly will I get my clothes back?</summary>
     <p>We collect and deliver Monday to Saturday, 6am to 10pm. Most cleaning, wash &amp; fold and pressing comes back from {{ terms.turnaround }} hours after we collect: book a 6–7am collection on Monday and we can return it from 7am on Wednesday. Specialist pieces, alterations, repairs, curtains and rugs take longer; we'll confirm a date once we've seen them. If your return would fall on a Sunday or bank holiday, it moves to the next day we're open.</p></details>
-  {# One answer for both: the minimum order and free Saver delivery are the same figure (Stanley, 14 Dec 2026). #}
+  {# One answer for minimum order and delivery (Stanley, 14-15 Dec 2026). #}
   <details><summary>Is there a minimum order, and is delivery free?</summary>
     <p>For a home collection, your items need to come to {{ terms.home_minimum }} or more{% if terms.home_minimum == terms.threshold %}, and every order that does gets free collection and delivery in a 3-hour Saver window{% else %}. Collection and delivery in a 3-hour Saver window is free on orders from {{ terms.threshold }}, and {{ terms.under }} under that{% endif %}. A one-hour window is {{ terms.hour }}. Members always get Saver free; one-hour is {{ terms.essence_hour }} for Essence and included for Elevate and Éclat. One charge covers both collection and return.</p>
     <p>Members dropping off at a LAVE atelier need {{ terms.dropoff_minimum }}. Specialist pieces count at their "from" price, and bundles can always be booked on their own. If you book without a list and your items come to less once we've counted them, we charge the minimum.</p></details>

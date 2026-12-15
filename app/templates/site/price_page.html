@@ -6,7 +6,7 @@
 <section class="welcome tight">
   <p class="eyebrow"><a href="/atelier/prices/">Shop services</a></p>
   <h1>{{ shelf.name }}</h1>
-  <p>{{ shelf["items"]|length }} service{{ "s" if shelf["items"]|length != 1 }}. Add what you're sending; we confirm each piece when it arrives, before we charge. Minimum order {{ terms.home_minimum }}{% if terms.home_minimum == terms.threshold %}, with free Saver collection and delivery{% endif %}.</p>
+  <p>{{ shelf["items"]|length }} service{{ "s" if shelf["items"]|length != 1 }}. Add what you're sending; we confirm each piece when it arrives, before we charge. Minimum order {{ terms.home_minimum }}{% if terms.home_minimum == terms.threshold %}, with free Saver collection and delivery{% else %}. Saver collection and return is free from {{ terms.threshold }}, otherwise {{ terms.under }} for both{% endif %}.</p>
 </section>
 
 <div class="price-tools" data-price-tools>

@@ -42,7 +42,7 @@
   <div class="list-sum">
     <div><span class="eyebrow">Estimate</span><strong class="list-estimate">{{ summary.estimate_pence|gbp }}</strong>
       {% if summary.lines|selectattr("priced_later")|list %}<span class="muted small">plus pieces quoted after inspection</span>{% endif %}</div>
-    {% if summary.to_free_delivery_pence %}<p class="small">Add {{ summary.to_free_delivery_pence|gbp }} more for free Saver collection and delivery.</p>
+    {% if summary.to_free_delivery_pence %}<p class="small">Add {{ summary.to_free_delivery_pence|gbp }} more for free Saver collection and delivery. Under {{ terms.threshold }}, it's {{ terms.under }}, one charge for both collection and return.</p>
     {% else %}<p class="small ok">Free Saver collection and delivery.</p>{% endif %}
   </div>
   <div class="ctas">{% if list_blocked %}<span class="btn dark" role="link" aria-disabled="true" title="Add to your list to reach the minimum order">{{ "Checkout" if held else "Choose a collection time" }}</span>
