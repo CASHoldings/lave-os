@@ -1,0 +1,2924 @@
+[
+ {
+  "type": "Oxford shirt",
+  "terms": [
+   "oxford button down",
+   "oxford cotton shirt"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": "Shirt, non-member hung"
+ },
+ {
+  "type": "Poplin shirt",
+  "terms": [
+   "cotton poplin shirt",
+   "business poplin"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": "Shirt, non-member hung"
+ },
+ {
+  "type": "Dress shirt",
+  "terms": [
+   "office shirt",
+   "work shirt",
+   "business shirt"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": "Shirt, non-member hung"
+ },
+ {
+  "type": "Casual button-down",
+  "terms": [
+   "button up shirt",
+   "casual shirt"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": "Shirt, non-member hung"
+ },
+ {
+  "type": "Henley top",
+  "terms": [
+   "henley shirt",
+   "grandad top"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": "Top, long sleeve (wash & press)"
+ },
+ {
+  "type": "Rugby shirt",
+  "terms": [
+   "rugby polo",
+   "rugby top"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": "T-shirt/polo, washable"
+ },
+ {
+  "type": "Breton top",
+  "terms": [
+   "sailor stripe top",
+   "Breton tee"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": "Top, long sleeve (wash & press)"
+ },
+ {
+  "type": "Crew-neck tee",
+  "terms": [
+   "crew neck t-shirt",
+   "crew tee"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": "T-shirt, washable"
+ },
+ {
+  "type": "Longline tank top",
+  "terms": [
+   "tank",
+   "long vest top"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": "Vest top"
+ },
+ {
+  "type": "Cuban-collar shirt",
+  "terms": [
+   "camp collar shirt",
+   "revere collar shirt"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": "Shirt, non-member hung"
+ },
+ {
+  "type": "Tunic shirt",
+  "terms": [
+   "shirt tunic",
+   "longline shirt"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": null
+ },
+ {
+  "type": "Frilled blouse",
+  "terms": [
+   "ruffle blouse",
+   "frill top"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": null
+ },
+ {
+  "type": "Leg-of-mutton sleeve top",
+  "terms": [
+   "puff sleeve top",
+   "balloon sleeve blouse"
+  ],
+  "category": "Shirts & tops (wash & press)",
+  "service": null
+ },
+ {
+  "type": "Shell top",
+  "terms": [
+   "sleeveless blouse",
+   "shell blouse"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": "Top/blouse, plain"
+ },
+ {
+  "type": "Peplum top",
+  "terms": [
+   "peplum blouse",
+   "flared waist top"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": "Top/blouse, plain"
+ },
+ {
+  "type": "Wrap blouse",
+  "terms": [
+   "crossover blouse",
+   "wrap top"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": "Top/blouse, plain"
+ },
+ {
+  "type": "Smock top",
+  "terms": [
+   "smocked blouse",
+   "gathered top"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": null
+ },
+ {
+  "type": "Halter top",
+  "terms": [
+   "halterneck top",
+   "halter blouse"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": null
+ },
+ {
+  "type": "Camisole",
+  "terms": [
+   "cami",
+   "spaghetti strap top"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": null
+ },
+ {
+  "type": "Corset top",
+  "terms": [
+   "corset bodice",
+   "bustier",
+   "boned top"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": null
+ },
+ {
+  "type": "Off-the-shoulder blouse",
+  "terms": [
+   "bardot top",
+   "bardot blouse"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": null
+ },
+ {
+  "type": "Sheer blouse",
+  "terms": [
+   "chiffon blouse",
+   "see-through blouse"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": null
+ },
+ {
+  "type": "Embroidered top",
+  "terms": [
+   "stitched motif top",
+   "embroidered blouse"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": null
+ },
+ {
+  "type": "Lace bodysuit",
+  "terms": [
+   "lace body",
+   "sheer bodysuit"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": null
+ },
+ {
+  "type": "Sequinned top",
+  "terms": [
+   "sequin blouse",
+   "embellished top"
+  ],
+  "category": "Tops & shirts (dry clean)",
+  "service": null
+ },
+ {
+  "type": "Tailored co-ord",
+  "terms": [
+   "jacket and trousers set",
+   "matching tailoring"
+  ],
+  "category": "Suits & formal",
+  "service": null
+ },
+ {
+  "type": "Double-breasted suit",
+  "terms": [
+   "db suit",
+   "double breasted two piece"
+  ],
+  "category": "Suits & formal",
+  "service": null
+ },
+ {
+  "type": "Dinner jacket with tails",
+  "terms": [
+   "tailcoat",
+   "white tie jacket"
+  ],
+  "category": "Suits & formal",
+  "service": null
+ },
+ {
+  "type": "Tuxedo set",
+  "terms": [
+   "tux",
+   "black tie suit"
+  ],
+  "category": "Suits & formal",
+  "service": null
+ },
+ {
+  "type": "Morning coat",
+  "terms": [
+   "morning tail coat",
+   "cutaway coat"
+  ],
+  "category": "Suits & formal",
+  "service": null
+ },
+ {
+  "type": "Separates set",
+  "terms": [
+   "skirt and matching top",
+   "two piece co-ord"
+  ],
+  "category": "Suits & formal",
+  "service": null
+ },
+ {
+  "type": "Tailored gilet",
+  "terms": [
+   "suit vest",
+   "smart vest"
+  ],
+  "category": "Suits & formal",
+  "service": null
+ },
+ {
+  "type": "Formal cravat",
+  "terms": [
+   "ascot",
+   "neck stock"
+  ],
+  "category": "Suits & formal",
+  "service": null
+ },
+ {
+  "type": "Suit pocket square",
+  "terms": [
+   "hankie",
+   "pocket handkerchief"
+  ],
+  "category": "Suits & formal",
+  "service": null
+ },
+ {
+  "type": "Utility boiler suit",
+  "terms": [
+   "boilersuit",
+   "coverall jumpsuit"
+  ],
+  "category": "Suits & formal",
+  "service": "Jumpsuit, long"
+ },
+ {
+  "type": "Shacket",
+  "terms": [
+   "shirt jacket",
+   "overshirt jacket"
+  ],
+  "category": "Jackets",
+  "service": "Jacket, standard"
+ },
+ {
+  "type": "Chore jacket",
+  "terms": [
+   "chore coat",
+   "workwear jacket"
+  ],
+  "category": "Jackets",
+  "service": "Jacket, standard"
+ },
+ {
+  "type": "Harrington jacket",
+  "terms": [
+   "Harrington",
+   "blouson"
+  ],
+  "category": "Jackets",
+  "service": "Jacket, standard"
+ },
+ {
+  "type": "Bomber jacket",
+  "terms": [
+   "flight jacket",
+   "MA-1"
+  ],
+  "category": "Jackets",
+  "service": null
+ },
+ {
+  "type": "Trucker jacket",
+  "terms": [
+   "denim jacket",
+   "jean jacket"
+  ],
+  "category": "Jackets",
+  "service": "Jacket, standard"
+ },
+ {
+  "type": "Safari jacket",
+  "terms": [
+   "safari overshirt",
+   "belted field jacket"
+  ],
+  "category": "Jackets",
+  "service": "Jacket, standard"
+ },
+ {
+  "type": "Field jacket",
+  "terms": [
+   "utility jacket",
+   "four pocket jacket"
+  ],
+  "category": "Jackets",
+  "service": "Jacket, standard"
+ },
+ {
+  "type": "Varsity jacket",
+  "terms": [
+   "letterman",
+   "college jacket"
+  ],
+  "category": "Jackets",
+  "service": null
+ },
+ {
+  "type": "Coach jacket",
+  "terms": [
+   "coach's jacket",
+   "snap-front jacket"
+  ],
+  "category": "Jackets",
+  "service": null
+ },
+ {
+  "type": "Teddy jacket",
+  "terms": [
+   "teddy fleece",
+   "borg jacket"
+  ],
+  "category": "Jackets",
+  "service": null
+ },
+ {
+  "type": "Bed jacket",
+  "terms": [
+   "lounge jacket",
+   "dressing jacket"
+  ],
+  "category": "Jackets",
+  "service": null
+ },
+ {
+  "type": "Softshell jacket",
+  "terms": [
+   "bonded shell",
+   "fleece-lined shell"
+  ],
+  "category": "Jackets",
+  "service": null
+ },
+ {
+  "type": "Chinos",
+  "terms": [
+   "chino trousers",
+   "khakis"
+  ],
+  "category": "Trousers",
+  "service": "Trousers, standard"
+ },
+ {
+  "type": "Cargo trousers",
+  "terms": [
+   "cargos",
+   "utility trousers"
+  ],
+  "category": "Trousers",
+  "service": "Trousers, standard"
+ },
+ {
+  "type": "Palazzo trousers",
+  "terms": [
+   "wide leg trousers",
+   "palazzos"
+  ],
+  "category": "Trousers",
+  "service": null
+ },
+ {
+  "type": "Paperbag trousers",
+  "terms": [
+   "paperbag waist trousers",
+   "tie waist trousers"
+  ],
+  "category": "Trousers",
+  "service": null
+ },
+ {
+  "type": "Cigarette trousers",
+  "terms": [
+   "slim ankle trousers",
+   "peg trousers"
+  ],
+  "category": "Trousers",
+  "service": "Trousers, standard"
+ },
+ {
+  "type": "Pedal pushers",
+  "terms": [
+   "capri pants",
+   "cropped trousers"
+  ],
+  "category": "Trousers",
+  "service": null
+ },
+ {
+  "type": "Bermuda shorts",
+  "terms": [
+   "tailored shorts",
+   "bermudas"
+  ],
+  "category": "Trousers",
+  "service": "Shorts"
+ },
+ {
+  "type": "Dungarees",
+  "terms": [
+   "overalls",
+   "bib trousers"
+  ],
+  "category": "Trousers",
+  "service": null
+ },
+ {
+  "type": "Split-hem trousers",
+  "terms": [
+   "split hem pants",
+   "slit trousers"
+  ],
+  "category": "Trousers",
+  "service": null
+ },
+ {
+  "type": "Tapered track pants",
+  "terms": [
+   "track pants",
+   "cuffed joggers"
+  ],
+  "category": "Trousers",
+  "service": null
+ },
+ {
+  "type": "Waxed jeans",
+  "terms": [
+   "coated denim",
+   "resin-coated jeans"
+  ],
+  "category": "Trousers",
+  "service": null
+ },
+ {
+  "type": "Maternity trousers",
+  "terms": [
+   "pregnancy trousers",
+   "over-bump trousers"
+  ],
+  "category": "Trousers",
+  "service": null
+ },
+ {
+  "type": "A-line mini skirt",
+  "terms": [
+   "A-line short skirt",
+   "mini A-line"
+  ],
+  "category": "Skirts",
+  "service": "Skirt, plain short"
+ },
+ {
+  "type": "Pencil skirt",
+  "terms": [
+   "straight skirt",
+   "office skirt"
+  ],
+  "category": "Skirts",
+  "service": "Skirt, plain short"
+ },
+ {
+  "type": "Maxi column skirt",
+  "terms": [
+   "full length straight skirt",
+   "maxi skirt"
+  ],
+  "category": "Skirts",
+  "service": "Skirt, plain long"
+ },
+ {
+  "type": "Wrap skirt",
+  "terms": [
+   "crossover skirt",
+   "tie-front skirt"
+  ],
+  "category": "Skirts",
+  "service": null
+ },
+ {
+  "type": "Cargo skirt",
+  "terms": [
+   "utility skirt",
+   "pocket skirt"
+  ],
+  "category": "Skirts",
+  "service": null
+ },
+ {
+  "type": "Tiered skirt",
+  "terms": [
+   "layered skirt",
+   "gathered tier skirt"
+  ],
+  "category": "Skirts",
+  "service": null
+ },
+ {
+  "type": "Tulle skirt",
+  "terms": [
+   "tutu skirt",
+   "net skirt"
+  ],
+  "category": "Skirts",
+  "service": null
+ },
+ {
+  "type": "Bias-cut skirt",
+  "terms": [
+   "slip skirt",
+   "satin midi skirt"
+  ],
+  "category": "Skirts",
+  "service": null
+ },
+ {
+  "type": "Kilted skirt",
+  "terms": [
+   "plaid wrap skirt",
+   "kilt skirt"
+  ],
+  "category": "Skirts",
+  "service": null
+ },
+ {
+  "type": "Accordion skirt",
+  "terms": [
+   "knife pleat skirt",
+   "concertina skirt"
+  ],
+  "category": "Skirts",
+  "service": null
+ },
+ {
+  "type": "Short shirt dress",
+  "terms": [
+   "knee-length shirtdress",
+   "shirt dress short"
+  ],
+  "category": "Dresses",
+  "service": "Dress, plain short"
+ },
+ {
+  "type": "Long shirt dress",
+  "terms": [
+   "maxi shirtdress",
+   "calf-length shirtdress"
+  ],
+  "category": "Dresses",
+  "service": "Dress, plain long"
+ },
+ {
+  "type": "Shift dress",
+  "terms": [
+   "knee length shift",
+   "straight day dress"
+  ],
+  "category": "Dresses",
+  "service": "Dress, plain short"
+ },
+ {
+  "type": "T-shirt dress",
+  "terms": [
+   "jersey tee dress",
+   "casual short dress"
+  ],
+  "category": "Dresses",
+  "service": "Dress, plain short"
+ },
+ {
+  "type": "Polo dress",
+  "terms": [
+   "polo shirt dress",
+   "tennis style dress"
+  ],
+  "category": "Dresses",
+  "service": "Dress, plain short"
+ },
+ {
+  "type": "Slip dress",
+  "terms": [
+   "strappy dress",
+   "bias dress"
+  ],
+  "category": "Dresses",
+  "service": null
+ },
+ {
+  "type": "Wrap dress",
+  "terms": [
+   "crossover dress",
+   "tie wrap dress"
+  ],
+  "category": "Dresses",
+  "service": null
+ },
+ {
+  "type": "Sweater dress",
+  "terms": [
+   "jumper dress",
+   "knitted dress"
+  ],
+  "category": "Dresses",
+  "service": null
+ },
+ {
+  "type": "Pinafore dress",
+  "terms": [
+   "apron dress",
+   "dungaree dress"
+  ],
+  "category": "Dresses",
+  "service": null
+ },
+ {
+  "type": "Tiered maxi dress",
+  "terms": [
+   "tiered sundress",
+   "prairie dress"
+  ],
+  "category": "Dresses",
+  "service": null
+ },
+ {
+  "type": "Bodycon dress",
+  "terms": [
+   "fitted stretch dress",
+   "bandage dress"
+  ],
+  "category": "Dresses",
+  "service": null
+ },
+ {
+  "type": "Pleated dress",
+  "terms": [
+   "plissé dress",
+   "permanent pleat dress"
+  ],
+  "category": "Dresses",
+  "service": null
+ },
+ {
+  "type": "Corseted dress",
+  "terms": [
+   "boned dress",
+   "structured bodice dress"
+  ],
+  "category": "Dresses",
+  "service": null
+ },
+ {
+  "type": "Bridal overskirt",
+  "terms": [
+   "detachable wedding skirt",
+   "overskirt train"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Wedding train",
+  "terms": [
+   "detachable train",
+   "bridal train"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Bridal cape",
+  "terms": [
+   "bridal topper",
+   "wedding shoulder cape"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Bridal bolero",
+  "terms": [
+   "wedding shrug",
+   "bridal cover-up"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Reception gown",
+  "terms": [
+   "second wedding dress",
+   "reception wedding gown"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Flower-girl dress",
+  "terms": [
+   "flower girl outfit",
+   "petal dress"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Page-boy outfit",
+  "terms": [
+   "page boy suit",
+   "ring bearer uniform"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Mother-of-the-bride outfit",
+  "terms": [
+   "wedding guest ensemble",
+   "mother of bride"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Bridal petticoat",
+  "terms": [
+   "underskirt",
+   "hoop skirt",
+   "crinoline"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Communion dress",
+  "terms": [
+   "first communion gown",
+   "confirmation dress"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Vintage evening gown",
+  "terms": [
+   "heirloom gown",
+   "retro ball dress"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Stage costume",
+  "terms": [
+   "theatre costume",
+   "performance gown"
+  ],
+  "category": "Bridal & occasion",
+  "service": null
+ },
+ {
+  "type": "Macintosh",
+  "terms": [
+   "cotton mac",
+   "mac coat"
+  ],
+  "category": "Coats",
+  "service": "Coat, trench"
+ },
+ {
+  "type": "Car coat",
+  "terms": [
+   "three-quarter overcoat",
+   "car length coat"
+  ],
+  "category": "Coats",
+  "service": "Coat, 3/4"
+ },
+ {
+  "type": "Wool topcoat",
+  "terms": [
+   "long wool overcoat",
+   "dress overcoat"
+  ],
+  "category": "Coats",
+  "service": "Coat, long"
+ },
+ {
+  "type": "Wrap coat",
+  "terms": [
+   "belted wrap coat",
+   "robe coat"
+  ],
+  "category": "Coats",
+  "service": null
+ },
+ {
+  "type": "Peacoat",
+  "terms": [
+   "pea coat",
+   "reefer coat"
+  ],
+  "category": "Coats",
+  "service": null
+ },
+ {
+  "type": "Duffle coat",
+  "terms": [
+   "toggle coat",
+   "duffel coat"
+  ],
+  "category": "Coats",
+  "service": null
+ },
+ {
+  "type": "Cape coat",
+  "terms": [
+   "cape overcoat",
+   "cloak coat"
+  ],
+  "category": "Coats",
+  "service": null
+ },
+ {
+  "type": "Down parka",
+  "terms": [
+   "insulated parka",
+   "padded parka"
+  ],
+  "category": "Coats",
+  "service": null
+ },
+ {
+  "type": "Rain shell",
+  "terms": [
+   "raincoat",
+   "waterproof mac"
+  ],
+  "category": "Coats",
+  "service": null
+ },
+ {
+  "type": "Shearling coat",
+  "terms": [
+   "sheepskin coat",
+   "shearling jacket"
+  ],
+  "category": "Coats",
+  "service": null
+ },
+ {
+  "type": "Waxed field coat",
+  "terms": [
+   "wax jacket",
+   "waxed country coat"
+  ],
+  "category": "Coats",
+  "service": null
+ },
+ {
+  "type": "Motorcycle textile jacket",
+  "terms": [
+   "riding shell",
+   "armoured textile jacket"
+  ],
+  "category": "Coats",
+  "service": null
+ },
+ {
+  "type": "Crew-neck sweater",
+  "terms": [
+   "pullover",
+   "crew jumper"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "V-neck pullover",
+  "terms": [
+   "v neck sweater",
+   "v-neck jumper"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "Cable-knit jumper",
+  "terms": [
+   "Aran jumper",
+   "cable sweater"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "Roll-neck jumper",
+  "terms": [
+   "turtleneck",
+   "polo neck"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "Fine-knit cardigan",
+  "terms": [
+   "button-front cardigan",
+   "light cardigan"
+  ],
+  "category": "Knitwear & accessories",
+  "service": "Cardigan"
+ },
+ {
+  "type": "Cardigan vest",
+  "terms": [
+   "knitted vest",
+   "sleeveless cardigan"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "Neck warmer",
+  "terms": [
+   "snood",
+   "neck gaiter"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "Bandana",
+  "terms": [
+   "neckerchief",
+   "cotton square scarf"
+  ],
+  "category": "Knitwear & accessories",
+  "service": "Scarf, small"
+ },
+ {
+  "type": "Infinity scarf",
+  "terms": [
+   "loop scarf",
+   "circle scarf"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "Fabric headband",
+  "terms": [
+   "textile headband",
+   "hair wrap"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "Fabric belt",
+  "terms": [
+   "cloth belt",
+   "sash belt"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "Silk bow",
+  "terms": [
+   "hair bow",
+   "silk ribbon"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "Beanie",
+  "terms": [
+   "watch cap",
+   "knit cap"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "Beret",
+  "terms": [
+   "felt beret",
+   "wool beret"
+  ],
+  "category": "Knitwear & accessories",
+  "service": null
+ },
+ {
+  "type": "Sari blouse",
+  "terms": [
+   "choli",
+   "saree blouse"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Sari petticoat",
+  "terms": [
+   "undersari",
+   "inner skirt"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Lehenga set",
+  "terms": [
+   "lehenga choli",
+   "ghagra choli"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Salwar kameez",
+  "terms": [
+   "shalwar kameez",
+   "Punjabi suit"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Anarkali",
+  "terms": [
+   "anarkali suit",
+   "anarkali gown"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Dupatta",
+  "terms": [
+   "odhni",
+   "chunni"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Sherwani",
+  "terms": [
+   "achkan",
+   "ceremonial sherwani"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Kurta",
+  "terms": [
+   "kurti",
+   "tunic kurta"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Nehru jacket",
+  "terms": [
+   "bandhgala vest",
+   "Modi jacket"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Hanbok",
+  "terms": [
+   "jeogori",
+   "chima set"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Cheongsam",
+  "terms": [
+   "qipao",
+   "Chinese dress"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Abaya",
+  "terms": [
+   "open abaya",
+   "closed abaya"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Thobe",
+  "terms": [
+   "dishdasha",
+   "kandura",
+   "thawb"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Kaftan",
+  "terms": [
+   "caftan",
+   "ceremonial kaftan"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Agbada",
+  "terms": [
+   "agbada robe",
+   "boubou"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Gele",
+  "terms": [
+   "head tie",
+   "traditional headwrap"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Kente wrap",
+  "terms": [
+   "kente cloth",
+   "woven wrap"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Dashiki",
+  "terms": [
+   "dashiki shirt",
+   "African print tunic"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Kimono",
+  "terms": [
+   "yukata",
+   "furisode"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Obi",
+  "terms": [
+   "kimono sash",
+   "obi belt"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Sarong",
+  "terms": [
+   "pareo",
+   "lungi"
+  ],
+  "category": "Traditional & cultural wear",
+  "service": null
+ },
+ {
+  "type": "Babygrow",
+  "terms": [
+   "sleepsuit",
+   "infant onesie"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "Baby bodysuit",
+  "terms": [
+   "vest bodysuit",
+   "baby vest"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "Baby sleeping sack",
+  "terms": [
+   "baby growbag",
+   "baby sleep sack"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "Muslin swaddle",
+  "terms": [
+   "baby muslin",
+   "swaddle cloth"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "Pram liner",
+  "terms": [
+   "pushchair liner",
+   "stroller liner"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "Pram footmuff",
+  "terms": [
+   "cosy toes",
+   "pushchair muff"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "Fabric baby carrier",
+  "terms": [
+   "wrap sling",
+   "baby sling"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "School pinafore",
+  "terms": [
+   "uniform pinafore",
+   "school dress"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "School jumper",
+  "terms": [
+   "uniform sweater",
+   "school pullover"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "Scout uniform",
+  "terms": [
+   "scouts shirt",
+   "guides uniform"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "Cot bumper",
+  "terms": [
+   "crib bumper",
+   "baby bumper"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "Soft toy",
+  "terms": [
+   "teddy bear",
+   "plush toy",
+   "stuffed animal"
+  ],
+  "category": "Children's",
+  "service": null
+ },
+ {
+  "type": "Football jersey",
+  "terms": [
+   "football shirt",
+   "match shirt"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Team tracksuit",
+  "terms": [
+   "training tracksuit",
+   "warm-up suit"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Cricket whites",
+  "terms": [
+   "cricket uniform",
+   "cricket trousers"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Dance leotard",
+  "terms": [
+   "gymnastics leotard",
+   "dance body"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Dance tutu",
+  "terms": [
+   "ballet skirt",
+   "ballet tutu"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Riding breeches",
+  "terms": [
+   "jodhpurs",
+   "riding trousers"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Horse-riding show jacket",
+  "terms": [
+   "equestrian show coat",
+   "riding jacket"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Chef trousers",
+  "terms": [
+   "kitchen trousers",
+   "chef checks"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Hospital scrubs",
+  "terms": [
+   "scrub set",
+   "medical uniform"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Lab coat",
+  "terms": [
+   "laboratory coat",
+   "lab jacket"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Work dungarees",
+  "terms": [
+   "work overalls",
+   "workshop bib"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Hi-vis jacket",
+  "terms": [
+   "high visibility jacket",
+   "reflective jacket"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Flight uniform",
+  "terms": [
+   "cabin crew uniform",
+   "pilot uniform"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Wetsuit",
+  "terms": [
+   "neoprene suit",
+   "surf suit"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "High-performance cycling kit",
+  "terms": [
+   "cycling bib",
+   "technical cycling jersey"
+  ],
+  "category": "Sportswear, workwear & uniforms",
+  "service": null
+ },
+ {
+  "type": "Leather trench",
+  "terms": [
+   "long leather mac",
+   "leather trench coat"
+  ],
+  "category": "Leather, suede, wax & fur",
+  "service": null
+ },
+ {
+  "type": "Leather biker jacket",
+  "terms": [
+   "motorcycle leather",
+   "biker leathers"
+  ],
+  "category": "Leather, suede, wax & fur",
+  "service": null
+ },
+ {
+  "type": "Suede fringe jacket",
+  "terms": [
+   "fringed suede coat",
+   "suede Western jacket"
+  ],
+  "category": "Leather, suede, wax & fur",
+  "service": null
+ },
+ {
+  "type": "Shearling gilet",
+  "terms": [
+   "sheepskin vest",
+   "shearling body warmer"
+  ],
+  "category": "Leather, suede, wax & fur",
+  "service": null
+ },
+ {
+  "type": "Leather waistcoat",
+  "terms": [
+   "leather vest",
+   "leather gilet"
+  ],
+  "category": "Leather, suede, wax & fur",
+  "service": null
+ },
+ {
+  "type": "Leather dress",
+  "terms": [
+   "leather skirt dress",
+   "leather sheath"
+  ],
+  "category": "Leather, suede, wax & fur",
+  "service": null
+ },
+ {
+  "type": "Faux-leather trousers",
+  "terms": [
+   "pleather trousers",
+   "vegan leather leggings"
+  ],
+  "category": "Leather, suede, wax & fur",
+  "service": null
+ },
+ {
+  "type": "Fur stole",
+  "terms": [
+   "fur scarf",
+   "fur collar",
+   "fur wrap"
+  ],
+  "category": "Leather, suede, wax & fur",
+  "service": null
+ },
+ {
+  "type": "Detachable fur hood trim",
+  "terms": [
+   "fur hood strip",
+   "removable fur trim"
+  ],
+  "category": "Leather, suede, wax & fur",
+  "service": null
+ },
+ {
+  "type": "Waxed cotton gilet",
+  "terms": [
+   "wax vest",
+   "wax bodywarmer"
+  ],
+  "category": "Leather, suede, wax & fur",
+  "service": null
+ },
+ {
+  "type": "Chaps",
+  "terms": [
+   "riding chaps",
+   "half chaps"
+  ],
+  "category": "Leather, suede, wax & fur",
+  "service": null
+ },
+ {
+  "type": "Suede trainers",
+  "terms": [
+   "suede sneakers",
+   "nubuck trainers"
+  ],
+  "category": "Shoes, trainers & bags",
+  "service": null
+ },
+ {
+  "type": "Mesh running shoes",
+  "terms": [
+   "runners",
+   "running sneakers"
+  ],
+  "category": "Shoes, trainers & bags",
+  "service": null
+ },
+ {
+  "type": "Canvas trainers",
+  "terms": [
+   "canvas sneakers",
+   "plimsolls"
+  ],
+  "category": "Shoes, trainers & bags",
+  "service": null
+ },
+ {
+  "type": "Leather loafers",
+  "terms": [
+   "loafers",
+   "slip-on leather shoes"
+  ],
+  "category": "Shoes, trainers & bags",
+  "service": null
+ },
+ {
+  "type": "Leather boots",
+  "terms": [
+   "riding boots",
+   "ankle boots"
+  ],
+  "category": "Shoes, trainers & bags",
+  "service": null
+ },
+ {
+  "type": "Textile backpack",
+  "terms": [
+   "rucksack",
+   "daypack",
+   "school bag"
+  ],
+  "category": "Shoes, trainers & bags",
+  "service": null
+ },
+ {
+  "type": "Canvas holdall",
+  "terms": [
+   "duffel bag",
+   "weekender"
+  ],
+  "category": "Shoes, trainers & bags",
+  "service": null
+ },
+ {
+  "type": "Silk clutch",
+  "terms": [
+   "evening clutch",
+   "fabric evening bag"
+  ],
+  "category": "Shoes, trainers & bags",
+  "service": null
+ },
+ {
+  "type": "Travel garment bag",
+  "terms": [
+   "suit carrier",
+   "dress carrier"
+  ],
+  "category": "Shoes, trainers & bags",
+  "service": null
+ },
+ {
+  "type": "Luggage liner",
+  "terms": [
+   "suitcase lining",
+   "travel case lining"
+  ],
+  "category": "Shoes, trainers & bags",
+  "service": null
+ },
+ {
+  "type": "Pram bag",
+  "terms": [
+   "changing bag",
+   "nappy bag"
+  ],
+  "category": "Shoes, trainers & bags",
+  "service": null
+ },
+ {
+  "type": "Ski salopettes",
+  "terms": [
+   "ski bib",
+   "ski dungarees"
+  ],
+  "category": "Ski wear",
+  "service": null
+ },
+ {
+  "type": "Snowboard shell",
+  "terms": [
+   "snowboard jacket",
+   "snowboard outerwear"
+  ],
+  "category": "Ski wear",
+  "service": null
+ },
+ {
+  "type": "Ski mittens",
+  "terms": [
+   "snow mitts",
+   "ski mitts"
+  ],
+  "category": "Ski wear",
+  "service": null
+ },
+ {
+  "type": "Ski base layer",
+  "terms": [
+   "thermal base layer",
+   "ski thermals"
+  ],
+  "category": "Ski wear",
+  "service": null
+ },
+ {
+  "type": "Ski midlayer",
+  "terms": [
+   "ski fleece",
+   "ski mid-layer"
+  ],
+  "category": "Ski wear",
+  "service": null
+ },
+ {
+  "type": "Ski neck tube",
+  "terms": [
+   "ski buff",
+   "neck gaiter"
+  ],
+  "category": "Ski wear",
+  "service": null
+ },
+ {
+  "type": "One-piece snowsuit",
+  "terms": [
+   "snow onesie",
+   "snow suit"
+  ],
+  "category": "Ski wear",
+  "service": null
+ },
+ {
+  "type": "Insulated snow boots",
+  "terms": [
+   "apres-ski boots",
+   "ski snow boots"
+  ],
+  "category": "Ski wear",
+  "service": null
+ },
+ {
+  "type": "Housewife pillowcase",
+  "terms": [
+   "envelope pillowcase",
+   "plain pillowcase"
+  ],
+  "category": "Bed linen",
+  "service": "Pillowcase"
+ },
+ {
+  "type": "Oxford pillowcase",
+  "terms": [
+   "flanged pillowcase",
+   "pillow sham"
+  ],
+  "category": "Bed linen",
+  "service": "Pillowcase"
+ },
+ {
+  "type": "Bolster pillowcase",
+  "terms": [
+   "long pillow sleeve",
+   "bolster case"
+  ],
+  "category": "Bed linen",
+  "service": null
+ },
+ {
+  "type": "Continental pillowcase",
+  "terms": [
+   "European square sham",
+   "euro pillow case"
+  ],
+  "category": "Bed linen",
+  "service": null
+ },
+ {
+  "type": "Deep-pocket fitted sheet",
+  "terms": [
+   "extra deep sheet",
+   "deep mattress sheet"
+  ],
+  "category": "Bed linen",
+  "service": null
+ },
+ {
+  "type": "Split-king fitted sheet",
+  "terms": [
+   "adjustable bed sheet",
+   "split fitted sheet"
+  ],
+  "category": "Bed linen",
+  "service": null
+ },
+ {
+  "type": "Crib fitted sheet",
+  "terms": [
+   "cot sheet",
+   "Moses basket sheet"
+  ],
+  "category": "Bed linen",
+  "service": null
+ },
+ {
+  "type": "Embroidered bed linen",
+  "terms": [
+   "heritage sheets",
+   "embroidered linen set"
+  ],
+  "category": "Bed linen",
+  "service": null
+ },
+ {
+  "type": "Weighted blanket cover",
+  "terms": [
+   "zip cover for weighted blanket",
+   "spare weighted cover"
+  ],
+  "category": "Bed linen",
+  "service": null
+ },
+ {
+  "type": "Four-poster valance",
+  "terms": [
+   "canopy bed valance",
+   "bed tester valance"
+  ],
+  "category": "Bed linen",
+  "service": null
+ },
+ {
+  "type": "Weighted blanket",
+  "terms": [
+   "gravity blanket",
+   "sensory blanket"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Electric blanket",
+  "terms": [
+   "heated blanket",
+   "electric throw"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Wool-filled duvet",
+  "terms": [
+   "wool duvet",
+   "wool quilt"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Silk-filled duvet",
+  "terms": [
+   "silk fill comforter",
+   "silk quilt"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Eiderdown quilt",
+  "terms": [
+   "eiderdown",
+   "down quilt"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Heirloom quilt",
+  "terms": [
+   "patchwork quilt",
+   "handmade quilt"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Coverlet",
+  "terms": [
+   "lightweight bedspread",
+   "quilted coverlet"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Travel blanket",
+  "terms": [
+   "lap blanket",
+   "cabin blanket"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Decorative cushion slip",
+  "terms": [
+   "scatter cushion slip",
+   "decorative pillow cover"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": "Cushion cover, medium"
+ },
+ {
+  "type": "Bolster cushion cover",
+  "terms": [
+   "round cushion cover",
+   "bolster cover"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Beanbag cover",
+  "terms": [
+   "bean bag outer",
+   "floor pouffe cover"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Ottoman cover",
+  "terms": [
+   "pouffe cover",
+   "footstool cover"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Window-seat cover",
+  "terms": [
+   "bench cushion cover",
+   "bench seat cover"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Mattress encasement",
+  "terms": [
+   "full mattress zip cover",
+   "bedbug cover"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Memory-foam topper cover",
+  "terms": [
+   "foam topper casing",
+   "foam cover"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Pet crate mat cover",
+  "terms": [
+   "kennel mat cover",
+   "pet bed slip"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Pet carrier liner",
+  "terms": [
+   "pet crate liner",
+   "dog crate liner"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Motorhome seat cover",
+  "terms": [
+   "caravan cushion cover",
+   "RV seat cover"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Outdoor cushion cover",
+  "terms": [
+   "patio cushions",
+   "garden cushion slip"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Filled bolster cushion",
+  "terms": [
+   "bolster pillow",
+   "cylinder cushion"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Loose upholstery cover",
+  "terms": [
+   "slipcover",
+   "furniture slipcover"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Futon mattress cover",
+  "terms": [
+   "futon slip",
+   "sofa-bed cover"
+  ],
+  "category": "Duvets, pillows & home",
+  "service": null
+ },
+ {
+  "type": "Cocktail napkin",
+  "terms": [
+   "drinks napkin",
+   "small cloth napkin"
+  ],
+  "category": "Table & kitchen linen",
+  "service": "Napkin"
+ },
+ {
+  "type": "Cloth serviette",
+  "terms": [
+   "linen serviette",
+   "dinner napkin"
+  ],
+  "category": "Table & kitchen linen",
+  "service": "Napkin"
+ },
+ {
+  "type": "Bread basket liner",
+  "terms": [
+   "bread cloth",
+   "food basket liner"
+  ],
+  "category": "Table & kitchen linen",
+  "service": null
+ },
+ {
+  "type": "Banquet table linen",
+  "terms": [
+   "banquet tablecloth",
+   "event linen"
+  ],
+  "category": "Table & kitchen linen",
+  "service": null
+ },
+ {
+  "type": "Embroidered tablecloth",
+  "terms": [
+   "antique table linen",
+   "heritage tablecloth"
+  ],
+  "category": "Table & kitchen linen",
+  "service": null
+ },
+ {
+  "type": "Table skirting",
+  "terms": [
+   "buffet skirt",
+   "table skirt"
+  ],
+  "category": "Table & kitchen linen",
+  "service": null
+ },
+ {
+  "type": "Chair sash",
+  "terms": [
+   "wedding chair sash",
+   "chair bow"
+  ],
+  "category": "Table & kitchen linen",
+  "service": null
+ },
+ {
+  "type": "Fabric placemat",
+  "terms": [
+   "cloth place mat",
+   "table placemat"
+  ],
+  "category": "Table & kitchen linen",
+  "service": null
+ },
+ {
+  "type": "Kitchen pot holder",
+  "terms": [
+   "pan holder",
+   "oven square"
+  ],
+  "category": "Table & kitchen linen",
+  "service": null
+ },
+ {
+  "type": "Oven glove",
+  "terms": [
+   "oven mitt",
+   "heat mitt"
+  ],
+  "category": "Table & kitchen linen",
+  "service": null
+ },
+ {
+  "type": "Barista apron",
+  "terms": [
+   "coffee apron",
+   "bib apron"
+  ],
+  "category": "Table & kitchen linen",
+  "service": "Apron"
+ },
+ {
+  "type": "Canvas apron",
+  "terms": [
+   "full apron",
+   "kitchen apron"
+  ],
+  "category": "Table & kitchen linen",
+  "service": "Apron"
+ },
+ {
+  "type": "Voile curtain",
+  "terms": [
+   "sheer curtain",
+   "net curtain"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Pinch-pleat curtain",
+  "terms": [
+   "triple pleat drapes",
+   "pinch pleat drapery"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Eyelet curtain",
+  "terms": [
+   "grommet curtains",
+   "ring-top drape"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Interlined curtain",
+  "terms": [
+   "blanket lined drape",
+   "interlined drapery"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Pencil-pleat curtain",
+  "terms": [
+   "pencil pleat drapes",
+   "gathered curtains"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Velvet curtain",
+  "terms": [
+   "theatre curtain",
+   "velvet drape"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Door curtain",
+  "terms": [
+   "portière",
+   "portiere",
+   "draught curtain"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Pelmet",
+  "terms": [
+   "cornice cover",
+   "curtain valance"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Roman blind",
+  "terms": [
+   "roman shade",
+   "folding fabric blind"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Roller blind",
+  "terms": [
+   "fabric roller shade",
+   "roll-up blind"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Curtain tieback",
+  "terms": [
+   "tie-back",
+   "fabric holdback"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Curtain liner",
+  "terms": [
+   "loose lining",
+   "detachable liner"
+  ],
+  "category": "Curtains & blinds",
+  "service": null
+ },
+ {
+  "type": "Runner rug",
+  "terms": [
+   "hallway runner",
+   "stair runner"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Kilim",
+  "terms": [
+   "flatweave rug",
+   "kilim rug"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Hand-knotted rug",
+  "terms": [
+   "hand tied rug",
+   "oriental carpet"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Persian rug",
+  "terms": [
+   "Persian carpet",
+   "Iranian rug"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Wool area rug",
+  "terms": [
+   "wool carpet rug",
+   "tufted wool rug"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Silk rug",
+  "terms": [
+   "silk carpet",
+   "art silk rug"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Viscose rug",
+  "terms": [
+   "bamboo silk rug",
+   "rayon rug"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Jute rug",
+  "terms": [
+   "jute mat",
+   "sisal floor rug"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Shag rug",
+  "terms": [
+   "shaggy rug",
+   "deep pile rug"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Cowhide rug",
+  "terms": [
+   "hide rug",
+   "animal hide mat"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Prayer mat",
+  "terms": [
+   "prayer rug",
+   "sajjada"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Machine-washable mat",
+  "terms": [
+   "cotton mat",
+   "flat floor mat"
+  ],
+  "category": "Rugs",
+  "service": null
+ },
+ {
+  "type": "Turkish towel",
+  "terms": [
+   "peshtemal",
+   "hammam towel",
+   "fouta"
+  ],
+  "category": "Laundry items",
+  "service": "Bath towel"
+ },
+ {
+  "type": "Beach towel",
+  "terms": [
+   "pool towel",
+   "swim towel"
+  ],
+  "category": "Laundry items",
+  "service": "Bath towel"
+ },
+ {
+  "type": "Gym towel",
+  "terms": [
+   "sports towel",
+   "workout towel"
+  ],
+  "category": "Laundry items",
+  "service": "Hand towel"
+ },
+ {
+  "type": "Face cloth",
+  "terms": [
+   "flannel",
+   "washcloth",
+   "face washer"
+  ],
+  "category": "Laundry items",
+  "service": "Face towel"
+ },
+ {
+  "type": "Spa bathrobe",
+  "terms": [
+   "waffle robe",
+   "spa robe"
+  ],
+  "category": "Laundry items",
+  "service": "Bath robe"
+ },
+ {
+  "type": "Changing robe",
+  "terms": [
+   "swim robe",
+   "beach changing robe"
+  ],
+  "category": "Laundry items",
+  "service": null
+ },
+ {
+  "type": "Hair towel wrap",
+  "terms": [
+   "hair turban",
+   "towel turban"
+  ],
+  "category": "Laundry items",
+  "service": null
+ },
+ {
+  "type": "Microfibre cleaning cloth",
+  "terms": [
+   "microfiber cloth",
+   "cleaning rag"
+  ],
+  "category": "Laundry items",
+  "service": null
+ },
+ {
+  "type": "Bathroom pedestal mat",
+  "terms": [
+   "toilet contour mat",
+   "pedestal bath mat"
+  ],
+  "category": "Laundry items",
+  "service": null
+ },
+ {
+  "type": "Sauna towel wrap",
+  "terms": [
+   "spa wrap",
+   "sauna wrap"
+  ],
+  "category": "Laundry items",
+  "service": null
+ },
+ {
+  "type": "Fabric shower curtain",
+  "terms": [
+   "textile shower liner",
+   "cloth shower curtain"
+  ],
+  "category": "Laundry items",
+  "service": null
+ },
+ {
+  "type": "Fleece dressing gown",
+  "terms": [
+   "fleece robe",
+   "lounge robe"
+  ],
+  "category": "Laundry items",
+  "service": null
+ },
+ {
+  "type": "Mixed everyday laundry",
+  "terms": [
+   "mixed wash",
+   "family bag",
+   "laundry sack"
+  ],
+  "category": "Wash & fold bags",
+  "service": null
+ },
+ {
+  "type": "Baby laundry bag",
+  "terms": [
+   "baby basics",
+   "infant laundry bundle"
+  ],
+  "category": "Wash & fold bags",
+  "service": null
+ },
+ {
+  "type": "Gym kit wash bag",
+  "terms": [
+   "sports laundry",
+   "training bag"
+  ],
+  "category": "Wash & fold bags",
+  "service": null
+ },
+ {
+  "type": "Travel laundry bag",
+  "terms": [
+   "suitcase laundry",
+   "holiday laundry"
+  ],
+  "category": "Wash & fold bags",
+  "service": null
+ },
+ {
+  "type": "Towel laundry bag",
+  "terms": [
+   "towel load",
+   "towels sack"
+  ],
+  "category": "Wash & fold bags",
+  "service": null
+ },
+ {
+  "type": "Press a shacket",
+  "terms": [
+   "iron overshirt",
+   "shacket press"
+  ],
+  "category": "Pressing only",
+  "service": "Jacket, press only"
+ },
+ {
+  "type": "Press chinos",
+  "terms": [
+   "iron chinos",
+   "chinos press"
+  ],
+  "category": "Pressing only",
+  "service": "Trousers, press only"
+ },
+ {
+  "type": "Press a polo dress",
+  "terms": [
+   "iron polo dress",
+   "polo dress press"
+  ],
+  "category": "Pressing only",
+  "service": "Dress, press only"
+ },
+ {
+  "type": "Press a crew-neck tee",
+  "terms": [
+   "iron crew tee",
+   "tee press"
+  ],
+  "category": "Pressing only",
+  "service": "T-shirt, press only"
+ },
+ {
+  "type": "Press an Oxford pillowcase",
+  "terms": [
+   "iron pillow sham",
+   "pillowcase ironing"
+  ],
+  "category": "Pressing only",
+  "service": "Pillowcase, press only"
+ },
+ {
+  "type": "Press a silk scarf",
+  "terms": [
+   "iron silk scarf",
+   "silk scarf press"
+  ],
+  "category": "Pressing only",
+  "service": null
+ },
+ {
+  "type": "Press a pleated item",
+  "terms": [
+   "crease pleats",
+   "restore pleats"
+  ],
+  "category": "Pressing only",
+  "service": null
+ },
+ {
+  "type": "Taper a sleeve",
+  "terms": [
+   "narrow sleeve",
+   "slim sleeve"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Shorten a trouser cuff",
+  "terms": [
+   "turn up trousers",
+   "cuff alteration"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Shorten a jumpsuit",
+  "terms": [
+   "jumpsuit hem",
+   "take up jumpsuit"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Shorten a shirt sleeve",
+  "terms": [
+   "sleeve shortening",
+   "cuff move"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Take in a shirt",
+  "terms": [
+   "shirt waist alteration",
+   "shirt darts"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Let out a blazer",
+  "terms": [
+   "widen blazer",
+   "jacket waist let-out"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Adjust shoulder fit",
+  "terms": [
+   "shoulder lift",
+   "recut shoulder"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Move buttons",
+  "terms": [
+   "reposition buttons",
+   "shift button stance"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Convert trouser waistband",
+  "terms": [
+   "elasticise waist",
+   "add drawstring"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Shorten a dress strap",
+  "terms": [
+   "lift strap",
+   "adjust straps"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Take up a bridal hem",
+  "terms": [
+   "shorten wedding gown",
+   "bridal hem"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Reshape a neckline",
+  "terms": [
+   "change neck opening",
+   "recut neckline"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Shorten a roman blind",
+  "terms": [
+   "adjust blind length",
+   "shorten fabric blind"
+  ],
+  "category": "Alterations",
+  "service": null
+ },
+ {
+  "type": "Repair a loose seam",
+  "terms": [
+   "resew seam",
+   "open seam",
+   "seam split"
+  ],
+  "category": "Repairs",
+  "service": "Seam repair"
+ },
+ {
+  "type": "Reattach a button",
+  "terms": [
+   "sew button back",
+   "refit button"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Replace a snap",
+  "terms": [
+   "popper repair",
+   "press-stud replacement"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Repair a zip slider",
+  "terms": [
+   "zip pull repair",
+   "slider replacement"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Repair a trouser zip",
+  "terms": [
+   "fly zip repair",
+   "trouser zipper"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Repair a coat lining tear",
+  "terms": [
+   "mend lining",
+   "lining split"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Repair a loose hem",
+  "terms": [
+   "restitch hem",
+   "dropped hem"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Replace drawstring",
+  "terms": [
+   "drawcord repair",
+   "drawstring replacement"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Reinforce a pocket",
+  "terms": [
+   "torn pocket",
+   "pocket bag repair"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Knitwear darning",
+  "terms": [
+   "mend moth hole",
+   "invisibly darn"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Denim crotch repair",
+  "terms": [
+   "denim darn",
+   "patch worn jeans"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Curtain seam repair",
+  "terms": [
+   "drapery tear",
+   "split curtain seam"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Repair split piping",
+  "terms": [
+   "cushion piping repair",
+   "upholstery piping"
+  ],
+  "category": "Repairs",
+  "service": null
+ },
+ {
+  "type": "Unidentified garment",
+  "terms": [
+   "unknown clothing",
+   "unsure garment"
+  ],
+  "category": "Other / not sure",
+  "service": null
+ },
+ {
+  "type": "Unidentified home textile",
+  "terms": [
+   "unknown furnishing",
+   "unsure home item"
+  ],
+  "category": "Other / not sure",
+  "service": null
+ },
+ {
+  "type": "Fabric length",
+  "terms": [
+   "fabric by the metre",
+   "bolt of fabric",
+   "offcut"
+  ],
+  "category": "Other / not sure",
+  "service": null
+ },
+ {
+  "type": "Textile wall hanging",
+  "terms": [
+   "tapestry",
+   "fabric art",
+   "textile display"
+  ],
+  "category": "Other / not sure",
+  "service": null
+ },
+ {
+  "type": "Vintage textile",
+  "terms": [
+   "archival cloth",
+   "fragile heirloom"
+  ],
+  "category": "Other / not sure",
+  "service": null
+ },
+ {
+  "type": "Commercial linen",
+  "terms": [
+   "venue laundry",
+   "hotel linen",
+   "spa linen"
+  ],
+  "category": "Other / not sure",
+  "service": null
+ },
+ {
+  "type": "Technical textile",
+  "terms": [
+   "coated fabric",
+   "composite textile"
+  ],
+  "category": "Other / not sure",
+  "service": null
+ }
+]

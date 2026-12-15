@@ -669,10 +669,52 @@ def collection_counts(db: Session) -> dict[str, int]:
     return out
 
 
+# Other names for items, so a search finds them (Stanley, 15 Dec 2026): the 323 item types from the Atelier item
+# spreadsheet (app/site/data/item_synonyms.json). A type with a comparable price-list item adds its names to that
+# item; a type without one (priced after inspection) adds them to "Something else? We'll quote it". WORD_ALIASES are
+# everyday spellings the spreadsheet doesn't cover, added to any item whose name has the key word.
+SYNONYMS_JSON = DATA / "item_synonyms.json"
+WORD_ALIASES = {
+    "puffa": "puffer padded down", "knitwear": "jumper sweater pullover", "t-shirt": "tee tshirt",
+    "trousers": "pants slacks", "duvet": "comforter quilt", "dressing gown": "robe", "gilet": "vest",
+    "sweatshirt": "sweater jumper", "trench": "mac raincoat", "dinner suit": "tuxedo tux", "waistcoat": "vest",
+}
+
+
+def _synonym_words() -> dict[str, str]:
+    global _SYNONYMS
+    if _SYNONYMS is None:
+        by_name: dict[str, list[str]] = {}
+        for t in json.loads(SYNONYMS_JSON.read_text()):
+            by_name.setdefault(t["service"] or QUOTE_IT, []).extend([t["type"], *t["terms"]])
+        _SYNONYMS = {name: " ".join(dict.fromkeys(w.lower() for w in words)) for name, words in by_name.items()}
+    return _SYNONYMS
+
+
+_SYNONYMS: dict[str, str] | None = None
+
+
+def search_text(s: Service) -> str:
+    """Everything a search matches an item on: its name and service, plus its other names (lower case)."""
+    name = s.name.lower()
+    words = [name, (s.service_type or "").lower(), _synonym_words().get(s.name, "")]
+    words += [alias for key, alias in WORD_ALIASES.items() if key in name]
+    return " ".join(w for w in words if w)
+
+
 def search(db: Session, needle: str) -> list[Service]:
-    needle = needle.lower()
-    return [s for s in items(db, active_only=True) if s.show_online and
-            (needle in s.name.lower() or needle in s.product_category.lower() or needle in (s.summary or "").lower())][:30]
+    """Every word of the search must appear in the item's name, category, summary or other names."""
+    words = needle.lower().split()
+    found = []
+    for s in items(db, active_only=True):
+        if not s.show_online:
+            continue
+        text = f"{search_text(s)} {s.product_category.lower()} {(s.summary or '').lower()}"
+        if words and all(w in text for w in words):
+            found.append(s)
+    # Items whose own name matches come first, then those found by another name.
+    found.sort(key=lambda s: not all(w in s.name.lower() for w in words))
+    return found[:30]
 
 
 # Photos: category banners (a setting) and the bundled photo set (app/site/data/images, built by scripts/catalogue_images.py)

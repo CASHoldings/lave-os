@@ -44,6 +44,8 @@ from app.services import bot_guard  # noqa: E402
 TEMPLATES.env.globals["form_token"] = bot_guard.form_token
 from app.site.content import COMPANY  # noqa: E402
 TEMPLATES.env.globals["company"] = COMPANY
+from app.services.repository import search_text as _search_text  # noqa: E402
+TEMPLATES.env.globals["search_text"] = _search_text  # a price item's name plus its other names, for search
 TEMPLATES.env.globals["cf_analytics_token"] = lambda: get_settings().cf_analytics_token
 TEMPLATES.env.globals["turnstile_key"] = lambda: get_settings().turnstile_site_key if bot_guard.turnstile_on() else ""
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
