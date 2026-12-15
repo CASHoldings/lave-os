@@ -245,8 +245,8 @@ def test_bundled_photos_go_to_the_library_and_the_price_list(db_session, api, st
         repo.load_bundled_images(db)
         assert db.scalar(select(Service).where(Service.name == "Throw")).image == ""
         assert db.scalar(select(Service).where(Service.name == "Coat, long")).image == "/media/founder-picked.webp"
-        assert repo.category_images(db)["Curtains & blinds"] == "/media/shop-curtains.webp"
-        assert repo.category_images(db)["Pets"] == "/media/shop-pets.webp"  # a page photo under its own title
+        assert repo.category_images(db)["Curtains & blinds"] == "/media/shop-photo-curtains.webp"
+        assert repo.category_images(db)["Pets"] == "/media/shop-photo-pets.webp"  # a page photo under its own title
         # Every Shop services card has a photo of its own (Stanley, 14 Dec 2026).
         cards = repo.shop_pages(db)
         assert all(p["image"] for p in cards), [p["name"] for p in cards if not p["image"]]
