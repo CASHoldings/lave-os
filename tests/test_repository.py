@@ -302,6 +302,8 @@ def test_shop_services_pages(api, db_session):
     r = api.get("/atelier/prices/item/bath-towel/", follow_redirects=False)
     assert r.status_code == 302 and r.headers["location"] == "/atelier/prices/bathroom/#bath-towel"
     assert 'data-href="/atelier/prices/bathroom/#bath-towel"' in landing
+    # Search results are picture tiles grouped by category (one row each in the browser), not one long list.
+    assert landing.count("data-result-group") == landing.count('class="card" href="/atelier/prices/') and 'class="price-row' not in landing
     assert 'value="silk"' in api.get("/atelier/prices/", params={"q": "silk"}).text
     assert api.get("/sitemap.xml").text.count("/atelier/prices/bathroom/") == 1
 

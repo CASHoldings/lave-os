@@ -33,12 +33,12 @@
 {%- endmacro %}
 
 {# An item on a Shop services page: picture, name, price and Add. #}
-{% macro price_tile(s, price_of, in_list, back) %}
+{% macro price_tile(s, price_of, in_list, back, href="") %}
 {% set p = price_of(s) %}
-<article class="shop-tile" id="{{ s.slug }}">
+<article class="shop-tile" id="{{ s.slug }}"{% if href %} data-href="{{ href }}" data-name="{{ (s.name ~ ' ' ~ s.service_type)|lower }}"{% endif %}>
   <div class="shop-tile-img{% if not s.image %} empty{% endif %}">{% if s.image %}<img src="{{ image_url(s)|small }}" alt="" loading="lazy" decoding="async">{% else %}<img class="price-mark" src="{{ footer.anagram }}" alt="" loading="lazy">{% endif %}</div>
   <div class="shop-tile-body">
-    <h2 class="shop-tile-name">{{ s.name }}</h2>
+    <h2 class="shop-tile-name">{% if href %}<a href="{{ href }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}</h2>
     <p class="shop-tile-meta">{{ s.service_type }}{% if p.note %} · {{ p.note }}{% endif %}</p>
     {% if s.summary %}<p class="shop-tile-desc">{{ s.summary }}</p>{% endif %}
   </div>

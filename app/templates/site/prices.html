@@ -1,5 +1,5 @@
 {% extends "site/base.html" %}
-{% from "site/_prices.html" import price_row, list_bar with context %}
+{% from "site/_prices.html" import price_tile, list_bar with context %}
 {% block title %}Shop services and prices | LAVE Atelier, London{% endblock %}
 {% block description %}Every LAVE Atelier price before you book: dry cleaning, laundry, home textiles, pressing, alterations and repairs in London.{% endblock %}
 {% block main %}
@@ -25,11 +25,18 @@
   </div>
 </section>
 
-{# Every item, for the search box (shown only while searching) and for old #item links. #}
+{# Search results: picture tiles grouped by category, one row each, with "Show all" for the rest (site.js).
+   Every item is here, also for old #item links. #}
 <section class="price-results" data-search-results hidden>
-  <ul class="price-list">
-    {% for p in pages %}{% for s in p["items"] %}{{ price_row(s, price_of, in_list, "/atelier/prices/?q=" ~ (query|urlencode), False, shop_url(s)) }}{% endfor %}{% endfor %}
-  </ul>
+  {% for p in pages %}
+  <section class="result-group" data-result-group hidden>
+    <header class="result-head"><h2><a href="/atelier/prices/{{ p.slug }}/">{{ p.name }}</a></h2><span class="result-count" data-result-count></span>
+      <button class="result-more" type="button" data-result-more hidden></button></header>
+    <div class="shop-tiles result-tiles">
+      {% for s in p["items"] %}{{ price_tile(s, price_of, in_list, "/atelier/prices/", shop_url(s)) }}{% endfor %}
+    </div>
+  </section>
+  {% endfor %}
   <p class="price-empty" data-price-empty hidden>Nothing matches that search. Try another word, add "Something else? We'll quote it", or <a href="/contact/">ask us</a>.</p>
 </section>
 
