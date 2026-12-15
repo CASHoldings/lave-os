@@ -206,3 +206,38 @@ def change_list(request: Request, action: str = Form("add"), kind: str = Form("i
     if action == "clear":
         response.delete_cookie(quote_notes.COOKIE, path="/")
     return response
+
+
+# Approving a changed order or a quote by link (services/quote_approval.py)
+
+@router.get("/quote/{token}/", response_class=HTMLResponse)
+def quote_page(token: str, request: Request, db: Session = Depends(get_db)):
+    from app.services import quote_approval
+    try:
+        order, current = quote_approval.order_for(db, token)
+    except HTTPException as e:
+        return render(request, "site/quote_approval.html", error=e.detail, crumb="Approve your price", noindex=True)
+    data = quote_approval.summary(db, order) if current else None
+    db.rollback()  # the page only shows the settled figures
+    return render(request, "site/quote_approval.html", order=order, current=current, data=data, token=token,
+                  answered=quote_approval.answered(order), money_line=quote_approval.billing_line(data["balance"]) if data else "",
+                  crumb="Approve your price", noindex=True)
+
+
+@router.post("/quote/{token}/")
+def quote_answer(token: str, request: Request, decision: str = Form(...), reason: str = Form(""),
+                 db: Session = Depends(get_db)):
+    from app.services import accounts, quote_approval
+    ip = request.client.host if request.client else "?"
+    if not accounts.allow(f"quote-answer:{ip}", limit=30, window_seconds=60 * 60):
+        raise HTTPException(429, "Too many tries from this connection. Try again in an hour.")
+    order, current = quote_approval.order_for(db, token)
+    if not current:
+        return RedirectResponse(f"/quote/{token}/", status_code=303)
+    if decision == "approve":
+        quote_approval.approve(db, order)
+    elif decision == "decline":
+        quote_approval.decline(db, order, reason)
+    else:
+        raise HTTPException(400, "Choose approve or decline.")
+    return RedirectResponse(f"/quote/{token}/?done={decision}", status_code=303)

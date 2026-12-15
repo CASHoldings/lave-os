@@ -292,6 +292,10 @@ def test_quote_priced_after_review(api, client_headers, staff_headers, db_sessio
     o = _book(api, client_headers).json()
     assert o["paid_pence"] == 4392
     r = _review(api, staff_headers, o["id"], [(knit, None)] * 3 + [(quote, 1000)])
+    # A quoted piece waits for the client's yes (by link or call) before cleaning (Stanley, 15 Dec 2026).
+    assert r["status"] == "awaiting_customer_call" and "Piece: quoted £10" in r["call_notes"]
+    r = api.post(f"/api/staff/orders/{o['id']}/status", headers=staff_headers,
+                 json={"status": "inspected", "note": "Client agreed £10"}).json()
     # £48.97 + £4.95 Saver = £53.92 due − £43.92 paid = the £10 quote.
     assert r["status"] == "inspected" and r["review"] == {"charged": 1000} and r["fees_pence"] == 495
 

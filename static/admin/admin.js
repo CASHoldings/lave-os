@@ -548,11 +548,12 @@
           ${NEXT[o.status].map((s) => `<button class="btn ${s === "cancelled" ? "danger" : "primary"}" data-next="${s}">${ACTION_LABEL[s]}</button>`).join("")}
         </div>
       </div>
-      ${o.status === "awaiting_customer_call" ? `<section class="panel stack"><h2>Call the client before charging</h2>
-        <p class="small">The review differs from what was booked. Call ${esc(o.client.name)} to agree the change, then note what you agreed.</p>
+      ${o.status === "awaiting_customer_call" ? `<section class="panel stack"><h2>Get the client's OK before cleaning</h2>
+        <p class="small">The review differs from what was booked, or prices a quoted piece. Email ${esc(o.client.name)} a link to approve or decline: approving charges or credits the difference and moves the order on by itself. Or call them, then note what you agreed.</p>
+        <div class="row"><button class="btn primary" id="approval-link" ${o.client.email ? "" : "disabled title=\"No email address\""}>${/Approval link emailed/.test(o.call_notes || "") ? "Email the approval link again" : "Email an approval link"}</button></div>
         <pre class="small" style="white-space:pre-wrap;margin:0">${esc(o.call_notes)}</pre>
         <form id="call-done" class="stack"><label>What did you agree?<textarea name="note" required placeholder="Client agreed the sixth shirt at £6.99"></textarea></label>
-          <div><button class="btn primary">Agreed: settle the difference</button></div></form></section>`
+          <div><button class="btn">Agreed on the phone: settle the difference</button></div></form></section>`
         : o.call_notes ? `<div class="notice"><strong>Call notes:</strong> <span style="white-space:pre-wrap">${esc(o.call_notes)}</span></div>` : ""}
       ${o.requested_wardrobe?.length ? `<div class="notice"><strong>Sending again from their Wardrobe:</strong> ${o.requested_wardrobe.map((w) => esc(w.title)).join(", ")}</div>` : ""}
       ${o.requested_items?.length ? `<div class="notice"><strong>Client's list${o.estimate_pence != null ? ` · estimate ${money(o.estimate_pence)}` : ""}:</strong>
@@ -724,6 +725,7 @@
         });
       } catch (ex) { toast(ex.message, true); }
     });
+    c.querySelector("#approval-link")?.addEventListener("click", act(() => api("POST", `/api/staff/orders/${id}/approval-link`), "Approval link emailed to the client"));
     c.querySelector("#call-done")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       try { reviewToast(await api("POST", `/api/staff/orders/${id}/status`, { status: "inspected", note: e.target.note.value })); }
