@@ -260,12 +260,12 @@ def terms_for(db: Session, client: Client | None, lave_list: str | None) -> dict
 
 @router.get("/earliest-return")
 def earliest_return(collection_end: datetime | None = None, atelier_id: int | None = None, day: date | None = None,
-                    client: Client = Depends(current_client), db: Session = Depends(get_db)):
-    return earliest_return_for(db, collection_end, atelier_id, day)
+                    postcode: str | None = None, client: Client = Depends(current_client), db: Session = Depends(get_db)):
+    return earliest_return_for(db, collection_end, atelier_id, day, postcode)
 
 
 def earliest_return_for(db: Session, collection_end: datetime | None, atelier_id: int | None = None,
-                        day: date | None = None) -> dict:
+                        day: date | None = None, postcode: str | None = None) -> dict:
     """When items are ready to come back: 48 hours after the collection window ends (or the drop-off counts as
     collected)."""
     if atelier_id and day:
@@ -278,9 +278,9 @@ def earliest_return_for(db: Session, collection_end: datetime | None, atelier_id
         collected = collection_end
     else:
         raise HTTPException(400, "Choose a collection first.")
-    ready = delivery.earliest_return(db, collected)
-    return {"collected_at": collected.isoformat(), "earliest_return": ready.isoformat(),
-            "text": bookings_svc.ready_from_text(ready)}
+    if atelier_id:
+        postcode = None  # drop-off clients collect from the atelier
+    return {"collected_at": collected.isoformat(), **bookings_svc.ready_after(db, collected, postcode)}
 
 
 @router.get("/ateliers")
@@ -486,6 +486,7 @@ def retrieve(body: VaultRetrieval, client: Client = Depends(current_client), db:
     if not t or t.mode != BookingMode.lave_collects:
         raise HTTPException(400, "Choose a delivery time from the calendar.")
     bookings_svc._in_zone(db, address, "deliver")
+    bookings_svc.routes.check(db, address.postcode, t, body.slot.day)
     booking = reserve_slot(db, template_id=body.slot.template_id, day=body.slot.day, client_id=client.id,
                            kind=BookingKind.delivery, address_id=body.address_id,
                            notes="Vault return: " + ", ".join(v.tag_code for v in items))

@@ -13,6 +13,7 @@ from app.site import store
 from app.schemas import AreaWaitlistIn, SlotChoice, WpExchange
 from pydantic import BaseModel
 from app.services import payments
+from app.services import routes
 from app.services.slots import available_slots
 
 router = APIRouter(prefix="/api", tags=["public"])
@@ -29,6 +30,7 @@ def config(db: Session = Depends(get_db)):
         "stripe_publishable_key": s.stripe_publishable_key or None,
         "wp_login_url": s.wp_login_url,
         "booking_horizon_days": s.booking_horizon_days,
+        "routes_on": routes.config(db)["enabled"],
         "start_now_membership": START_NOW_MEMBERSHIP,
         "plans": [
             {"code": p["code"], "name": p["name"], "tier": p["tier"], "tagline": p["tagline"],
@@ -54,9 +56,20 @@ def slots(
     window: WindowType = WindowType.hour,
     mode: BookingMode = BookingMode.lave_collects,
     after: datetime | None = None,
+    postcode: str | None = None,
+    any_day: bool = False,
     db: Session = Depends(get_db),
 ):
-    return [ser.slot(s) for s in available_slots(db, start, days, window, mode, not_before=after)]
+    """Open windows. Customers see only their route days and their zone's hours (routes.py); staff booking by phone
+    can ask for any day (any_day), and the booking itself is still checked."""
+    return [ser.slot(s) for s in available_slots(db, start, days, window, mode, not_before=after, postcode=postcode,
+                                                 zoned=not any_day)]
+
+
+@router.get("/route")
+def route_for(postcode: str | None = None, db: Session = Depends(get_db)):
+    """When the van visits this postcode: {"on", "zone", "name", "days", "hours", "text"}."""
+    return routes.for_postcode(db, postcode)
 
 
 class HoldIn(BaseModel):

@@ -897,7 +897,7 @@ def book_for_client(client_id: int, body: BookingRequest, staff: StaffUser = Dep
         collection=(body.collection.template_id, body.collection.day) if body.collection else None,
         dropoff=(body.dropoff.atelier_id, body.dropoff.day, body.dropoff.bags) if body.dropoff else None,
         delivery_slot=(body.delivery.template_id, body.delivery.day) if body.delivery else None,
-        return_preference=body.return_preference, enforce_minimum=False,
+        return_preference=body.return_preference, enforce_minimum=False, enforce_routes=False,
         requested_services=body.requested_services, client_notes=body.notes)
     order_svc.log(db, order, OrderStatus.awaiting_collection.value, f"Booked by {staff.name} for the client", staff.id)
     db.commit()
@@ -920,11 +920,11 @@ def staff_move_booking(booking_id: int, body: SlotChoice, staff: StaffUser = Dep
 
 
 @router.get("/earliest-return")
-def earliest_return_after(collection_end: datetime, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
-    """When a return can be booked for a collection ending at this time."""
+def earliest_return_after(collection_end: datetime, postcode: str | None = None, staff: StaffUser = Depends(ops),
+                          db: Session = Depends(get_db)):
+    """When a return can be booked for a collection ending at this time (the next route day, with a postcode)."""
     from app.services import bookings as bookings_svc
-    ready = delivery_svc.earliest_return(db, collection_end)
-    return {"earliest_return": ready.isoformat(), "text": bookings_svc.ready_from_text(ready)}
+    return bookings_svc.ready_after(db, collection_end, postcode)
 
 
 @router.post("/clients/{client_id}/membership/end")
@@ -1822,6 +1822,26 @@ def put_delivery_settings(body: dict, staff: StaffUser = Depends(admin_only), db
     return get_delivery_settings(staff, db)
 
 
+# Zones and route days (services/routes.py)
+
+@router.get("/routes")
+def get_routes(staff: StaffUser = anyone, db: Session = Depends(get_db)):
+    from app.services import routes
+    cfg = routes.config(db)
+    return {**cfg, "coverage": routes.coverage(db),
+            "zone_text": {z["code"]: routes.describe(cfg, z)["text"] for z in cfg["zones"]}}
+
+
+@router.put("/routes")
+def put_routes(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import routes
+    try:
+        routes.save_config(db, body)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Check the days and times.")
+    return get_routes(staff, db)
+
+
 # Resell pieces (Atelier → Rehome → Resell)
 
 @router.get("/resell")
@@ -2677,8 +2697,7 @@ def staff_earliest_return(order_id: int, staff: StaffUser = anyone, db: Session 
     first = next((b for b in o.bookings if b.kind == BookingKind.collection and b.status != BookingStatus.cancelled), None)
     if not first:
         raise HTTPException(409, "This order has no collection.")
-    ready = delivery_svc.earliest_return(db, bookings_svc.collected_by(db, first))
-    return {"earliest_return": ready.isoformat(), "text": bookings_svc.ready_from_text(ready)}
+    return bookings_svc.ready_after(db, bookings_svc.collected_by(db, first), first.address.postcode if first.address else None)
 
 
 @router.post("/orders/{order_id}/return", status_code=201)
@@ -2688,7 +2707,7 @@ def staff_book_return(order_id: int, body: ReturnRequest, staff: StaffUser = Dep
     address = db.get(Address, body.address_id)
     if not address or address.client_id != o.client_id:
         raise HTTPException(404, "Address not found.")
-    bookings_svc.book_return(db, o, (body.slot.template_id, body.slot.day), address)
+    bookings_svc.book_return(db, o, (body.slot.template_id, body.slot.day), address, enforce_routes=False)
     db.commit()
     db.refresh(o)
     return ser.order(o, staff_view=True, detail=True)

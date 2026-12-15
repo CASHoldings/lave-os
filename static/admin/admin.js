@@ -820,7 +820,7 @@
       });
       const loadSlots = async () => {
         if (!rf.day.value) return;
-        const q = new URLSearchParams({ start: rf.day.value, days: "1", window: rf.window.value, ...(ready?.earliest_return ? { after: ready.earliest_return } : {}) });
+        const q = new URLSearchParams({ start: rf.day.value, days: "1", window: rf.window.value, any_day: "1", ...(ready?.earliest_return ? { after: ready.earliest_return } : {}) });
         const slots = await api("GET", "/api/slots?" + q);
         rf.slot.innerHTML = slots.filter((s) => s.available).map((s) => `<option value="${s.template_id}">${T.format(parse(s.starts_at))}–${T.format(parse(s.ends_at))} · ${s.remaining} left</option>`).join("") || `<option value="">Nothing free that day</option>`;
       };
@@ -1018,7 +1018,7 @@
       const list = box.querySelector("[data-slots]");
       onPick(null);
       if (!day) { list.innerHTML = ""; return; }
-      const q = new URLSearchParams({ start: day, days: "1", window: win, mode: "lave_collects" });
+      const q = new URLSearchParams({ start: day, days: "1", window: win, mode: "lave_collects", any_day: "1" });
       if (after) q.set("after", after);
       try {
         const slots = (await api("GET", "/api/slots?" + q)).filter((x) => x.day === day);
@@ -2257,7 +2257,7 @@
     const tab = params.get("tab") || "slots";
     const isAdmin = me.role === "admin";
     const c = shell("settings", "Settings");
-    const tabs = [["slots", "Slots"], ["closures", "Closures"], ["delivery", "Collection & delivery"], ["area", "Service area"], ["ateliers", "Ateliers"],
+    const tabs = [["slots", "Slots"], ["closures", "Closures"], ["delivery", "Collection & delivery"], ["routes", "Zones & route days"], ["area", "Service area"], ["ateliers", "Ateliers"],
       ["security", "Two-step sign-in"], ...(isAdmin ? [["team", "Team"], ["email", "Email"], ["system", "System"]] : [])];
     c.innerHTML = `<div class="row">${tabs.map(([k, l]) => `<a class="btn ${k === tab ? "primary" : ""}" href="#/settings?tab=${k}">${l}</a>`).join("")}</div>
       ${isAdmin ? "" : `<p class="notice">Only admins can change settings.</p>`}<div id="pane"><p class="loading">Loading…</p></div>`;
@@ -2389,6 +2389,61 @@
         body.dropoff_enabled = f.dropoff_enabled.checked;
         return api("PUT", "/api/staff/delivery-settings", body);
       }, "Collection & delivery saved"));
+    }
+
+    if (tab === "routes") {
+      const r = await api("GET", "/api/staff/routes");
+      const DAYS6 = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const dayBoxes = (name, chosen) => DAYS6.map((d, i) => `<label class="check-label"><input type="checkbox" name="${name}" value="${i}" ${chosen.includes(i) ? "checked" : ""} ${dis}> ${d}</label>`).join(" ");
+      const dayRow = (name, chosen) => `<span class="row" style="gap:16px;display:inline-flex;flex-wrap:wrap;vertical-align:middle">${dayBoxes(name, chosen)}</span>`;
+      const zoneForm = (z, i) => `<fieldset class="panel stack" data-zone="${i}">
+          <div class="form-grid">
+            <label>Letter<input name="code" value="${esc(z.code || "")}" maxlength="4" required ${dis}></label>
+            <label style="grid-column:span 2">Name<input name="name" value="${esc(z.name || "")}" required ${dis}></label>
+            <label>Visits from<input name="start" type="time" value="${esc(z.start || "07:00")}" ${dis}></label>
+            <label>Until<input name="end" type="time" value="${esc(z.end || "12:00")}" ${dis}></label>
+            <label style="grid-column:1/-1">Streets and landmarks (for us)<input name="area" value="${esc(z.area || "")}" ${dis}></label>
+            <label style="grid-column:1/-1">Postcode sectors (one per line, e.g. SW11 4)<textarea name="sectors" rows="3" ${dis}>${esc((z.sectors || []).join("\n"))}</textarea></label>
+          </div>
+          <p class="small">Own route days (leave all blank to use the shared days): ${dayRow("zdays" + i, z.days || [])}</p>
+          <p class="small muted">${r.coverage.postcodes_by_zone[z.code] ?? 0} postcodes${r.zone_text[z.code] ? " · Customers see: " + esc(r.zone_text[z.code]) : ""}</p>
+          ${isAdmin ? `<div><button type="button" class="btn link small" data-zone-del="${i}">Remove this zone</button></div>` : ""}
+        </fieldset>`;
+      let zones = r.zones.map((z) => ({ ...z }));
+      const draw = () => {
+        pane.innerHTML = `<form id="routes" class="stack">
+          <section class="panel stack"><h2>Route days</h2>
+            <p class="small muted">Customers can only book collections and returns on route days, and only in their zone's hours. A window belongs to a zone when it starts inside the zone's hours. Returns come on the next route day, from the start of the zone's hours. Staff can still book any day from a client's page.</p>
+            <label class="check-label"><input type="checkbox" name="enabled" ${r.enabled ? "checked" : ""} ${dis}> Zones and route days are on</label>
+            <p>Shared route days: ${dayRow("days", r.days)}</p>
+            <p class="small muted">Plan: Tuesday, Thursday and Saturday at launch, 48 hours apart. A route day runs with 8 or more paid orders. Once a zone passes about 16 orders a day, give it its own days (A first, on Monday, Wednesday and Friday).</p>
+          </section>
+          <h2>Zones</h2>
+          ${zones.map(zoneForm).join("")}
+          ${isAdmin ? `<div class="row"><button type="button" class="btn" id="zone-add">Add a zone</button><button class="btn primary">Save</button></div>` : ""}
+        </form>
+        <section class="panel stack"><h2>How the area splits</h2>
+          ${r.coverage.unassigned.length ? `<p class="notice">Not in any zone, so customers there see every route day at any time: ${r.coverage.unassigned.map(esc).join(", ")}</p>` : `<p class="ok small">Every sector in the area is in a zone.</p>`}
+          ${r.coverage.outside_area.length ? `<p class="notice small">In a zone but not in the service area: ${r.coverage.outside_area.map(esc).join(", ")}</p>` : ""}
+          <div class="table-wrap"><table><thead><tr><th>Sector</th><th class="num">Postcodes</th><th>Zone</th></tr></thead>
+            <tbody>${r.coverage.sectors.map((x) => `<tr><td class="tag">${esc(x.sector)}</td><td class="num">${x.postcodes}</td><td>${x.zone ? esc(x.zone + " · " + (zones.find((z) => z.code === x.zone)?.name || "")) : `<span class="muted">None</span>`}</td></tr>`).join("")}</tbody></table></div>
+        </section>`;
+        const f = pane.querySelector("#routes");
+        const read = () => zones.map((_, i) => {
+          const box = f.querySelector(`[data-zone="${i}"]`), v = (n) => box.querySelector(`[name="${n}"]`).value;
+          return { code: v("code"), name: v("name"), area: v("area"), start: v("start"), end: v("end"),
+            sectors: v("sectors").split("\n").map((x) => x.trim()).filter(Boolean),
+            days: [...box.querySelectorAll(`[name="zdays${i}"]:checked`)].map((x) => Number(x.value)) };
+        });
+        f.querySelector("#zone-add")?.addEventListener("click", () => { zones = [...read(), { code: "", name: "", start: "07:00", end: "12:00", sectors: [], days: [] }]; draw(); });
+        f.querySelectorAll("[data-zone-del]").forEach((b) => b.addEventListener("click", () => { zones = read().filter((_, i) => i !== Number(b.dataset.zoneDel)); draw(); }));
+        f.addEventListener("submit", act((e) => {
+          e.preventDefault();
+          return api("PUT", "/api/staff/routes", { enabled: f.enabled.checked, zones: read(),
+            days: [...f.querySelectorAll('[name="days"]:checked')].map((x) => Number(x.value)) });
+        }, "Zones and route days saved"));
+      };
+      draw();
     }
 
     if (tab === "area") {
