@@ -234,6 +234,7 @@ def sitemap(request: Request, db: Session = Depends(get_db)):
     paths += [f"/atelier/prices/{p['slug']}/" for p in repo.shop_pages(db)]
     counts = repo.collection_counts(db)
     paths += [f"/atelier/clean/{c}/" for c in repo.COLLECTION_PAGES if counts.get(c)]
+    paths += [f"/atelier/clean/{c}/{p['slug']}/" for c in repo.COLLECTION_PAGES if counts.get(c) for p in repo.shop_pages(db, c)]
     paths += [f"/apothecary/products/{p.slug}/" for p in shop.products(db)]
     # Events live on their own pages under LAVE Experiences; the rest of the Journal under /journal/.
     # Finished events are noindex (event.html), so they stay out too.
@@ -266,7 +267,9 @@ def search(request: Request, q: str = "", db: Session = Depends(get_db)):
                     for label, href in col.items(sec.path, sub.slug):
                         if needle in label.lower() or needle in col.title.lower():
                             pages.append((f"{sec.title} · {sub.title}", label, href))
-    return render(request, "site/search.html", q=q, services=services, pages=pages[:12], crumb="Search")
+    from app.services import repository as repo
+    return render(request, "site/search.html", q=q, services=services, pages=pages[:12], crumb="Search",
+                  price_of=repo.client_price, shop_url=repo.shop_url, in_list=repo.parse_list(request.cookies.get(repo.LIST_COOKIE)))
 
 
 @router.post("/waitlist/")
@@ -343,6 +346,30 @@ def subnav_page(request: Request, section_key: str, sub_slug: str):
     return render(request, "site/subnav.html", section=section, subnav=sub, item=None)
 
 
+@router.get("/atelier/clean/{collection}/{slug}/", response_class=HTMLResponse)
+def collection_category(request: Request, collection: str, slug: str, db: Session = Depends(get_db)):
+    """One category of a Clean collection (Women → Dresses): the same tile page as Shop services, that collection's items only."""
+    from app.services import delivery
+    from app.services import repository as repo
+    if collection not in repo.COLLECTION_PAGES:
+        raise HTTPException(404)
+    section = _section(request, "atelier")
+    pages = repo.shop_pages(db, collection)
+    at = next((i for i, p in enumerate(pages) if p["slug"] == slug), None)
+    if at is None:
+        raise HTTPException(404)
+    entries = repo.parse_list(request.cookies.get(repo.LIST_COOKIE))
+    clean = section.subnav[0]
+    base = f"/atelier/clean/{collection}/"
+    crumbs = [("Home", "/"), (section.title, section.path), (clean.title, f"{section.path}{clean.slug}/"),
+              (collection.capitalize(), base), (pages[at]["name"], request.url.path)]
+    return render(request, "site/price_page.html", section=section, subnav=clean, crumbs=crumbs, shelf=pages[at], pages=pages,
+                  before=pages[at - 1] if at else None, after=pages[at + 1] if at + 1 < len(pages) else None,
+                  shop_base=base, shop_title=collection.capitalize(),
+                  price_of=repo.client_price, rules=repo.rules(db), terms=delivery.public_terms(db), in_list=entries,
+                  summary=repo.summarise(db, entries))
+
+
 @router.get("/{section_key}/{sub_slug}/{item_slug}/", response_class=HTMLResponse)
 def item_page(request: Request, section_key: str, sub_slug: str, item_slug: str, db: Session = Depends(get_db)):
     section = _section(request, section_key)
@@ -354,8 +381,7 @@ def item_page(request: Request, section_key: str, sub_slug: str, item_slug: str,
         return render(request, "site/collection.html", section=section, subnav=section.subnav[0], item=item_slug.capitalize(),
                       current=item_slug, collections=PERSONALS if personal else HOMES, personal=personal,
                       intro=intros.get(item_slug) or HOME_INTROS.get(item_slug, ""),
-                      departments=repo.catalogue(db, item_slug), price_of=repo.client_price, in_list=entries,
-                      summary=repo.summarise(db, entries))
+                      pages=repo.shop_pages(db, item_slug), summary=repo.summarise(db, entries))
     if section.key == "atelier" and sub_slug == "rehome" and item_slug == "resell":
         return resell_page(request, section, db)
     sub = next((s for s in section.subnav if s.slug == sub_slug), None)

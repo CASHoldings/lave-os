@@ -1,4 +1,5 @@
 {% extends "site/base.html" %}
+{% from "site/_prices.html" import price_tile, list_bar with context %}
 {% block title %}Search | LAVE{% endblock %}
 {% block main %}
 <section class="welcome tight">
@@ -18,14 +19,10 @@
   </section>
   {% endif %}
   {% if services %}
-  <section class="catalogue"><h2 class="catalogue-title">Prices</h2>
-    <ul class="price-list search-prices">
-      {% for s in services %}
-      <li class="price-row"><div class="price-what"><a class="price-name" href="/atelier/prices/item/{{ s.slug }}/">{{ s.name }}</a>
-        <span class="price-meta">{{ s.product_category }} · {{ s.service_type }}</span></div>
-        <div class="price-amount"><span class="price-main">{% if s.sale_mode == "quote" %}<span class="price-from">from</span> {% endif %}{{ s.price_pence|gbp }}</span></div></li>
-      {% endfor %}
-    </ul>
+  <section class="catalogue"><h2 class="catalogue-title">Services</h2>
+    <div class="shop-tiles search-tiles">
+      {% for s in services %}{{ price_tile(s, price_of, in_list, "/search/?q=" ~ (q|urlencode), shop_url(s)) }}{% endfor %}
+    </div>
   </section>
   {% endif %}
 {% endif %}

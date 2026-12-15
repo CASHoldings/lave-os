@@ -3,8 +3,9 @@
 {% block title %}{{ shelf.name }} prices | LAVE Atelier, London{% endblock %}
 {% block description %}{{ shelf.name }}: LAVE Atelier prices for collection and delivery in London. Add what you're sending and we confirm each piece before we charge.{% endblock %}
 {% block main %}
+{% set shop_base = shop_base or "/atelier/prices/" %}{% set shop_title = shop_title or "Shop services" %}
 <section class="welcome tight">
-  <p class="eyebrow"><a href="/atelier/prices/">Shop services</a></p>
+  <p class="eyebrow"><a href="{{ shop_base }}">{{ shop_title }}</a></p>
   <h1>{{ shelf.name }}</h1>
   <p>{{ shelf["items"]|length }} service{{ "s" if shelf["items"]|length != 1 }}. Add what you're sending; we confirm each piece when it arrives, before we charge. Minimum order {{ terms.home_minimum }}. Saver collection and return is {{ terms.saver }}, one charge for both.</p>
 </section>
@@ -16,13 +17,13 @@
 </div>
 
 <section class="shop-tiles" aria-label="{{ shelf.name }}">
-  {% for s in shelf["items"] %}{{ price_tile(s, price_of, in_list, "/atelier/prices/" ~ shelf.slug ~ "/#" ~ s.slug) }}{% endfor %}
+  {% for s in shelf["items"] %}{{ price_tile(s, price_of, in_list, shop_base ~ shelf.slug ~ "/#" ~ s.slug) }}{% endfor %}
 </section>
 
 <nav class="shop-pager" aria-label="More services">
-  {% if before %}<a class="shop-pager-prev" href="/atelier/prices/{{ before.slug }}/"><span>Previous</span>{{ before.name }}</a>{% else %}<span></span>{% endif %}
-  <a class="btn" href="/atelier/prices/">All services</a>
-  {% if after %}<a class="shop-pager-next" href="/atelier/prices/{{ after.slug }}/"><span>Next</span>{{ after.name }}</a>{% else %}<span></span>{% endif %}
+  {% if before %}<a class="shop-pager-prev" href="{{ shop_base }}{{ before.slug }}/"><span>Previous</span>{{ before.name }}</a>{% else %}<span></span>{% endif %}
+  <a class="btn" href="{{ shop_base }}">{{ "All services" if shop_base == "/atelier/prices/" else "All " ~ shop_title|lower }}</a>
+  {% if after %}<a class="shop-pager-next" href="{{ shop_base }}{{ after.slug }}/"><span>Next</span>{{ after.name }}</a>{% else %}<span></span>{% endif %}
 </nav>
 {{ list_bar(summary) }}
 {% endblock %}

@@ -94,7 +94,7 @@ def test_client_list_estimate_and_rules(api, db_session):
     r = _add(api, "pack", week.id)
     assert r["estimate_pence"] == 2995 + 4395
     page = api.get("/atelier/list/").text
-    assert "The Work Week" in page and "Quoted after inspection" in page and "£73.90" in page and "Saver collection and return: £4.95, one charge for both" in page
+    assert "The Work Week" in page and "Quoted after inspection" in page and "£73.90" in page and "Saver collection and return" in page and "£4.95" in page and 'class="lb-img' in page
     r = _add(api, "item", shirt.id, 0, action="set")
     assert r["qty"] == 0 and r["count"] == 2  # the jacket and the pack remain
     assert api.post("/atelier/list/", data={"action": "add", "kind": "item", "id": 999999}).status_code == 404

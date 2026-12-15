@@ -24,13 +24,17 @@ def test_waitlist(api, db_session):
 
 
 def test_catalogue_pages(api):
+    # Each collection is category cards (the Shop services layout), each opening a short page of tiles.
     women = api.get("/atelier/clean/women/").text
-    assert "Dress, plain short" in women and "£23.99" in women and "5 for £119.95" in women
-    assert "Duvet" not in women
-    assert "Child&#39;s item, age 0-3" in api.get("/atelier/clean/children/").text
-    assert "Dog blanket" in api.get("/atelier/clean/pets/").text
-    assert "Duvet cover, double" in api.get("/atelier/clean/bedding/").text
-    assert "Curtains, lined (per m²)" in api.get("/atelier/clean/drapery/").text
+    assert 'href="/atelier/clean/women/dresses/"' in women and "Duvets" not in women and 'class="price-row' not in women
+    dresses = api.get("/atelier/clean/women/dresses/").text
+    assert "Dress, plain short" in dresses and "£23.99" in dresses and "5 for £119.95" in dresses and 'class="shop-tile"' in dresses
+    assert api.get("/atelier/clean/women/duvets-and-pillows/").status_code == 404
+    assert api.get("/atelier/clean/nobody/dresses/").status_code == 404
+    assert "Child&#39;s item, age 0-3" in api.get("/atelier/clean/children/children-s/").text
+    assert "Dog blanket" in api.get("/atelier/clean/pets/pets/").text
+    assert "Duvet cover, double" in api.get("/atelier/clean/bedding/bed-linen/").text
+    assert "Curtains, lined (per m²)" in api.get("/atelier/clean/drapery/curtains-and-blinds/").text
     # Old service pages point at the item that replaced them on the price list.
     r = api.get("/atelier/services/silk-chiffon-dress-dry-cleaning/", follow_redirects=False)
     assert r.status_code == 301 and r.headers["location"] == "/atelier/prices/dresses/#dress-short-silk"
@@ -40,7 +44,7 @@ def test_catalogue_pages(api):
 
 def test_search(api):
     r = api.get("/search/", params={"q": "cashmere"})
-    assert r.status_code == 200 and "Coat, cashmere" in r.text and "/atelier/prices/item/coat-cashmere/" in r.text
+    assert r.status_code == 200 and "Coat, cashmere" in r.text and "/atelier/prices/coats/#coat-cashmere" in r.text and 'class="shop-tile"' in r.text
     assert "Bedding" in api.get("/search/", params={"q": "bedding"}).text
     assert "Nothing matches" in api.get("/search/", params={"q": "zzzz"}).text
 
