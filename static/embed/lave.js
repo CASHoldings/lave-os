@@ -99,6 +99,9 @@
   .next-visit .next-when { font-size: 1.25rem; font-weight: 600; margin: 0; }
   .next-visit .pill[aria-pressed="true"] { background: var(--ink, #111); color: #fff; }
   .return-line { font-weight: 600; }
+  .day-tag { display: inline-block; font-size: 0.65rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .day-note { margin: 0 auto; max-width: 560px; text-align: center; }
+  .day-note .day-tag { color: var(--ink); margin-right: 6px; }
   .chip { border: 1px solid var(--line); background: #fff; padding: 9px 16px; cursor: pointer; font-size: 0.75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
   .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 
@@ -372,6 +375,18 @@
     }
   }
 
+  /* Provisional days (Stanley, 15 Dec 2026): a route day runs once it has enough bookings by its cut-off. */
+  const dayTag = (r) => !r ? "" : r.popular ? "Popular" : r.status === "confirmed" ? "Confirmed" : r.status === "provisional" ? "Provisional" : "";
+  const dayNote = (r) => {
+    if (!r) return "";
+    const by = parse(r.confirm_by);
+    const when = `${clockTime(r.confirm_by).replace(":00", "")} on ${DAY_LONG.format(by)}`;
+    const extra = r.surcharge_pence ? `<p class="muted small">A quieter day: ${money(r.surcharge_pence)} extra on the collection charge.</p>` : "";
+    if (r.popular) return `<p class="day-note"><span class="day-tag">Popular</span> Best availability: the van is already busy in your area that day.</p>`;
+    if (r.status === "confirmed") return `<p class="day-note"><span class="day-tag">Confirmed</span> The van is running this day.</p>`;
+    return `<p class="day-note"><span class="day-tag">Provisional</span> This day runs once ${r.min_orders} collections are booked, by ${esc(when)}. If it doesn't run, we'll move you to the next route day at the same time and let you know.</p>${extra}`;
+  };
+
   /* Week grid of slots, shared by booking and Vault returns. */
   class SlotPicker {
     constructor(owner, el, { mode, windowType = "hour", after = null, onPick, allowWindowChoice = true, note = () => "", priced = true,
@@ -412,6 +427,7 @@
       const q = new URLSearchParams({ start: isoDay(leadView ? new Date() : this.weekStart), days: leadView ? "14" : String(this.span), window: this.windowType, mode: this.mode });
       if (this.after) q.set("after", this.after);
       if (pc) q.set("postcode", pc);
+      if (this.lead) q.set("leg", "collection");  // days that missed their cut-off aren't offered
       try {
         [this.slots, this.route] = await Promise.all([this.owner.call("GET", "/api/slots?" + q, null, false),
           this.routes && pc ? this.owner.call("GET", "/api/route?postcode=" + encodeURIComponent(pc), null, false).catch(() => null) : null]);
@@ -429,11 +445,15 @@
       this.render();
     }
 
-    /* Next collection first: the earliest route day with room, its other times, and other days as chips. */
+    /* Next collection first: the route day to lead with, its other times, and other days as chips. When the next day
+       is still provisional, lead with the one nearest its 8-booking target (a confirmed day counts as there). */
     renderLead() {
       const open = this.slots.filter((x) => x.available);
       const days = [...new Set(open.map((x) => x.day))];
-      if (!this.focusDay || !days.includes(this.focusDay)) this.focusDay = days[0];
+      const info = (d) => open.find((x) => x.day === d)?.route_day;
+      const score = (d) => { const r = info(d); return !r ? 0 : r.status === "confirmed" ? r.min_orders : Math.min(r.orders, r.min_orders); };
+      const best = days.slice(0, 4).reduce((a, d) => (a == null || score(d) > score(a) ? d : a), null);
+      if (!this.focusDay || !days.includes(this.focusDay)) this.focusDay = best;
       const onDay = open.filter((x) => x.day === this.focusDay);
       const first = onDay[0], sel = this.selected;
       const isSel = (x) => sel && sel.template_id === x.template_id && sel.day === x.day;
@@ -450,12 +470,13 @@
       const routeNote = this.route?.zone ? `<p class="center muted small route-note">We visit ${esc(this.route.name)} on ${esc(this.route.days)}, ${esc(this.route.hours)}.</p>` : "";
       this.el.innerHTML = `${windowTabs}${routeNote}
         ${first ? `<div class="next-visit stack center">
-          <p class="eyebrow">${this.focusDay === days[0] ? "Your next collection" : "Collection"}</p>
+          <p class="eyebrow">${this.focusDay === best ? "Your next collection" : "Collection"}</p>
           <p class="next-when">${esc(label(sel && sel.day === this.focusDay ? sel : first))}</p>
+          ${dayNote(info(this.focusDay))}
           ${sel && sel.day === this.focusDay ? `<p class="chosen center"><span class="check">${ICON.check}</span> Chosen</p>`
             : `<div><button class="btn primary" data-key="${first.template_id}|${first.day}">Book this time</button></div>`}
           ${onDay.length > 1 ? `<p class="muted small">Other times that day</p><div class="chips">${onDay.map((x) => `<button class="pill" data-key="${x.template_id}|${x.day}" aria-pressed="${isSel(x)}">${range(x.starts_at, x.ends_at)}</button>`).join("")}</div>` : ""}
-          ${days.length > 1 ? `<p class="muted small">Or another route day</p><div class="chips">${days.filter((d) => d !== this.focusDay).slice(0, 3).map((d) => `<button class="pill" data-focus="${d}">${DAY.format(parse(d)).replace(" ", "<br>")}</button>`).join("")}</div>` : ""}
+          ${days.length > 1 ? `<p class="muted small">Or another route day</p><div class="chips">${days.filter((d) => d !== this.focusDay).slice(0, 3).map((d) => `<button class="pill" data-focus="${d}">${DAY.format(parse(d)).replace(" ", "<br>")}${dayTag(info(d)) ? `<br><span class="day-tag">${dayTag(info(d))}</span>` : ""}</button>`).join("")}</div>` : ""}
           <div><button class="btn link" data-more>More dates</button></div>
         </div>` : `<p class="notice center">No ${this.windowType === "hour" ? "one-hour" : "Saver"} times are open in the next two weeks. <button class="btn link" data-more>See more dates</button></p>`}
         ${this.note(this.windowType) ? `<div class="stack center">${this.note(this.windowType)}</div>` : ""}`;
@@ -524,7 +545,7 @@
         ${times.length ? `
         <div class="grid-scroll">
           <table class="slots">
-            <thead><tr><th class="time"><span hidden>Time</span></th>${days.map((d) => `<th scope="col">${DAY.format(d)}</th>`).join("")}</tr></thead>
+            <thead><tr><th class="time"><span hidden>Time</span></th>${days.map((d) => { const r = this.slots.find((x) => x.day === isoDay(d))?.route_day; return `<th scope="col">${DAY.format(d)}${dayTag(r) ? `<br><span class="day-tag">${dayTag(r)}</span>` : ""}</th>`; }).join("")}</tr></thead>
             <tbody>${times.map((t) => {
               const [a, b] = t.split("|");
               const rowSlot = this.slots.find((s) => s.starts_at.slice(11, 16) === a);

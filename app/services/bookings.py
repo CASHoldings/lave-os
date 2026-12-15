@@ -77,6 +77,10 @@ def place(db: Session, client: Client, *, address: Address | None, collection: t
         _in_zone(db, address, "collect")
         if enforce_routes:  # staff booking by phone may pick any day
             routes.check(db, address.postcode, t, collection[1])
+            if routes.config(db)["enabled"]:
+                quiet = routes.check_day_open(db, collection[1])["surcharge_pence"]
+                if quiet:  # a quiet, still-provisional day (Admin: Zones & route days)
+                    order.delivery_basis = {**order.delivery_basis, "quiet_pence": quiet}
         first = reserve_slot(db, template_id=collection[0], day=collection[1], client_id=client.id,
                              kind=BookingKind.collection, address_id=address.id, order_id=order.id)
     else:
@@ -152,6 +156,8 @@ def move(db: Session, b: Booking, slot: tuple[int, date], by: str = "client") ->
                                  "call us and we'll help.")
     if by == "client":
         routes.check(db, b.address.postcode if b.address else None, t, slot[1])
+        if b.kind == BookingKind.collection and routes.config(db)["enabled"]:
+            routes.check_day_open(db, slot[1])
     not_before = move_after(db, b)
     if not_before and datetime.combine(slot[1], t.start) < not_before:
         raise HTTPException(409, f"Your items are ready from {when_text(not_before)}. Choose a return from then.")

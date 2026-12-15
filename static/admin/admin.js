@@ -2426,6 +2426,22 @@
             <p>Shared route days: ${dayRow("days", r.days)}</p>
             <p class="small muted">Plan: Tuesday, Thursday and Saturday at launch, 48 hours apart. A route day runs with 8 or more paid orders. Once a zone passes about 16 orders a day, give it its own days (A first, on Monday, Wednesday and Friday).</p>
           </section>
+          <section class="panel stack"><h2>Provisional days</h2>
+            <p class="small muted">A route day is provisional until it has enough collections booked (every zone together). Customers see "Provisional", "Confirmed" or "Popular" when they book. A day that misses its cut-off stops taking new collections, unless you run it anyway below.</p>
+            <div class="form-grid">
+              <label>Collections a day needs<input name="min_orders" type="number" min="1" value="${r.min_orders}" ${dis}></label>
+              <label>Cut-off: days before<input name="confirm_days_before" type="number" min="0" value="${r.confirm_days_before}" ${dis}></label>
+              <label>Cut-off: time<input name="confirm_time" type="time" value="${esc(r.confirm_time)}" ${dis}></label>
+              <label>"Popular" from (collections)<input name="popular_at" type="number" min="1" value="${r.popular_at}" ${dis}></label>
+              <label>Quiet below (collections)<input name="quiet_below" type="number" min="0" value="${r.quiet_below}" ${dis}></label>
+              <label>Quiet-day surcharge (£, 0: off)<input name="quiet_surcharge" value="${(r.quiet_surcharge_pence / 100).toFixed(2)}" ${dis}></label>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>Route day</th><th class="num">Collections</th><th>Status</th><th>Cut-off</th><th></th></tr></thead>
+              <tbody>${r.board.map((b) => `<tr><td>${esc(D.format(parse(b.day)))}</td><td class="num">${b.orders} / ${r.min_orders}</td>
+                <td>${b.popular ? "Popular" : b.status === "confirmed" ? "Confirmed" : b.status === "provisional" ? "Provisional" : `<span class="error">Short: not taking collections</span>`}${b.quiet ? ' <span class="small muted">(quiet)</span>' : ""}</td>
+                <td class="small muted">${esc(D.format(parse(b.confirm_by)))}, ${esc(T.format(parse(b.confirm_by)))}</td>
+                <td>${isAdmin ? (r.run_anyway.includes(b.day) ? `<button type="button" class="btn sm" data-run="${b.day}" data-on="0">Stop running anyway</button>` : b.orders < r.min_orders ? `<button type="button" class="btn sm" data-run="${b.day}" data-on="1">Run anyway</button>` : "") : ""}</td></tr>`).join("")}</tbody></table></div>
+          </section>
           <h2>Zones</h2>
           ${zones.map(zoneForm).join("")}
           ${isAdmin ? `<div class="row"><button type="button" class="btn" id="zone-add">Add a zone</button><button class="btn primary">Save</button></div>` : ""}
@@ -2448,8 +2464,15 @@
         f.addEventListener("submit", act((e) => {
           e.preventDefault();
           return api("PUT", "/api/staff/routes", { enabled: f.enabled.checked, zones: read(),
-            days: [...f.querySelectorAll('[name="days"]:checked')].map((x) => Number(x.value)) });
+            days: [...f.querySelectorAll('[name="days"]:checked')].map((x) => Number(x.value)),
+            min_orders: Number(f.min_orders.value), confirm_days_before: Number(f.confirm_days_before.value), confirm_time: f.confirm_time.value,
+            popular_at: Number(f.popular_at.value), quiet_below: Number(f.quiet_below.value), quiet_surcharge_pence: toPence(f.quiet_surcharge.value) });
         }, "Zones and route days saved"));
+        f.querySelectorAll("[data-run]").forEach((b) => b.addEventListener("click", act(() => {
+          const days = new Set(r.run_anyway);
+          if (b.dataset.on === "1") days.add(b.dataset.run); else days.delete(b.dataset.run);
+          return api("PUT", "/api/staff/routes", { run_anyway: [...days] });
+        }, "Saved")));
       };
       draw();
     }

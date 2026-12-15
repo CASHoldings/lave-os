@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import timedelta, date, datetime
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response
 from sqlalchemy import select
@@ -60,12 +60,24 @@ def slots(
     after: datetime | None = None,
     postcode: str | None = None,
     any_day: bool = False,
+    leg: str = "",
     db: Session = Depends(get_db),
 ):
     """Open windows. Customers see only their route days and their zone's hours (routes.py); staff booking by phone
-    can ask for any day (any_day), and the booking itself is still checked."""
-    return [ser.slot(s) for s in available_slots(db, start, days, window, mode, not_before=after, postcode=postcode,
-                                                 zoned=not any_day)]
+    can ask for any day (any_day), and the booking itself is still checked. Each slot says whether its day is
+    confirmed or provisional; for a collection (leg=collection), days that missed their cut-off are left out."""
+    found = available_slots(db, start, days, window, mode, not_before=after, postcode=postcode, zoned=not any_day)
+    cfg = routes.config(db)
+    if not cfg["enabled"] or not found:
+        return [ser.slot(s) for s in found]
+    board = routes.day_board(db, start, start + timedelta(days=days + 1), cfg)
+    out = []
+    for s in found:
+        info = board.get(s.day)
+        if info and leg == "collection" and not info["open"] and not any_day:
+            continue
+        out.append({**ser.slot(s), "route_day": info and {**info, "min_orders": cfg["min_orders"]}})
+    return out
 
 
 @router.get("/route")

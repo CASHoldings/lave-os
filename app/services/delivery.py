@@ -139,7 +139,8 @@ def recompute(db: Session, order: Order, order_value_pence: int | None = None) -
     one_hour = any(is_one_hour(b) for b in _legs(order))
     # An atelier drop-off never carries a collection or delivery charge (Stanley, 15 Dec 2026).
     dropoff = any(b.kind == BookingKind.collection and b.atelier_id for b in _legs(order))
-    fee = 0 if dropoff else charge(config(db), basis.get("level"), value, one_hour)
+    # A quiet-day surcharge, if Admin set one, rides on the same single charge (routes.py).
+    fee = 0 if dropoff else charge(config(db), basis.get("level"), value, one_hour) + int(basis.get("quiet_pence", 0))
     for b in order.bookings:
         b.fee_pence = 0  # the charge lives on the order, once
     basis.update(value_pence=value, one_hour=one_hour, charge_pence=fee)

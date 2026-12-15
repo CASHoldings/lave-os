@@ -61,7 +61,7 @@ def test_bookings_off_route_are_refused_for_customers_not_staff(api, client_head
     r = api.post("/api/me/bookings", headers=client_headers,
                  json={"collection": {"template_id": morning["template_id"], "day": morning["day"]}, "address_id": addr})
     assert r.status_code == 409  # zone B is visited in the evening
-    evening = next(s for s in _slots(api, window="saver", postcode=ZONE_B) if s["day"] == "2026-10-06")
+    evening = next(s for s in _slots(api, window="saver", postcode=ZONE_B) if s["day"] == "2026-10-08")
     r = api.post("/api/me/bookings", headers=client_headers,
                  json={"collection": {"template_id": evening["template_id"], "day": evening["day"]}, "address_id": addr})
     assert r.status_code == 201, r.text
@@ -114,3 +114,61 @@ def test_admin_checks_what_it_saves(api, staff_headers):
     moved = [{**z, "sectors": [x for x in z["sectors"] if x != "SW11 9"]} for z in cfg["zones"]]
     r = api.put("/api/staff/routes", headers=staff_headers, json={"zones": moved}).json()
     assert r["coverage"]["unassigned"] == ["SW11 9"]
+
+
+# Provisional days
+
+def _book(db_session, day: date, n: int) -> None:
+    """n home collections on a day, from other customers."""
+    from app.models import Booking, BookingKind, BookingMode, Client, WindowType
+    import secrets
+    with db_session() as s:
+        for _ in range(n):
+            c = Client(email=f"c{secrets.token_hex(4)}@example.com", first_name="C")
+            s.add(c)
+            s.flush()
+            s.add(Booking(client_id=c.id, kind=BookingKind.collection, mode=BookingMode.lave_collects,
+                          window_type=WindowType.saver, starts_at=datetime.combine(day, datetime.min.time()).replace(hour=16),
+                          ends_at=datetime.combine(day, datetime.min.time()).replace(hour=19)))
+        s.commit()
+
+
+def test_route_days_are_provisional_until_eight_collections(api, staff_headers, db_session):
+    _on(api, staff_headers)
+    _book(db_session, date(2026, 10, 8), 7)
+    _book(db_session, date(2026, 10, 10), 12)
+    board = {b["day"]: b for b in api.get("/api/staff/routes", headers=staff_headers).json()["board"]}
+    # Tuesday's cut-off (Sunday 6pm) has passed with nothing booked: it isn't taking collections.
+    assert board["2026-10-06"]["status"] == "short" and not board["2026-10-06"]["open"]
+    assert board["2026-10-08"]["status"] == "provisional" and board["2026-10-08"]["orders"] == 7
+    assert board["2026-10-08"]["confirm_by"] == "2026-10-06T18:00:00"
+    assert board["2026-10-10"]["status"] == "confirmed" and board["2026-10-10"]["popular"]
+    collect = _slots(api, postcode=ZONE_B, window="saver", leg="collection")
+    assert {s["day"] for s in collect} == {"2026-10-08", "2026-10-10"}
+    assert next(s for s in collect if s["day"] == "2026-10-08")["route_day"]["min_orders"] == 8
+    assert "2026-10-06" in {s["day"] for s in _slots(api, postcode=ZONE_B, window="saver")}  # returns can still go
+    _book(db_session, date(2026, 10, 8), 1)
+    board = {b["day"]: b for b in api.get("/api/staff/routes", headers=staff_headers).json()["board"]}
+    assert board["2026-10-08"]["status"] == "confirmed" and not board["2026-10-08"]["popular"]
+
+
+def test_a_short_day_refuses_collections_unless_run_anyway(api, client_headers, staff_headers):
+    _on(api, staff_headers)
+    addr = _address(api, client_headers)
+    tuesday = next(s for s in _slots(api, window="saver", postcode=ZONE_B) if s["day"] == "2026-10-06")
+    body = {"collection": {"template_id": tuesday["template_id"], "day": tuesday["day"]}, "address_id": addr}
+    r = api.post("/api/me/bookings", headers=client_headers, json=body)
+    assert r.status_code == 409 and "isn't running" in r.json()["detail"]
+    _on(api, staff_headers, run_anyway=["2026-10-06"])
+    assert api.post("/api/me/bookings", headers=client_headers, json=body).status_code == 201
+
+
+def test_quiet_day_surcharge_rides_on_the_single_charge(api, client_headers, staff_headers):
+    _on(api, staff_headers, quiet_surcharge_pence=200)
+    addr = _address(api, client_headers)
+    thursday = next(s for s in _slots(api, window="saver", postcode=ZONE_B, leg="collection") if s["day"] == "2026-10-08")
+    assert thursday["route_day"]["quiet"] and thursday["route_day"]["surcharge_pence"] == 200
+    r = api.post("/api/me/bookings", headers=client_headers,
+                 json={"collection": {"template_id": thursday["template_id"], "day": thursday["day"]}, "address_id": addr})
+    assert r.status_code == 201, r.text
+    assert r.json()["fees_pence"] == 495 + 200
