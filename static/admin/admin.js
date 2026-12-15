@@ -2601,7 +2601,7 @@
             <label>Friend's credit (£)<input name="friend" type="number" min="0" step="0.01" value="${(S.friend_credit_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
             <label>Inviter's credit (£)<input name="inviter" type="number" min="0" step="0.01" value="${(S.inviter_credit_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
           </div>
-          <p class="small muted">Google review link: ${S.google_review_url ? `<a class="link" href="${esc(S.google_review_url)}" target="_blank" rel="noopener">set</a>` : "not set (LAVE_GOOGLE_REVIEW_URL in Render)"}. Founding members keep their Stripe price while they stay.</p>
+          <p class="small muted">Google review link: ${S.google_review_url ? `<a class="link" href="${esc(S.google_review_url)}" target="_blank" rel="noopener">set</a>` : "not set"}. Founding members keep their Stripe price while they stay.</p>
           ${isAdmin ? `<div><button class="btn">Save</button></div>` : ""}
         </form>
       </section>`;
