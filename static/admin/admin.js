@@ -295,6 +295,8 @@
         ${d.partners ? d.partners.due_today.map((r) => `<a class="alert" href="#/partners/batches/${r.id}">Collect ${esc(r.ref)} from ${esc(r.partner)} today (${r.outstanding} items)</a>`).join("") : ""}
         ${d.partners?.open_incidents ? `<a class="alert" href="#/partners/batches">${d.partners.open_incidents} open partner incident${d.partners.open_incidents === 1 ? "" : "s"}</a>` : ""}
       </div>` : ""}
+      ${d.route_advice?.length ? `<section class="panel"><h2>Route suggestions</h2><p class="small muted">Suggestions only: nothing has been moved. Thin days need 8 collections by their cut-off; returns at risk are those the partner can't have back in time.</p><div class="alerts">${d.route_advice.map((n) => `<a class="alert" href="${esc(n.href)}">${esc(n.text)}</a>`).join("")}</div></section>` : ""}
+      ${me.role !== "driver" ? `<section class="panel" id="run"><h2>Tomorrow's run</h2><p class="loading">Loading…</p></section>` : ""}
       ${me.role !== "driver" ? `<section class="panel" id="coming-up"><h2>Coming up for members</h2><p class="loading">Loading…</p></section>` : ""}
       <section class="panel"><h2>Drop-off check-in</h2>
         <form id="checkin" class="row"><input name="code" placeholder="Scan or type a bag code, e.g. LV-7K2M9P-1" aria-label="Bag code" style="min-width:280px"><button class="btn primary">Check in</button></form>
@@ -314,6 +316,29 @@
           ${d.deliveries.length ? d.deliveries.map(run).join("") : `<p class="empty">No deliveries ${day === isoDay(new Date()) ? "today" : "on " + D.format(parse(day))}.</p>`}</section>
       </div>`;
     c.querySelectorAll("[data-bstatus]").forEach((b) => b.addEventListener("click", act(() => api("PATCH", `/api/staff/bookings/${b.dataset.id}`, { status: b.dataset.bstatus }), "Updated")));
+    const runBox = c.querySelector("#run");
+    const drawRun = (p) => {
+      const hour = (x) => x.eta_from ? `${T.format(parse(x.eta_from))}–${T.format(parse(x.eta_to))}` : "–";
+      runBox.innerHTML = `<div class="row between"><h2>Run for ${esc(D.format(parse(p.day)))}</h2><span class="muted">${p.stops.length} stop${p.stops.length === 1 ? "" : "s"}</span></div>
+        <p class="small muted">Stops go zone by zone, ${p.minutes_per_stop} minutes each. Each customer is told a one-hour arrival time inside their window, automatically at ${esc(p.send_eta_at)} the evening before. Move stops first if the order needs changing. On the day, marking a stop Done or Missed texts the customer two stops on.</p>
+        ${p.stops.length ? `<div class="table-wrap"><table><thead><tr><th>#</th><th>Zone</th><th>Customer</th><th>Booked</th><th>Arrival</th><th>Told</th><th></th></tr></thead>
+          <tbody>${p.stops.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.zone)}</td>
+            <td><strong>${esc(x.client)}</strong>${x.usual ? ' <span class="small muted">usual</span>' : ""}<br><span class="small">${esc(x.kind === "collection" ? "Collect" : "Return")} · ${esc(x.address)}</span></td>
+            <td class="small">${T.format(parse(x.starts_at))}–${T.format(parse(x.ends_at))}</td><td>${hour(x)}</td>
+            <td class="small">${x.eta_sent ? "✓" : ""}${x.near_sent ? " · 2 stops" : ""}</td>
+            <td><button type="button" class="btn sm ghost" data-mv="${x.id}" data-by="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button type="button" class="btn sm ghost" data-mv="${x.id}" data-by="1" ${i < p.stops.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button></td></tr>`).join("")}</tbody></table></div>
+          <div class="row"><button type="button" class="btn" id="run-send">Send arrival times now</button></div>` : `<p class="empty">No home visits that day.</p>`}`;
+      runBox.querySelectorAll("[data-mv]").forEach((b) => b.addEventListener("click", async () => {
+        try { drawRun(await api("POST", `/api/staff/route-plan/${b.dataset.mv}/move`, { by: Number(b.dataset.by) })); } catch (e) { toast(e.message, true); }
+      }));
+      runBox.querySelector("#run-send")?.addEventListener("click", async () => {
+        try { const r = await api("POST", `/api/staff/route-plan/send?day=${p.day}`); drawRun(r); toast(r.sent ? `Arrival times sent to ${r.sent}` : "Everyone has already been told"); } catch (e) { toast(e.message, true); }
+      });
+    };
+    if (runBox) {
+      const next = parse(day); next.setDate(next.getDate() + 1);
+      api("GET", `/api/staff/route-plan?day=${isoDay(next)}`).then(drawRun).catch(() => runBox.remove());
+    }
     const coming = c.querySelector("#coming-up");
     if (coming) api("GET", "/api/staff/coming-up?days=14").then((events) => {
       const KIND = { credit: "LAVE credit", gift: "Gift", experience: "Experience", note: "Note" };
@@ -619,7 +644,7 @@
         <div class="stack">
           <section class="panel"><h2>Bookings</h2>
             ${o.return_preference ? `<p class="small notice">Some items need longer: ${o.return_preference === "split" ? "split return (48-hour items first)" : "return together once everything is ready"}.</p>` : ""}
-            ${o.bookings.length ? o.bookings.map((b) => `<div class="stack" style="gap:2px"><div class="row between"><strong>${b.atelier ? "Drop-off" : b.kind === "collection" ? "Collection" : "Return"}</strong>${pill(b.status)}</div>
+            ${o.bookings.length ? o.bookings.map((b) => `<div class="stack" style="gap:2px"><div class="row between"><strong>${b.atelier ? "Drop-off" : b.kind === "collection" ? (b.usual ? "Usual collection" : "Collection") : "Return"}</strong>${b.usual && b.member_reply ? ` <span class="small muted">${b.member_reply === "yes" ? "Bag ready" : "Skipped"}</span>` : ""}${pill(b.status)}</div>
               <span class="small">${D.format(parse(b.starts_at))}, ${T.format(parse(b.starts_at))}–${T.format(parse(b.ends_at))} · ${b.atelier ? esc(b.atelier.name) : b.window_type === "hour" ? "One-hour" : "Saver"}</span>
               ${b.bag_codes?.length ? `<span class="small">${b.bag_codes.map((code) => `<span class="tag">${esc(code)}</span>${b.bags_checked.includes(code) ? " ✓" : ""}`).join(" · ")}</span>` : ""}
               ${b.address ? `<span class="small muted">${esc(b.address.one_line)}</span>` : ""}
@@ -2417,7 +2442,26 @@
           <p class="small muted">${r.coverage.postcodes_by_zone[z.code] ?? 0} postcodes${r.zone_text[z.code] ? " · Customers see: " + esc(r.zone_text[z.code]) : ""}</p>
           ${isAdmin ? `<div><button type="button" class="btn link small" data-zone-del="${i}">Remove this zone</button></div>` : ""}
         </fieldset>`;
+      const buildingForm = (b, i) => `<fieldset class="panel stack" data-building="${i}">
+          <div class="form-grid">
+            <label style="grid-column:span 2">Building<input name="name" value="${esc(b.name || "")}" required ${dis}></label>
+            <label>Link name<input name="slug" value="${esc(b.slug || "")}" placeholder="from the name" ${dis}></label>
+            <label style="grid-column:1/-1">Address (for us)<input name="address" value="${esc(b.address || "")}" ${dis}></label>
+            <label>Visit from<input name="start" type="time" value="${esc(b.start || "10:00")}" ${dis}></label>
+            <label>Until<input name="end" type="time" value="${esc(b.end || "12:00")}" ${dis}></label>
+            <label>Cut-off (hours before)<input name="cutoff_hours" type="number" min="0" value="${b.cutoff_hours ?? 24}" ${dis}></label>
+            <label>Concierge<input name="concierge" value="${esc(b.concierge || "")}" ${dis}></label>
+            <label>Concierge phone<input name="concierge_phone" value="${esc(b.concierge_phone || "")}" ${dis}></label>
+            <label style="grid-column:1/-1">Building postcodes (one per line, e.g. SW11 7BZ)<textarea name="postcodes" rows="2" ${dis}>${esc((b.postcodes || []).join("\n"))}</textarea></label>
+          </div>
+          <p class="small">Visit days (two a week, 48 hours apart): ${dayRow("bdays" + i, b.days || [])}</p>
+          <label class="check-label"><input type="checkbox" name="active" ${b.active !== false ? "checked" : ""} ${dis}> Active</label>
+          ${b.slug ? `<p class="small">Resident sign-up link: <a href="/buildings/${esc(b.slug)}/" target="_blank" rel="noopener">lavelondon.com/buildings/${esc(b.slug)}/</a> · <button type="button" class="btn link small" data-pack="${esc(b.slug)}">Pack lists</button></p>` : ""}
+          ${isAdmin ? `<div><button type="button" class="btn link small" data-building-del="${i}">Remove this building</button></div>` : ""}
+          <div data-pack-out="${esc(b.slug || "")}"></div>
+        </fieldset>`;
       let zones = r.zones.map((z) => ({ ...z }));
+      let buildings = (r.buildings || []).map((b) => ({ ...b }));
       const draw = () => {
         pane.innerHTML = `<form id="routes" class="stack">
           <section class="panel stack"><h2>Route days</h2>
@@ -2442,9 +2486,25 @@
                 <td class="small muted">${esc(D.format(parse(b.confirm_by)))}, ${esc(T.format(parse(b.confirm_by)))}</td>
                 <td>${isAdmin ? (r.run_anyway.includes(b.day) ? `<button type="button" class="btn sm" data-run="${b.day}" data-on="0">Stop running anyway</button>` : b.orders < r.min_orders ? `<button type="button" class="btn sm" data-run="${b.day}" data-on="1">Run anyway</button>` : "") : ""}</td></tr>`).join("")}</tbody></table></div>
           </section>
+          <section class="panel stack"><h2>The evening before</h2>
+            <p class="small muted">The next day's run is planned zone by zone, and each customer is told a one-hour arrival time inside the window they booked. On the day, the customer two stops on gets a "your driver is two stops away" text. See the run on Today.</p>
+            <div class="form-grid">
+              <label>Minutes per stop (door and drive)<input name="minutes_per_stop" type="number" min="5" value="${r.minutes_per_stop}" ${dis}></label>
+              <label>Send arrival times at<input name="send_eta_at" type="time" value="${esc(r.send_eta_at)}" ${dis}></label>
+            </div>
+            <h3>Partner turnaround</h3>
+            <p class="small muted">Bags reach the partner's evening drop-off on the collection day. A return booked before they can be back shows on Today as at risk, with the route day it can really make.</p>
+            <div class="form-grid">
+              <label>Hand-off time on the collection day<input name="handover_time" type="time" value="${esc(r.handover_time)}" ${dis}></label>
+              <label>Partner turnaround (hours)<input name="partner_hours" type="number" min="1" value="${r.partner_hours}" ${dis}></label>
+            </div>
+          </section>
           <h2>Zones</h2>
           ${zones.map(zoneForm).join("")}
-          ${isAdmin ? `<div class="row"><button type="button" class="btn" id="zone-add">Add a zone</button><button class="btn primary">Save</button></div>` : ""}
+          <h2>Partner buildings</h2>
+          <p class="small muted">Concierge buildings get fixed visits instead of their zone's route days, and always run (no 8-collection rule). Residents are recognised by the building's postcode, can choose "Leave at concierge", and book by the cut-off.</p>
+          ${buildings.map(buildingForm).join("") || `<p class="empty">No partner buildings yet.</p>`}
+          ${isAdmin ? `<div class="row"><button type="button" class="btn" id="zone-add">Add a zone</button><button type="button" class="btn" id="building-add">Add a building</button><button class="btn primary">Save</button></div>` : ""}
         </form>
         <section class="panel stack"><h2>How the area splits</h2>
           ${r.coverage.unassigned.length ? `<p class="notice">Not in any zone, so customers there see every route day at any time: ${r.coverage.unassigned.map(esc).join(", ")}</p>` : `<p class="ok small">Every sector in the area is in a zone.</p>`}
@@ -2459,14 +2519,34 @@
             sectors: v("sectors").split("\n").map((x) => x.trim()).filter(Boolean),
             days: [...box.querySelectorAll(`[name="zdays${i}"]:checked`)].map((x) => Number(x.value)) };
         });
-        f.querySelector("#zone-add")?.addEventListener("click", () => { zones = [...read(), { code: "", name: "", start: "07:00", end: "12:00", sectors: [], days: [] }]; draw(); });
-        f.querySelectorAll("[data-zone-del]").forEach((b) => b.addEventListener("click", () => { zones = read().filter((_, i) => i !== Number(b.dataset.zoneDel)); draw(); }));
+        const readB = () => buildings.map((_, i) => {
+          const box = f.querySelector(`[data-building="${i}"]`), v = (n) => box.querySelector(`[name="${n}"]`).value;
+          return { name: v("name"), slug: v("slug"), address: v("address"), start: v("start"), end: v("end"), cutoff_hours: Number(v("cutoff_hours")),
+            concierge: v("concierge"), concierge_phone: v("concierge_phone"), active: box.querySelector('[name="active"]').checked,
+            postcodes: v("postcodes").split("\n").map((x) => x.trim()).filter(Boolean),
+            days: [...box.querySelectorAll(`[name="bdays${i}"]:checked`)].map((x) => Number(x.value)) };
+        });
+        f.querySelector("#zone-add")?.addEventListener("click", () => { zones = read(); buildings = readB(); zones.push({ code: "", name: "", start: "07:00", end: "12:00", sectors: [], days: [] }); draw(); });
+        f.querySelector("#building-add")?.addEventListener("click", () => { zones = read(); buildings = [...readB(), { name: "", start: "10:00", end: "12:00", cutoff_hours: 24, postcodes: [], days: [1, 3], active: true }]; draw(); });
+        f.querySelectorAll("[data-building-del]").forEach((b) => b.addEventListener("click", () => { zones = read(); buildings = readB().filter((_, i) => i !== Number(b.dataset.buildingDel)); draw(); }));
+        f.querySelectorAll("[data-pack]").forEach((btn) => btn.addEventListener("click", async () => {
+          const out = f.querySelector(`[data-pack-out="${btn.dataset.pack}"]`);
+          try {
+            const v = await api("GET", `/api/staff/buildings/${btn.dataset.pack}/visits`);
+            out.innerHTML = v.visits.map((x) => `<h3>${esc(D.format(parse(x.day)))}</h3>${x.stops.length ? `<div class="table-wrap"><table><thead><tr><th>Resident</th><th>Flat</th><th>Take</th><th>Bags</th><th>Concierge</th><th>Order</th></tr></thead>
+              <tbody>${x.stops.map((s) => `<tr><td>${esc(s.client)}</td><td>${esc(s.flat)}</td><td>${s.kind === "collection" ? "Collect" : "Return"}</td><td class="small">${s.bag_codes.map(esc).join(", ") || "–"}</td><td>${s.concierge ? "Leave at desk" : "Hand to resident"}</td>
+                <td>${s.order_id ? `<a href="#/orders/${s.order_id}">${esc(s.order_ref)}</a>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty small">Nothing booked yet.</p>`}`).join("");
+          } catch (e) { toast(e.message, true); }
+        }));
+        f.querySelectorAll("[data-zone-del]").forEach((b) => b.addEventListener("click", () => { buildings = readB(); zones = read().filter((_, i) => i !== Number(b.dataset.zoneDel)); draw(); }));
         f.addEventListener("submit", act((e) => {
           e.preventDefault();
-          return api("PUT", "/api/staff/routes", { enabled: f.enabled.checked, zones: read(),
+          return api("PUT", "/api/staff/routes", { enabled: f.enabled.checked, zones: read(), buildings: readB(),
             days: [...f.querySelectorAll('[name="days"]:checked')].map((x) => Number(x.value)),
             min_orders: Number(f.min_orders.value), confirm_days_before: Number(f.confirm_days_before.value), confirm_time: f.confirm_time.value,
-            popular_at: Number(f.popular_at.value), quiet_below: Number(f.quiet_below.value), quiet_surcharge_pence: toPence(f.quiet_surcharge.value) });
+            popular_at: Number(f.popular_at.value), quiet_below: Number(f.quiet_below.value), quiet_surcharge_pence: toPence(f.quiet_surcharge.value),
+            minutes_per_stop: Number(f.minutes_per_stop.value), send_eta_at: f.send_eta_at.value,
+            handover_time: f.handover_time.value, partner_hours: Number(f.partner_hours.value) });
         }, "Zones and route days saved"));
         f.querySelectorAll("[data-run]").forEach((b) => b.addEventListener("click", act(() => {
           const days = new Set(r.run_anyway);

@@ -1,6 +1,7 @@
 """Endpoints for signed-in clients, called by the embeds on the WordPress site."""
 from datetime import date, datetime, timedelta
 
+from pydantic import BaseModel
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -157,7 +158,8 @@ def book(body: BookingRequest, response: Response, lave_list: str | None = Cooki
         delivery_slot=(body.delivery.template_id, body.delivery.day) if body.delivery else None,
         requested_items=booked, estimate_pence=estimate if booked else None,
         return_preference=body.return_preference,
-        requested_services=body.requested_services, client_notes=body.notes, requested_wardrobe=[p.id for p in pieces])
+        requested_services=body.requested_services, client_notes=body.notes, requested_wardrobe=[p.id for p in pieces],
+        leave_at_concierge=body.leave_at_concierge)
     order_svc.log(db, order, OrderStatus.awaiting_collection.value)
     order_svc.log(db, order, "start_now", "Asked us to start within the 14-day cancellation period", visible=False)
     # Pay now for the fixed-price items and the collection & delivery charge. A declined card undoes the booking.
@@ -341,6 +343,55 @@ def move_booking(booking_id: int, body: SlotChoice, client: Client = Depends(cur
     db.commit()
     notices.booking_moved(b)
     return {**ser.booking(b), "move_after": None}
+
+
+# A member's usual collection (services/standing.py)
+
+class StandingIn(BaseModel):
+    template_id: int
+    day: date
+    address_id: int
+
+
+class AnswerIn(BaseModel):
+    reply: str
+
+
+@router.get("/standing")
+def my_standing(client: Client = Depends(current_client), db: Session = Depends(get_db)):
+    from app.services import standing
+    return {"usual": standing.describe(db, client), "every_weeks": standing.every_weeks(client)}
+
+
+@router.put("/standing")
+def set_my_standing(body: StandingIn, client: Client = Depends(current_client), db: Session = Depends(get_db)):
+    from app.services import standing
+    standing.set_slot(db, client, body.template_id, body.day, body.address_id)
+    db.commit()
+    return my_standing(client, db)
+
+
+@router.delete("/standing")
+def stop_my_standing(client: Client = Depends(current_client), db: Session = Depends(get_db)):
+    from app.models import MemberSlot
+    from app.services import standing
+    slot = db.scalar(select(MemberSlot).where(MemberSlot.client_id == client.id, MemberSlot.active.is_(True)))
+    if slot:
+        standing.stop(db, slot)
+        db.commit()
+    return my_standing(client, db)
+
+
+@router.post("/bookings/{booking_id}/answer")
+def answer_usual(booking_id: int, body: AnswerIn, client: Client = Depends(current_client), db: Session = Depends(get_db)):
+    """Bag ready (yes) or skip this week, for a usual collection, by 6pm the day before."""
+    from app.services import standing
+    b = db.get(Booking, booking_id)
+    if not b or b.client_id != client.id or not b.standing_slot_id:
+        raise HTTPException(404, "Booking not found.")
+    standing.answer(db, b, body.reply)
+    db.commit()
+    return ser.booking(b)
 
 
 @router.post("/bookings/{booking_id}/cancel")

@@ -1,0 +1,29 @@
+{% extends "site/base.html" %}
+{% block title %}Your usual collection | LAVE{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block main %}
+<section class="auth"><div class="auth-card quote-approve">
+  <p class="eyebrow">Your usual collection</p>
+  {% if not b %}
+    <h1>We can't open this link</h1>
+    <p>{{ error }}</p>
+    <a class="btn" href="/account/">Your account</a>
+  {% else %}
+    <h1>{{ when }}</h1>
+    {% if error %}<p class="notice-line" role="status">{{ error }}</p>{% endif %}
+    {% if b.member_reply == "skip" %}
+      <p>You've skipped this collection. See you next time.</p>
+    {% elif b.status.value != "scheduled" %}
+      <p>This collection can no longer be changed online. Questions? <a href="/contact/">Contact us</a>.</p>
+    {% else %}
+      {% if b.member_reply == "yes" %}<p><strong>Thank you: we'll collect your bag as planned.</strong></p>
+      {% else %}<p>If we don't hear from you, we'll come as planned.</p>{% endif %}
+      <p class="small muted">You can change this until {{ answer_by.strftime("%-I%p").lower() }} on {{ answer_by.strftime("%A %-d %B") }}.</p>
+      <form method="post" class="stack">
+        {% if b.member_reply != "yes" %}<button class="btn dark wide" name="reply" value="yes">Yes, my bag will be ready</button>{% endif %}
+        <button class="btn wide{% if ask_skip %} dark{% endif %}" name="reply" value="skip">Skip this week</button>
+      </form>
+    {% endif %}
+  {% endif %}
+</div></section>
+{% endblock %}

@@ -71,6 +71,9 @@ def slots(
     if not cfg["enabled"] or not found:
         return [ser.slot(s) for s in found]
     board = routes.day_board(db, start, start + timedelta(days=days + 1), cfg)
+    if routes.building_for(cfg, postcode):  # a partner building's visits always run
+        board = {d: {**x, "status": "confirmed", "open": True, "popular": False, "quiet": False, "surcharge_pence": 0}
+                 for d, x in board.items()}
     out = []
     for s in found:
         info = board.get(s.day)

@@ -237,6 +237,46 @@ def driver_on_the_way(db: Session, b: Booking) -> str | None:
     return how
 
 
+def _text_or_email(b: Booking, text: str, subject: str, lines: list) -> str | None:
+    from app.services import sms
+    if sms.send(b.client.phone, text):
+        return "text"
+    if b.client.email:
+        letters.send(b.client.email, subject, b.client.first_name, lines)
+        return "email"
+    return None
+
+
+def arrival_window(b: Booking, hours: str) -> str | None:
+    """The evening before (services/route_plan.py): the one-hour arrival window inside the window they booked."""
+    collecting = b.kind == BookingKind.collection
+    ref = b.order.ref if b.order else b.ref
+    what = "to collect your pieces" if collecting else "with your pieces"
+    return _text_or_email(
+        b, f"LAVE: tomorrow your driver will arrive {hours} {what}. Booking {ref}. We'll text when they're two stops "
+           f"away. Questions? Call {letters.PHONE}.",
+        "Your LAVE arrival time tomorrow", [
+            f"We've planned tomorrow's route. Your driver will arrive {hours} {what}.",
+            letters.Table([("Collection" if collecting else "Delivery", when(b)), ("Address", place(b)),
+                           ("Booking reference", ref)]),
+            "We'll let you know when your driver is two stops away.",
+            f"If anything has changed, call us on {letters.PHONE} or simply reply to this email.",
+        ])
+
+
+def driver_near(b: Booking) -> str | None:
+    """On the day: the driver is two stops away (services/route_plan.py)."""
+    collecting = b.kind == BookingKind.collection
+    ref = b.order.ref if b.order else b.ref
+    what = "Please have your bag ready." if collecting else "Please make sure someone is in to receive your pieces."
+    return _text_or_email(
+        b, f"LAVE: your driver is two stops away. {what} Booking {ref}.",
+        "Your LAVE driver is two stops away", [
+            f"Your driver is two stops away and will be with you shortly. {what}",
+            f"If anything has changed, call us on {letters.PHONE}.",
+        ])
+
+
 def welcome_member(client, plan: str, founding_number: int | None = None, db=None) -> None:
     """A new member: welcome, and an invitation to "Tell us about you" and to set their care preferences.
     The wording is editable in Admin → Journey → Emails."""
@@ -392,6 +432,24 @@ def _reminder(b: Booking) -> None:
     ])
 
 
+def standing_ask(b: Booking, link: str) -> None:
+    """A member's usual collection tomorrow: "Bag ready? Yes / Skip", by 6pm today (services/standing.py). No reply
+    means we come as planned."""
+    from app.services import sms
+    c = b.client
+    slot_text = when(b)
+    if c.email:
+        letters.send(c.email, "Your LAVE collection tomorrow: bag ready?", c.first_name, [
+            f"We're collecting your usual LAVE bag tomorrow: {slot_text}.",
+            letters.Button("Yes, my bag will be ready", link + "?answer=yes"),
+            letters.Button("Skip this week", link + "?answer=skip"),
+            "Let us know by 6pm today. If we don't hear from you, we'll come as planned.",
+        ])
+    if c.phone:
+        sms.send(c.phone, f"LAVE: collecting your usual bag tomorrow, {slot_text}. Bag ready? No need to reply. "
+                          f"To skip this week, by 6pm today: {link}")
+
+
 def send_reminders(db: Session, now: datetime | None = None) -> int:
     """From 5pm, remind clients about tomorrow's visits, once each. Returns how many were sent."""
     now = now or local_now()
@@ -438,6 +496,10 @@ def reminder_loop() -> None:
             with SessionLocal() as db:
                 if sent := send_reminders(db):
                     log.info("Sent %d booking reminders", sent)
+                from app.services import standing
+                standing.run(db)  # members' usual collections booked ahead, and "bag ready?" the day before
+                from app.services import route_plan
+                route_plan.evening(db)  # from 7pm: tomorrow's route planned, one-hour arrival windows sent
                 from app.services import billing
                 billing.sweep_unfinished(db)  # bookings whose card check was abandoned release their slots
                 send_receipts(db)  # orders settled by a card payment confirmed after the review

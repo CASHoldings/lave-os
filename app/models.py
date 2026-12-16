@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    false,
     Time,
     UniqueConstraint,
     func,
@@ -281,6 +282,22 @@ class SlotTemplate(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class MemberSlot(Timestamped, Base):
+    """A member's usual collection: the same window on their zone's route day, every week (Elevate, Éclat) or every
+    other week (Essence), from `first_day`. Members confirm or skip by 6pm the day before; no reply means collect."""
+    __tablename__ = "member_slots"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id"), unique=True)
+    template_id: Mapped[int] = mapped_column(ForeignKey("slot_templates.id"))
+    address_id: Mapped[int] = mapped_column(ForeignKey("addresses.id"))
+    first_day: Mapped[date] = mapped_column(Date)
+    every_weeks: Mapped[int] = mapped_column(Integer, default=1)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    client: Mapped["Client"] = relationship()
+    template: Mapped[SlotTemplate] = relationship()
+    address: Mapped["Address"] = relationship()
+
+
 class SlotHold(Base):
     """A collection or return slot kept for someone for an hour while they shop (Stanley, 14 Dec 2026: "slot is
     held for an hour from selection", like a supermarket delivery slot). Counts against the slot's capacity until it
@@ -407,6 +424,20 @@ class Booking(Timestamped, Base):
     # Each time we couldn't complete this visit: [{"at": iso, "fee_pence": n}] (Terms, 10: a customer's first missed
     # visit in any 12 months is rebooked free; after that each one is charged). See bookings.record_missed.
     missed_log: Mapped[list] = mapped_column(JSON, default=list)
+    # A member's usual collection (services/standing.py): the slot it came from, when we asked "bag ready?", and the
+    # answer ("yes" or "skip"; no answer counts as yes, Stanley 15 Dec 2026).
+    standing_slot_id: Mapped[int | None] = mapped_column(ForeignKey("member_slots.id", ondelete="SET NULL"))
+    standing_asked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    member_reply: Mapped[str] = mapped_column(String(8), default="", server_default="")
+    # The route the evening before (services/route_plan.py): the stop's place in the day's run, the one-hour arrival
+    # window we tell the customer, and when we told them it and that the driver was two stops away.
+    route_order: Mapped[int | None] = mapped_column(Integer)
+    eta_from: Mapped[datetime | None] = mapped_column(DateTime)
+    eta_to: Mapped[datetime | None] = mapped_column(DateTime)
+    eta_sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    near_sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # A partner building resident's visit: collected from, and returned to, the concierge desk (routes.py buildings).
+    leave_at_concierge: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     client: Mapped[Client] = relationship()
     order: Mapped[Order | None] = relationship(back_populates="bookings")

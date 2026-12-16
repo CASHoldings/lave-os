@@ -74,6 +74,7 @@ def booking(b: Booking, staff_view: bool = False) -> dict:
         "id": b.id, "ref": b.ref, "kind": b.kind.value, "mode": b.mode.value, "window_type": b.window_type.value,
         "starts_at": iso(b.starts_at), "ends_at": iso(b.ends_at), "fee_pence": b.fee_pence,
         "status": b.status.value, "address": address(b.address) if b.address else None,
+        "usual": bool(b.standing_slot_id), "member_reply": b.member_reply, "leave_at_concierge": b.leave_at_concierge,
         "order_ref": b.order.ref if b.order else None, "order_id": b.order_id,
         "atelier": {"id": b.atelier.id, "name": b.atelier.name, "address": b.atelier.address,
                     "access_instructions": b.atelier.access_instructions} if b.atelier else None,

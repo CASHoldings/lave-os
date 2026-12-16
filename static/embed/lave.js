@@ -99,6 +99,8 @@
   .next-visit .next-when { font-size: 1.25rem; font-weight: 600; margin: 0; }
   .next-visit .pill[aria-pressed="true"] { background: var(--ink, #111); color: #fff; }
   .return-line { font-weight: 600; }
+  .usual-next { list-style: none; padding: 0; margin: 0 auto; width: 100%; max-width: 420px; }
+  .usual-next li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .day-tag { display: inline-block; font-size: 0.65rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .day-note { margin: 0 auto; max-width: 560px; text-align: center; }
   .day-note .day-tag { color: var(--ink); margin-right: 6px; }
@@ -390,8 +392,8 @@
   /* Week grid of slots, shared by booking and Vault returns. */
   class SlotPicker {
     constructor(owner, el, { mode, windowType = "hour", after = null, onPick, allowWindowChoice = true, note = () => "", priced = true,
-                             autoPick = false, preselect = null, postcode = null, lead = false }) {
-      Object.assign(this, { owner, el, mode, windowType, after, onPick, allowWindowChoice, note, priced, autoPick, preselect, postcode, lead });
+                             autoPick = false, preselect = null, postcode = null, lead = false, onRoute = null }) {
+      Object.assign(this, { owner, el, mode, windowType, after, onPick, allowWindowChoice, note, priced, autoPick, preselect, postcode, lead, onRoute });
       // Zones and route days: only the customer's route days show, as columns, a week at a time.
       this.routes = !!owner.config.routes_on && mode === "lave_collects";
       this.span = this.routes ? 7 : 5;
@@ -435,6 +437,7 @@
         this.el.innerHTML = `<div class="error">${esc(e.message)}</div>`;
         return;
       }
+      this.onRoute?.(this.route);
       // A time chosen before (kept while signing in), or the earliest one when asked to choose for them.
       const want = this.preselect, pick = !this.selected && (want
         ? this.slots.find((x) => x.available && x.template_id === want.template_id && x.day === want.day)
@@ -766,7 +769,8 @@
         const saved = JSON.parse(sessionStorage.getItem(SAVED_KEY) || "null");
         sessionStorage.removeItem(SAVED_KEY);
         if (saved && !wantsDropoff) {
-          Object.assign(this.state, { notes: saved.notes || "", bag: saved.bag || [], returnPref: saved.returnPref || this.state.returnPref });
+          Object.assign(this.state, { notes: saved.notes || "", bag: saved.bag || [], returnPref: saved.returnPref || this.state.returnPref,
+            concierge: saved.concierge ?? null });
           this.preselect = saved.collection;
           if (!this.state.addressId && saved.address?.line1) {
             const a = await this.call("POST", "/api/me/addresses", saved.address).catch(() => null);
@@ -1038,10 +1042,29 @@
           mode: "lave_collects", preselect: this.preselect, postcode: () => this.homePostcode(), lead: true,
           windowType: this.config.routes_on ? "saver" : "hour",  // stage 1: Saver first, one-hour as the upgrade
           onPick: (slot) => { s.collection = slot; this.collectionChanged(); },
+          onRoute: (r) => this.drawConcierge(r?.building || null),
         });
         this.preselect = null;
       }
       if (this.collected) { this.drawDelivery(); this.drawSummary(); }
+    }
+
+    /* Partner buildings: residents can leave their bag with the concierge, and have it returned there. */
+    drawConcierge(building) {
+      const s = this.state;
+      let el = this.$("#concierge");
+      if (!building) { el?.remove(); s.concierge = false; return; }
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "concierge";
+        el.className = "stack";
+        this.$("#collect").after(el);
+        if (s.concierge === undefined || s.concierge === null) s.concierge = true;
+      }
+      el.innerHTML = `<label style="flex-direction:row;display:flex;gap:10px;align-items:center;justify-content:center;text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="concierge-on" ${s.concierge ? "checked" : ""} style="width:auto">
+        Leave at concierge: we collect your bag from ${building.concierge ? esc(building.concierge) + " at " : ""}the ${esc(building.name)} concierge desk, and return it there</label>
+        <p class="center muted small">LAVE visits ${esc(building.name)} on fixed days. Book by ${building.cutoff_hours} hours before a visit.</p>`;
+      el.querySelector("#concierge-on").addEventListener("change", (e) => { s.concierge = e.target.checked; });
     }
 
     /* Atelier drop-off: a location card, then a day it's open, then how many bags. */
@@ -1215,7 +1238,7 @@
         if (e.status === 409) {
           // Already a customer: keep their choices on this device for when they come back from the emailed link.
           sessionStorage.setItem(SAVED_KEY, JSON.stringify({ collection: s.collection && { template_id: s.collection.template_id, day: s.collection.day,
-            window_type: s.collection.window_type }, notes: s.notes, bag: s.bag, returnPref: s.returnPref, address }));
+            window_type: s.collection.window_type }, notes: s.notes, bag: s.bag, returnPref: s.returnPref, concierge: s.concierge, address }));
         }
         return fail(e.message);
       }
@@ -1255,6 +1278,7 @@
           delivery: withReturn ? { template_id: s.delivery.template_id, day: s.delivery.day } : null,
           address_id: s.addressId, return_preference: s.returnPref, requested_services: s.bag, notes: s.notes,
           wardrobe_item_ids: s.pieces.map((p) => p.id), phone: this.client.phone ? "" : (s.phone || ""),
+          leave_at_concierge: s.mode === "lave_collects" && !!s.concierge,
         });
         let done = order;
         if (order.payment?.status === "requires_action") {
@@ -1437,15 +1461,55 @@
       });
     }
 
+    /* Members: their usual collection (every week, or every other week on Essence), and "bag ready? / skip". */
+    async drawUsual(el) {
+      const st = await this.call("GET", "/api/me/standing").catch(() => null);
+      if (!st?.every_weeks) { el.innerHTML = ""; return; }
+      const u = st.usual, often = st.every_weeks === 1 ? "every week" : "every other week";
+      const WD = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const t = (hhmm) => hour(`2000-01-01T${hhmm}:00`);
+      if (!u) {
+        el.innerHTML = `<div class="card stack center usual"><p class="eyebrow">Your usual collection</p>
+          <p>As a member, choose a regular time and we'll collect ${often}, on your area's route day. We check the day before: skip any week you don't need us.</p>
+          <div id="usual-address"></div><div id="usual-picker" class="stack"></div><p class="error" hidden></p>
+          <div class="row center"><button class="btn primary" id="usual-save" disabled>Collect ${often} at this time</button></div></div>`;
+        let addressId = (this.client.addresses.filter(inZone).find((a) => a.is_default) || this.client.addresses.filter(inZone)[0])?.id ?? null, chosen = null, picker = null;
+        const postcode = () => this.client.addresses.find((a) => a.id === addressId)?.postcode || "";
+        addressBlock(this, el.querySelector("#usual-address"), { selectedId: addressId, onChange: (id) => { addressId = id; picker?.reload(); } });
+        picker = new SlotPicker(this, el.querySelector("#usual-picker"), { mode: "lave_collects", windowType: "saver", priced: false, postcode,
+          onPick: (x) => { chosen = x; el.querySelector("#usual-save").disabled = !x; } });
+        el.querySelector("#usual-save").addEventListener("click", async () => {
+          const err = el.querySelector(".error"); err.hidden = true;
+          try { await this.call("PUT", "/api/me/standing", { template_id: chosen.template_id, day: chosen.day, address_id: addressId }); this.show(); }
+          catch (e) { err.textContent = e.message; err.hidden = false; }
+        });
+        return;
+      }
+      el.innerHTML = `<div class="card stack center usual"><p class="eyebrow">Your usual collection</p>
+        <p class="next-when">${WD[u.weekday]}s, ${t(u.start)} – ${t(u.end)}, ${often}</p>
+        <p class="muted small">We ask the day before. If you don't reply, we come as planned.</p>
+        <ul class="usual-next">${u.next.map((n) => `<li><span>${esc(DAY_LONG.format(parse(n.day)))}</span>
+          <span>${n.status === "cancelled" ? (n.reply === "skip" ? "Skipped" : "Cancelled")
+            : new Date() > new Date(n.answer_by) ? "Coming as planned"
+            : `${n.reply === "yes" ? "Bag ready ✓ " : ""}<button class="btn link small" data-usual="${n.booking_id}" data-reply="skip">Skip</button>`}</span></li>`).join("")}</ul>
+        <div class="row center"><button class="btn link small" id="usual-stop">Stop my usual collection</button></div><p class="error" hidden></p></div>`;
+      el.querySelectorAll("[data-usual]").forEach((b) => b.addEventListener("click", async () => {
+        try { await this.call("POST", `/api/me/bookings/${b.dataset.usual}/answer`, { reply: b.dataset.reply }); this.show(); }
+        catch (e) { const err = el.querySelector(".error"); err.textContent = e.message; err.hidden = false; }
+      }));
+      el.querySelector("#usual-stop").addEventListener("click", async () => { await this.call("DELETE", "/api/me/standing"); this.show(); });
+    }
+
     async tab_bookings(panel) {
       const list = await this.call("GET", "/api/me/bookings");
       if (!list.length) {
-        panel.innerHTML = `<div class="notice center">No upcoming collections or deliveries.</div>`;
+        panel.innerHTML = `<div id="usual"></div><div class="notice center">No upcoming collections or deliveries.</div>`;
+        this.drawUsual(panel.querySelector("#usual"));
         return;
       }
-      panel.innerHTML = `<div class="orders">${list.map((b) => `
+      panel.innerHTML = `<div id="usual"></div><div class="orders">${list.map((b) => `
         <div class="order-row" style="cursor:default">
-          <span><strong>${b.atelier ? "Drop-off" : b.kind === "collection" ? "Collection" : "Return"}</strong><br><span class="muted small">${esc(b.order_ref || b.ref)}</span></span>
+          <span><strong>${b.atelier ? "Drop-off" : b.kind === "collection" ? (b.usual ? "Usual collection" : "Collection") : "Return"}</strong><br><span class="muted small">${esc(b.order_ref || b.ref)}</span></span>
           <span class="hide-sm">${esc(when(b))}</span>
           <span class="hide-sm muted small">${b.atelier ? esc(b.atelier.name) + (b.bag_codes?.length ? "<br>Bags: " + b.bag_codes.map(esc).join(", ") : "") : b.address ? esc(b.address.one_line) : "At the atelier"}</span>
           <span class="row" data-cancel-wrap="${b.id}">${b.status === "scheduled" ? `${b.movable ? `<button class="btn ghost" data-move="${b.id}">Change time</button>` : ""}<button class="btn ghost" data-cancel="${b.id}">Cancel</button>`
@@ -1453,6 +1517,7 @@
             : `<span class="status">${esc(b.status.replace("_", " "))}</span>`}</span>
         </div>
         <div class="stack" data-move-panel="${b.id}" hidden></div>`).join("")}</div><p class="error" id="cancel-error" hidden></p>`;
+      this.drawUsual(panel.querySelector("#usual"));
       this.on("[data-move]", "click", (_, btn) => {
         const b = list.find((x) => String(x.id) === btn.dataset.move);
         const box = this.$(`[data-move-panel="${b.id}"]`);
