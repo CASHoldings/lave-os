@@ -1,53 +1,75 @@
 {% extends "site/base.html" %}
 {% block title %}Membership: Laundry & Dry Cleaning Plans | LAVE{% endblock %}
 {% block head %}{{ membership_jsonld }}{% endblock %}
-{% block description %}LAVE Membership: Essence from £29 a month, Elevate £59 and Éclat £129. Regular collection, laundry, repairs, storage and member experiences.{% endblock %}
+{% block description %}LAVE Membership: Essence from £29 a month, Elevate £65 and Éclat £129. Regular collection, laundry, repairs, storage and member experiences.{% endblock %}
 {% block main %}
-<section class="hero hero-short" style="--img:url('{{ section.hero }}')" aria-label="Membership"></section>
-
-<section class="welcome">
-  <p class="eyebrow">{{ page.eyebrow }}</p>
-  <h1>{{ page.heading }}</h1>
-  <p>{{ page.text }}</p>
+{# Membership page (Stanley, 18 Dec 2026): a lifestyle page first, a price list second. Every line of wording below
+   is editable in /admin → Website → Membership page; prices and benefits come from Membership plans. #}
+<section class="m-hero" style="--img:url('{{ section.hero }}')" aria-labelledby="m-title">
+  <div class="m-hero-copy">
+    <p class="eyebrow">{{ page.eyebrow }}</p>
+    <h1 id="m-title">{{ page.heading }}</h1>
+    <p>{{ page.text }}</p>
+    <div class="ctas">
+      <a class="btn light" href="#plans-overview">{{ page.hero_button }}</a>
+      <a class="btn outline-light" href="#compare" data-open-compare>Compare every detail</a>
+    </div>
+  </div>
+  {% if founding and founding.open %}
+  <div class="founding m-founding" aria-label="Founding membership">
+    <p class="eyebrow">Founding membership</p>
+    <p class="founding-count"><strong>{{ founding.left }}</strong> of {{ founding.cap }} founding places left</p>
+    <div class="founding-bar" role="img" aria-label="{{ founding.taken }} of {{ founding.cap }} places taken"><span style="width:{{ (100 * founding.taken / founding.cap)|round|int if founding.cap else 100 }}%"></span></div>
+    <p>The first {{ founding.cap }} members in SW11 and Nine Elms keep their founding price for as long as they stay, and are first to every LAVE Experience.</p>
+  </div>
+  {% endif %}
 </section>
 
-{% if founding and founding.open %}
-<section class="founding" aria-label="Founding membership">
-  <p class="eyebrow">Founding membership</p>
-  <p class="founding-count"><strong>{{ founding.left }}</strong> of {{ founding.cap }} founding places left</p>
-  <div class="founding-bar" role="img" aria-label="{{ founding.taken }} of {{ founding.cap }} places taken"><span style="width:{{ (100 * founding.taken / founding.cap)|round|int if founding.cap else 100 }}%"></span></div>
-  <p>The first {{ founding.cap }} members in SW11 and Nine Elms keep their founding price for as long as they stay, and are first to every LAVE Experience.</p>
-</section>
-{% endif %}
-
-<section class="tiers" id="plans-overview" data-billing="month">
+<section class="tiers" id="plans-overview" data-billing="month" aria-labelledby="plans-title">
+  <header class="group-head">
+    <p class="eyebrow">{{ page.plans_eyebrow }}</p>
+    <h2 id="plans-title" class="m-title">{{ page.plans_heading }}</h2>
+  </header>
   <div class="billing" role="group" aria-label="Billing">
     <button type="button" data-billing-btn="month" aria-pressed="true">Monthly</button>
     <button type="button" data-billing-btn="year" aria-pressed="false">Annual <span class="save">2 months free</span></button>
   </div>
 
-  <div class="tier-grid">
+  <div class="m-tiers">
     {% for p in plans %}
-    <article class="tier" id="{{ p.code }}" aria-labelledby="tier-{{ p.code }}">
-      <header class="tier-head">
-        <p class="eyebrow">Tier {{ p.tier }}</p>
-        <h2 id="tier-{{ p.code }}">{{ p.name }}</h2>
-        <p class="tagline">{{ p.tagline }}</p>
-      </header>
-      <div class="tier-price">
-        <p class="price-month"><span class="amount">{{ p.price_pence|gbp }}</span> a month</p>
-        <p class="price-year"><span class="amount">{{ p.annual_pence|gbp }}</span> a year</p>
-        <p class="price-note"><span class="price-month">or {{ p.annual_pence|gbp }} a year, two months free</span><span class="price-year">{{ (p.annual_pence / 12)|round|int|gbp_whole }} a month, billed yearly</span></p>
+    {% set featured = p.code == page.featured_plan %}
+    <article class="m-tier{% if featured %} featured{% endif %}" id="{{ p.code }}" aria-labelledby="tier-{{ p.code }}">
+      <div class="m-tier-photo">
+        {% if p.image %}<img src="{{ p.image }}" alt="" loading="lazy" decoding="async">{% endif %}
+        {% if featured and page.featured_label %}<span class="m-flag">{{ page.featured_label }}</span>{% endif %}
       </div>
-      <a class="btn dark tier-cta" href="/account/membership/?plan={{ p.code }}">Choose {{ p.name }}</a>
-      <div class="tier-body">
-        {% if p.builds_on %}<p class="builds-on">Everything in {{ p.builds_on }}, plus:</p>{% endif %}
-        {% for sec in p.sections %}
-        <section class="tier-group">
-          <h3>{{ sec.title }}</h3>
-          <ul>{% for it in sec["items"] %}<li>{{ it.text }}{% if it.soon %} <span class="soon">Coming soon</span>{% endif %}</li>{% endfor %}</ul>
-        </section>
-        {% endfor %}
+      <div class="m-tier-main">
+        <header class="m-tier-head">
+          <p class="eyebrow">Tier {{ p.tier }}</p>
+          <h3 id="tier-{{ p.code }}">{{ p.name }}</h3>
+          <p class="tagline">{{ p.tagline }}</p>
+        </header>
+        <div class="tier-price">
+          <p class="price-month"><span class="amount">{{ p.price_pence|gbp }}</span> a month</p>
+          <p class="price-year"><span class="amount">{{ p.annual_pence|gbp }}</span> a year</p>
+          <p class="price-note"><span class="price-month">or {{ p.annual_pence|gbp }} a year, two months free</span><span class="price-year">{{ (p.annual_pence / 12)|round|int|gbp_whole }} a month, billed yearly</span></p>
+        </div>
+        {% set value = (page.plan_values or {}).get(p.code) %}
+        {% if value %}<p class="m-value">{{ value }}</p>{% endif %}
+        <ul class="m-headline">{% for h in p.headline %}<li>{{ h }}</li>{% endfor %}</ul>
+        <a class="btn {{ 'light' if featured else 'dark' }} tier-cta" href="/account/membership/?plan={{ p.code }}">Choose {{ p.name }}</a>
+        <details class="m-more">
+          <summary>Everything in {{ p.name }}</summary>
+          <div class="m-more-body">
+            {% if p.builds_on %}<p class="builds-on">Everything in {{ p.builds_on }}, plus:</p>{% endif %}
+            {% for sec in p.sections %}
+            <section class="tier-group">
+              <h4>{{ sec.title }}</h4>
+              <ul>{% for it in sec["items"] %}<li>{{ it.text }}{% if it.soon %} <span class="soon">Coming soon</span>{% endif %}</li>{% endfor %}</ul>
+            </section>
+            {% endfor %}
+          </div>
+        </details>
       </div>
     </article>
     {% endfor %}
@@ -55,34 +77,104 @@
   <p class="extras">{{ extras }}</p>
 </section>
 
-<section class="compare" id="compare" aria-labelledby="compare-title">
-  <header class="group-head"><p class="eyebrow">Compare</p><h2 id="compare-title">At a glance</h2></header>
-  <div class="compare-scroll" tabindex="0" aria-label="Membership comparison table, scroll sideways on small screens">
-    <table>
-      <thead><tr><th scope="col"><span class="sr">Benefit</span></th>{% for p in plans %}<th scope="col">{{ p.name }}</th>{% endfor %}</tr></thead>
-      {% for g in compare %}
-      <tbody>
-        <tr class="group-row"><th scope="colgroup" colspan="{{ plans|length + 1 }}"><span>{{ g.group }}</span></th></tr>
-        {% for row in g.rows %}
-        <tr><th scope="row">{{ row.label }}</th>
-          {% for v in row["values"] %}<td>{% if v == "yes" %}<span class="tick" aria-hidden="true">✓</span><span class="sr">Included</span>{% elif v == "no" %}<span class="dash" aria-hidden="true">–</span><span class="sr">Not included</span>{% else %}{{ v }}{% endif %}</td>{% endfor %}
-        </tr>
+{% if page.steps %}
+<section class="m-steps" aria-labelledby="steps-title">
+  <header class="group-head">
+    <p class="eyebrow">{{ page.steps_eyebrow }}</p>
+    <h2 id="steps-title" class="m-title">{{ page.steps_heading }}</h2>
+  </header>
+  <ol class="m-step-list">
+    {% for s in page.steps %}
+    <li>
+      {% if s.image %}<img src="{{ s.image }}" alt="" loading="lazy" decoding="async">{% endif %}
+      <p class="m-step-no" aria-hidden="true">{{ "%02d"|format(loop.index) }}</p>
+      <h3>{{ s.title }}</h3>
+      <p>{{ s.text }}</p>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+<section class="m-exp" aria-labelledby="exp-title">
+  <header class="group-head">
+    <p class="eyebrow">LAVE Experiences</p>
+    <h2 id="exp-title" class="m-title">{{ page.experiences_heading }}</h2>
+    <p>{{ page.experiences_text }}</p>
+  </header>
+  <div class="m-exp-grid">
+    {% for e in page.experiences %}
+    <a class="m-exp-tile" href="{{ e.href or '/memberships/access/upcoming-events/' }}">
+      {% if e.image %}<img src="{{ e.image }}" alt="" loading="lazy" decoding="async">{% endif %}
+      <div class="m-exp-copy">
+        {% if e.status %}<p class="m-exp-status">{{ e.status }}</p>{% endif %}
+        <h3>{{ e.title }}</h3>
+        <p>{{ e.text }}</p>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  <div class="ctas"><a class="btn outline-light" href="/memberships/access/upcoming-events/">See experiences</a></div>
+</section>
+
+<section class="compare" aria-labelledby="compare-title">
+  <details class="m-compare" id="compare">
+    <summary>
+      <span class="group-head"><span class="eyebrow">Compare</span><span id="compare-title" class="m-title">At a glance</span></span>
+      <span class="m-compare-toggle">Show every detail</span>
+    </summary>
+    <div class="compare-scroll" tabindex="0" aria-label="Membership comparison table, scroll sideways on small screens">
+      <table>
+        <thead><tr><th scope="col"><span class="sr">Benefit</span></th>{% for p in plans %}<th scope="col">{{ p.name }}<span class="m-th-price">{{ p.price_pence|gbp }} a month</span></th>{% endfor %}</tr></thead>
+        {% for g in compare %}
+        <tbody>
+          <tr class="group-row"><th scope="colgroup" colspan="{{ plans|length + 1 }}"><span>{{ g.group }}</span></th></tr>
+          {% for row in g.rows %}
+          <tr><th scope="row">{{ row.label }}</th>
+            {% for v in row["values"] %}<td>{% if v == "yes" %}<span class="tick" aria-hidden="true">✓</span><span class="sr">Included</span>{% elif v == "no" %}<span class="dash" aria-hidden="true">–</span><span class="sr">Not included</span>{% else %}{{ v }}{% endif %}</td>{% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
         {% endfor %}
-      </tbody>
-      {% endfor %}
-    </table>
+      </table>
+    </div>
+  </details>
+</section>
+
+<section class="m-trust" aria-label="The LAVE promise and questions">
+  <div class="m-promise">
+    <h2 class="m-title">{{ page.promise_heading }}</h2>
+    <ul>{% for item in page.promise %}<li><h3>{{ item.title }}</h3><p>{{ item.text }}</p></li>{% endfor %}</ul>
+  </div>
+  <div class="m-faq">
+    <h2 class="m-title">{{ page.faq_heading }}</h2>
+    {% for q in page.faqs %}
+    <details><summary>{{ q.question }}</summary><p>{{ q.answer }}</p></details>
+    {% endfor %}
+    <p class="m-faq-more">More questions? <a href="/contact/?topic=membership">Ask us</a>.</p>
   </div>
 </section>
 
-<section class="access">
-  <div><p class="eyebrow">LAVE Privé</p><p>{{ page.prive_text }}</p><a class="btn ghost" href="/contact/?topic=prive">Enquire</a></div>
-  <div><p class="eyebrow">LAVE Experiences</p><p>{{ page.experiences_text }}</p><a class="btn ghost" href="/memberships/access/upcoming-events/">See experiences</a></div>
+<section class="m-prive" aria-labelledby="prive-title">
+  {% if page.prive_image %}<img src="{{ page.prive_image }}" alt="" loading="lazy" decoding="async">{% endif %}
+  <div class="m-prive-copy">
+    <p class="eyebrow">LAVE Privé</p>
+    <h2 id="prive-title" class="m-title">{{ page.prive_heading }}</h2>
+    <p>{{ page.prive_text }}</p>
+    <a class="btn ghost" href="/contact/?topic=prive">Enquire</a>
+  </div>
+</section>
+
+<section class="m-close" aria-labelledby="close-title">
+  <h2 id="close-title" class="m-title">{{ page.closing_heading }}</h2>
+  <p>{% if founding and founding.open %}{{ founding.left }} of {{ founding.cap }} founding places left. {% endif %}{{ page.closing_text }}</p>
+  <div class="ctas"><a class="btn dark" href="#plans-overview">{{ page.closing_button }}</a></div>
 </section>
 {% endblock %}
 {% block scripts %}
 <script>
-  // Monthly / Annual switch. Without JavaScript both prices stay readable in the note under each price.
   (() => {
+    // Monthly / Annual switch. Without JavaScript both prices stay readable in the note under each price.
     const root = document.querySelector("[data-billing]");
     root.querySelectorAll("[data-billing-btn]").forEach((b) => b.addEventListener("click", () => {
       const mode = b.dataset.billingBtn;
@@ -90,6 +182,12 @@
       root.querySelectorAll("[data-billing-btn]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       root.querySelectorAll(".tier-cta").forEach((a) => { const u = new URL(a.href); u.searchParams.set("billing", mode); a.href = u.pathname + u.search; });
     }));
+    // The comparison is folded away; menu links and buttons to #compare open it.
+    const compare = document.getElementById("compare");
+    const openCompare = () => { if (location.hash === "#compare") compare.open = true; };
+    openCompare();
+    window.addEventListener("hashchange", openCompare);
+    document.querySelectorAll("[data-open-compare]").forEach((a) => a.addEventListener("click", () => { compare.open = true; }));
   })();
 </script>
 {% endblock %}
