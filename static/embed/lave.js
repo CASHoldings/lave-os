@@ -357,7 +357,11 @@
       if (!host) { host = document.createElement("div"); host.slot = "card"; this.appendChild(host); }
       host.innerHTML = "";
       host.style.cssText = "display:block;max-width:560px;margin:0 auto;";
-      const elements = stripe.elements({ clientSecret: client_secret, appearance: {
+      const fontUrl = (w) => new URL(`/static/site/fonts/century-gothic-${w}.woff2`, this.api || location.origin).href;
+      const elements = stripe.elements({ clientSecret: client_secret,
+        fonts: [{ family: "Century Gothic", src: `url(${fontUrl(400)})`, weight: "400" },
+                { family: "Century Gothic", src: `url(${fontUrl(700)})`, weight: "700" }],
+        appearance: {
         theme: "flat", variables: { colorText: "#192033", colorPrimary: "#192033", fontFamily: "Century Gothic, Arial, sans-serif", borderRadius: "0px", colorBackground: "#f9f9f9" },
       } });
       const el = elements.create("payment", { layout: "tabs" });

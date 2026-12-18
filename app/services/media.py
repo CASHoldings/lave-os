@@ -151,8 +151,9 @@ def borrowed_urls(db: Session, docs: dict) -> set[str]:
     from app.site.content import BRAND
 
     urls = set(WP_URL.findall(json.dumps(docs)))
-    copied = set(db.scalars(select(Media.source_url).where(Media.source_url.in_(BRAND.values()))))
-    urls |= set(BRAND.values()) - copied
+    borrowed = {u for u in BRAND.values() if u.startswith(WP_PREFIX)}  # the logos now ship with the app
+    copied = set(db.scalars(select(Media.source_url).where(Media.source_url.in_(borrowed))))
+    urls |= borrowed - copied
     for model, field in ((Service, "image"), (Product, "image"), (Post, "cover_image"), (PageContent, "image")):
         for value in db.scalars(select(getattr(model, field))):
             if u := _wp(value or ""):
