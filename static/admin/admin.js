@@ -3044,7 +3044,9 @@
     const w = window.open("", "_blank");
     if (!w) { toast("Allow pop-ups to print the manifest.", true); return; }
     w.document.write(`<!doctype html><html><head><title>Manifest ${esc(m.ref)}</title><style>
-      body{font:13px/1.4 -apple-system,Segoe UI,sans-serif;margin:28px;color:#192033} h1{font-size:20px;letter-spacing:.2em;margin:0 0 4px} h2{font-size:14px;margin:22px 0 6px}
+      @font-face{font-family:"Century Gothic";src:url("${location.origin}/static/site/fonts/century-gothic-400.woff2") format("woff2");font-weight:400}
+      @font-face{font-family:"Century Gothic";src:url("${location.origin}/static/site/fonts/century-gothic-700.woff2") format("woff2");font-weight:600 700}
+      body{font:13px/1.4 "Century Gothic","Questrial",Arial,sans-serif;margin:28px;color:#192033} h1{font-size:20px;letter-spacing:.2em;margin:0 0 4px} h2{font-size:14px;margin:22px 0 6px}
       table{width:100%;border-collapse:collapse} th,td{border-bottom:1px solid #ccc;padding:6px;text-align:left;vertical-align:top} td.t{font-family:monospace;white-space:nowrap} td.box{width:28px;border:1px solid #192033}
       .meta{display:flex;gap:28px;flex-wrap:wrap;margin:10px 0} .sign{display:flex;gap:40px;margin-top:36px} .sign div{flex:1;border-top:1px solid #192033;padding-top:4px}</style></head><body>
       <h1>LAVE</h1><div>Manifest <b>${esc(m.ref)}</b> · ${esc(m.partner)}</div>

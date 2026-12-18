@@ -21,6 +21,15 @@ INK, SOFT, LINE, PAPER = "#192033", "#5b6070", "#e6e6e6", "#f3f3f3"
 FONT = "'Century Gothic', CenturyGothic, AppleGothic, 'Avenir Next', Avenir, Helvetica, Arial, sans-serif"
 
 
+def font_faces(site_url: str) -> str:
+    """The website's Century Gothic files, for email apps that load web fonts (Apple Mail does; Gmail doesn't)."""
+    base = escape(site_url.rstrip("/"))
+    return "<style>" + "".join(
+        f'@font-face{{font-family:"Century Gothic";src:url("{base}/static/site/fonts/century-gothic-{w}.woff2") '
+        f'format("woff2");font-weight:{weights};font-style:normal;}}' for w, weights in (("400", "400"), ("700", "600 700"))
+    ) + "</style>"
+
+
 @dataclass
 class Button:
     label: str
@@ -122,7 +131,7 @@ def compose(subject: str, greeting: str, blocks: list[Block], closing: str) -> t
     html = (
         f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">'
-        f'<title>{escape(subject)}</title></head>'
+        f'<title>{escape(subject)}</title>{font_faces(settings.site_url)}</head>'
         f'<body style="margin:0;padding:0;background:{PAPER};">'
         f'<div style="display:none;max-height:0;overflow:hidden;opacity:0;">{escape(preview)}</div>'
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{PAPER};"><tr>'

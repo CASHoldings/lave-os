@@ -132,6 +132,9 @@ def create_app() -> FastAPI:
         if response.status_code in (200, 304) and "cache-control" not in response.headers:
             if rule := cache_rule(request.url.path, bool(request.query_params.get("v"))):
                 response.headers["cache-control"] = rule
+        if request.url.path.startswith("/static/site/fonts/"):
+            # Stripe's card form loads the site font from its own frame (js.stripe.com).
+            response.headers["access-control-allow-origin"] = "https://js.stripe.com"
         return response
 
     @app.middleware("http")
