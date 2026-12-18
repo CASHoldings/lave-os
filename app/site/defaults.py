@@ -204,7 +204,7 @@ def membership() -> dict:
              "answer": "Our launch pilot will focus on SW11 and Nine Elms for now, on a fixed collection day for each neighbourhood."},
             {"question": "What if I need more than my allowance?",
              "answer": "Members pay £16 for each additional bag and £15 a month for each extra storage box. Dry "
-                       "cleaning is charged per item."},
+                       "cleaning, alterations and other atelier services are charged per item."},
             {"question": "Can I change my plan later?",
              "answer": "Yes. You can move between Essence, Elevate and Éclat from your account."},
             {"question": "How does yearly billing work?",
