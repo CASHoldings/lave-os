@@ -6,7 +6,7 @@
 - 4. Collection & delivery (rules v1.4): one charge per booking. Non-members: Saver £4.95 on every home order (no free-collection threshold, 15 Dec 2026); one-hour £6.95. Atelier drop-offs: no charge, minimum £40, collected from the atelier. Essence: Saver free, one-hour £4.95. Elevate and Éclat: included. Returns from 48 hours after collection.
 - 5. LAVE is not VAT-registered and charges no VAT until it registers (at £90,000 turnover).
 - 6. Quote only, never bundled: bridal and occasion wear, leather, suede, wax and fur, designer and luxury down coats, rugs, traditional garments, evening and beaded dresses, and major alterations (£40+). Quoted after inspection. Premier finish is on request only, not advertised.
-- 7. Memberships: Essence £29, Elevate £59, Éclat £129 a month (Membership tab).
+- 7. Memberships: Essence £29, Elevate £65, Éclat £129 a month (Membership tab).
 - 8. No item may lose money. Where neither American nor the market prices an item, price = SoFresh cost ÷ (1 − B10).
 
 Key inputs: LAVE price = 1× American Standard · SoFresh paid 0.5 of counter price · minimum pack 5 items · market uplift ×1.67 · press-only = 67% of cleaning price · minimum margin for cost-based prices 65%.

@@ -33,7 +33,7 @@ PLANS = [
         "headline": ["Fortnightly collection, Saver window included", "1 laundry bag a month (6 kg)", "LAVE Strides and LAVE Living"],
     },
     {
-        "code": "elevate", "name": "Elevate", "tier": 2, "price_pence": 5900, "annual_pence": 59000,
+        "code": "elevate", "name": "Elevate", "tier": 2, "price_pence": 6500, "annual_pence": 65000,
         "tagline": "For people who invest in their wardrobe.",
         "builds_on": "Essence",
         "sections": [
@@ -86,7 +86,7 @@ PLANS = [
 # "At a glance" comparison. "yes" shows a tick, "no" a dash; anything else is shown as written.
 COMPARE = [
     ("Collection and return", [
-        ("Price a month / a year", ["£29 / £290", "£59 / £590", "£129 / £1,290"]),
+        ("Price a month / a year", ["£29 / £290", "£65 / £650", "£129 / £1,290"]),
         ("Collection", ["Fortnightly, Saver window included", "Weekly, one-hour windows included, +1 extra a month",
                         "Weekly, +1 extra a month, in-home or concierge handover"]),
         ("Collection windows", ["Saver complimentary, one-hour £4.95", "Saver and one-hour included", "Saver and one-hour included"]),

@@ -54,7 +54,28 @@ def test_membership_page(api):
     for text in ["Care, on a schedule you can count on.", "Everything in Essence, plus:", "Everything in Elevate, plus:",
                  "£290", "£1,290", "LAVE Family", "Coming soon", "At a glance", "Not included", "£16 per additional bag"]:
         assert text in page, text
+    for text in ["Your wardrobe, looked after", "Our recommendation", "Up to about £90 of care a month", "A month with LAVE",
+                 "Beyond the wardrobe", "Now on", "The LAVE promise", "Where does LAVE collect?", "Care for the larger household",
+                 "Join as a founding member", "Everything in Elevate"]:
+        assert text in page, text
+    assert 'class="m-tier featured" id="elevate"' in page
     assert api.get("/memberships/plans/1-290-a-year/", follow_redirects=False).headers["location"] == "/memberships/#eclat"
     assert api.get("/memberships/benefits/lave-run-club/", follow_redirects=False).headers["location"] == "/memberships/#compare"
     cfg = api.get("/api/config").json()["plans"]
-    assert [p["annual_pence"] for p in cfg] == [29000, 59000, 129000]
+    assert [p["annual_pence"] for p in cfg] == [29000, 65000, 129000]
+
+
+def test_membership_page_saved_before_new_sections_still_shows_them(api, db_session, staff_headers):
+    """A page saved in /admin before fields were added keeps its wording and gains the new parts from the defaults."""
+    from app.models import SiteContent
+    with db_session() as db:
+        db.merge(SiteContent(key="page.membership", value={
+            "eyebrow": "LAVE Membership", "heading": "Saved heading", "text": "Saved text.",
+            "prive_text": "Saved Privé text.", "experiences_text": "Saved experiences text."}))
+        db.commit()
+    page = api.get("/memberships/").text
+    assert "Saved heading" in page and "Saved Privé text." in page and "A month with LAVE" in page
+    doc = api.get("/api/staff/content/page.membership", headers=staff_headers).json()["value"]
+    doc["heading"] = "Edited again"
+    assert api.put("/api/staff/content/page.membership", headers=staff_headers, json={"value": doc}).status_code == 200
+    assert "Edited again" in api.get("/memberships/").text
