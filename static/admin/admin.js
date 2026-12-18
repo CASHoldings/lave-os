@@ -99,7 +99,7 @@
 
   function renderLogin() {
     app.innerHTML = `<div class="login"><form id="login">
-      <div class="brand">LAVE<small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
+      <div class="brand"><img src="/static/site/brand/lave-wordmark-navy.svg" alt="LAVE" width="174" height="48"><small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
       <label>Email<input name="email" type="email" autocomplete="username" required></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
       <p class="error" hidden></p>
@@ -122,7 +122,7 @@
   // Two-step sign-in: the code from the authenticator app, after the password.
   function renderCode(pending) {
     app.innerHTML = `<div class="login"><form id="code-form">
-      <div class="brand">LAVE<small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
+      <div class="brand"><img src="/static/site/brand/lave-wordmark-navy.svg" alt="LAVE" width="174" height="48"><small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
       <p class="small">Enter the six-digit code from your authenticator app.</p>
       <label>Code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus></label>
       <p class="small muted">Lost your phone? Enter one of your recovery codes instead.</p>
@@ -167,7 +167,7 @@
 
   function renderForgot() {
     app.innerHTML = `<div class="login"><form id="forgot-form">
-      <div class="brand">LAVE<small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
+      <div class="brand"><img src="/static/site/brand/lave-wordmark-navy.svg" alt="LAVE" width="174" height="48"><small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
       <p class="small">Enter your staff email and we'll send you a link to choose a new password.</p>
       <label>Email<input name="email" type="email" autocomplete="username" required></label>
       <p class="error" hidden></p><p class="small ok" hidden role="status"></p>
@@ -188,7 +188,7 @@
 
   function renderReset(token) {
     app.innerHTML = `<div class="login"><form id="reset-form">
-      <div class="brand">LAVE<small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
+      <div class="brand"><img src="/static/site/brand/lave-wordmark-navy.svg" alt="LAVE" width="174" height="48"><small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
       <p class="small">Choose a new password (12 characters or more).</p>
       <label>New password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
       <label>Type it again<input name="again" type="password" autocomplete="new-password" minlength="12" required></label>
@@ -224,7 +224,7 @@
       ...groups.map(([g, label, tabs]) => [tabs[0][0], label, g]), ["settings", "Settings"]] : [])];
     app.innerHTML = `<div class="shell">
       <aside class="side">
-        <div class="brand">LAVE<small>Atelier OS</small></div>
+        <div class="brand"><img src="/static/site/brand/lave-wordmark-white.svg" alt="LAVE" width="128" height="35"><small>Atelier OS</small></div>
         <nav>${links.map(([k, l, g]) => `<a href="#/${k}" ${active === k || (g && group?.[0] === g) ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
         <div class="who"><span>${esc(me.name)} · ${esc(me.role)}</span><button id="logout">Sign out</button></div>
       </aside>

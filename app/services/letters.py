@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 from app.config import get_settings
 from app.services import mailer
-from app.site.content import COMPANY, SERVICE_MESSAGE, SLOGAN, TAGLINE
+from app.site.content import COMPANY, EMAIL_LOGO, SERVICE_MESSAGE, SLOGAN, TAGLINE
 
 PHONE = "+44 7763 566 145"
 # The brand line every letter closes on, followed by a sentence that fits the occasion.
@@ -129,7 +129,8 @@ def compose(subject: str, greeting: str, blocks: list[Block], closing: str) -> t
         f'<td align="center" style="padding:32px 12px;">'
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;">'
         f'<tr><td align="center" style="padding:44px 36px 6px;font-family:{FONT};font-size:26px;letter-spacing:12px;'
-        f'color:{INK};">LAVE</td></tr>'
+        f'color:{INK};"><img src="{escape(settings.site_url.rstrip("/") + EMAIL_LOGO)}" width="150" height="41" alt="LAVE"'
+        f' style="display:block;border:0;outline:none;width:150px;height:auto;color:{INK};"></td></tr>'
         f'<tr><td style="padding:28px 36px 30px;">{"".join(body)}</td></tr>'
         f'<tr><td style="padding:22px 36px 36px;border-top:1px solid {LINE};font-family:{FONT};font-size:12px;'
         f'line-height:1.9;color:{SOFT};">{links}<br><span style="font-size:11px;line-height:1.6;display:inline-block;'
