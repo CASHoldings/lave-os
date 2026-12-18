@@ -201,7 +201,7 @@ def membership() -> dict:
         "faq_heading": "Questions",
         "faqs": [
             {"question": "Where does LAVE collect?",
-             "answer": "SW11 and Nine Elms for now, on a fixed collection day for each neighbourhood."},
+             "answer": "Our launch pilot will focus on SW11 and Nine Elms for now, on a fixed collection day for each neighbourhood."},
             {"question": "What if I need more than my allowance?",
              "answer": "Members pay £16 for each additional bag and £15 a month for each extra storage box. Dry "
                        "cleaning is charged per item."},
