@@ -54,7 +54,7 @@ def test_membership_page(api):
     for text in ["Care, on a schedule you can count on.", "Everything in Essence, plus:", "Everything in Elevate, plus:",
                  "£290", "£1,290", "LAVE Family", "Coming soon", "At a glance", "Not included", "£16 per additional bag"]:
         assert text in page, text
-    for text in ["Your wardrobe, looked after", "Our recommendation", "Up to about £90 of care a month", "A month with LAVE",
+    for text in ["Your wardrobe, looked after", "Our recommendation", "Your wardrobe, looked after every week", "A month with LAVE",
                  "Beyond the wardrobe", "Now on", "The LAVE promise", "Where does LAVE collect?", "Care for the larger household",
                  "Join as a founding member", "Everything in Elevate"]:
         assert text in page, text

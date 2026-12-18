@@ -144,10 +144,8 @@ def apothecary() -> dict:
 
 
 def membership() -> dict:
-    # Plan values: what the allowance would cost at the prices Essence members pay (£16 an extra bag, £15 a month a
-    # storage box, £4.95 a one-hour window leg), at full use. Elevate: 2 bags £32 + a box £15 + one-hour windows on
-    # about 4.3 weekly collections, both ways, £43 = about £90. Éclat: 4 bags £64 + 2 boxes £30 + windows on about
-    # 5.3 collections £53 = about £145.
+    # Plan values: one plain line on what each plan does for you. No £ figures: the price sits right above and the
+    # three benefits below give the detail (Stanley, 18 Dec 2026).
     return {
         "eyebrow": "LAVE Membership",
         "heading": "Your wardrobe, looked after",
@@ -159,11 +157,9 @@ def membership() -> dict:
         "featured_plan": "elevate",
         "featured_label": "Our recommendation",
         "plan_values": {
-            "essence": "A £16 laundry bag every month, with Saver collection and return at no charge.",
-            "elevate": "Up to about £90 of care a month at Essence prices: 2 bags, a storage box and one-hour "
-                       "windows, before your repair and wardrobe visits.",
-            "eclat": "Up to about £145 of care a month at Essence prices: 4 bags, 2 storage boxes and one-hour "
-                     "windows, before bedding, 2 repairs and in-home handover.",
+            "essence": "Your laundry, collected every fortnight, with Saver collection and return included.",
+            "elevate": "Your wardrobe, looked after every week: laundry, a repair and seasonal storage, at a time that suits you.",
+            "eclat": "The whole household, every week: laundry, bedding, repairs and storage, handed over at home or at your concierge desk.",
         },
         "steps_eyebrow": "How it works",
         "steps_heading": "A month with LAVE",
@@ -173,8 +169,8 @@ def membership() -> dict:
                      "Book a one-hour window when you'd like us at a set time.",
              "image": WP + "2025/05/LAVE_HOME_Fabric_Care.avif"},
             {"title": "In expert hands",
-             "text": "Laundry is washed, dried and folded. Dry cleaning, repairs and alterations go to specialist "
-                     "partners chosen for that work.",
+             "text": "Laundry is washed, dried and folded. Dry cleaning, repairs and alterations are handled by our "
+                     "specialists.",
              "image": WP + "2025/12/LAVE_Atelier_Refresh_Ironing.avif"},
             {"title": "Back, ready to wear",
              "text": "Everything comes back on a LAVE route day, folded or on hangers, ready to put away.",
@@ -200,7 +196,7 @@ def membership() -> dict:
             {"title": "Your founding price, kept", "text": "Founding members keep their founding price for as long as they stay."},
             {"title": "A record of every garment", "text": "Every piece we handle is logged with how it was cared for."},
             {"title": "Monthly or yearly", "text": "Pay monthly, or pay for a year and get two months free."},
-            {"title": "The right hands for every fabric", "text": "Dry cleaning, repairs and specialist pieces go to partners chosen for that work."},
+            {"title": "The right hands for every fabric", "text": "Dry cleaning, repairs and delicate pieces are handled by our specialists."},
         ],
         "faq_heading": "Questions",
         "faqs": [
