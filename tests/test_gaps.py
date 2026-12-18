@@ -1,4 +1,5 @@
 """Staff booking for a client, moving a visit, a mobile number to book, receipts and "ready" emails, and data rights."""
+import pytest
 import json
 
 from sqlalchemy import select
@@ -7,6 +8,13 @@ from app.models import Client, Order, Service
 from app.services import mailer
 from tests.conftest import wp_token
 from tests.test_flow import _address, _slots
+
+
+@pytest.fixture(autouse=True)
+def _old_minimum(monkeypatch):
+    """These tests were written for a £29.95 minimum; the default is now £40 (test_slot_holds checks it)."""
+    from app.services import repository as _repo
+    monkeypatch.setitem(_repo.MINIMUM_DEFAULTS, "home_minimum_pence", 2995)
 
 
 def _subjects(to):
@@ -151,6 +159,10 @@ def test_only_admins_delete_and_only_once_nothing_is_owed(api, client_headers, s
         assert db.get(Order, order["id"]) is not None  # the order record stays
     assert api.get("/api/me", headers=client_headers).status_code in (200, 401)
     assert json.dumps(api.get(f"/api/staff/clients/{cid}", headers=staff_headers).json()).count("Haydon") == 0
+    # Deleted clients are archived: off the clients list, but still listed on their own
+    assert cid not in {c["id"] for c in api.get("/api/staff/clients", headers=staff_headers).json()}
+    assert cid in {c["id"] for c in api.get("/api/staff/clients?deleted=true", headers=staff_headers).json()}
+    assert api.get("/api/staff/clients/deleted", headers=staff_headers).json()["count"] == 1
 
 
 # Cancelling a paid booking: the founder refunds by hand, after hearing why

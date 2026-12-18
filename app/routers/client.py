@@ -1,6 +1,7 @@
 """Endpoints for signed-in clients, called by the embeds on the WordPress site."""
 from datetime import date, datetime, timedelta
 
+from pydantic import BaseModel
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -137,6 +138,7 @@ def _need_phone(client: Client, phone: str) -> None:
 
 @router.post("/bookings", status_code=201)
 def book(body: BookingRequest, response: Response, lave_list: str | None = Cookie(default=None),
+         lave_hold: str | None = Cookie(default=None), lave_quote: str | None = Cookie(default=None),
          client: Client = Depends(current_client), db: Session = Depends(get_db)):
     address = _own_address(db, client, body.address_id) if body.address_id is not None else None
     pieces = wardrobe_svc.owned(db, client.id, body.wardrobe_item_ids)
@@ -146,7 +148,8 @@ def book(body: BookingRequest, response: Response, lave_list: str | None = Cooki
     # The client's list from the price list goes with the booking as an estimate, then the list is cleared.
     from app.services import repository as repo
     planned = repo.summarise(db, repo.parse_list(lave_list))
-    booked = repo.snapshot(planned) + wardrobe_svc.as_booked_lines(pieces)
+    from app.services import quote_notes
+    booked = quote_notes.attach(repo.snapshot(planned), quote_notes.load(lave_quote)) + wardrobe_svc.as_booked_lines(pieces)
     estimate = sum(line["unit_pence"] * line["qty"] for line in booked if not line["priced_later"])
     order = bookings_svc.place(
         db, client, address=address,
@@ -155,7 +158,8 @@ def book(body: BookingRequest, response: Response, lave_list: str | None = Cooki
         delivery_slot=(body.delivery.template_id, body.delivery.day) if body.delivery else None,
         requested_items=booked, estimate_pence=estimate if booked else None,
         return_preference=body.return_preference,
-        requested_services=body.requested_services, client_notes=body.notes, requested_wardrobe=[p.id for p in pieces])
+        requested_services=body.requested_services, client_notes=body.notes, requested_wardrobe=[p.id for p in pieces],
+        leave_at_concierge=body.leave_at_concierge)
     order_svc.log(db, order, OrderStatus.awaiting_collection.value)
     order_svc.log(db, order, "start_now", "Asked us to start within the 14-day cancellation period", visible=False)
     # Pay now for the fixed-price items and the collection & delivery charge. A declined card undoes the booking.
@@ -170,6 +174,14 @@ def book(body: BookingRequest, response: Response, lave_list: str | None = Cooki
         notices.booking_confirmed(db, order)
     if lave_list:
         response.delete_cookie(repo.LIST_COOKIE, path="/")
+    if lave_quote:
+        response.delete_cookie(quote_notes.COOKIE, path="/")
+    if lave_hold:  # the reserved slot is now a booking
+        from app.services import slots as slot_svc
+        slot_svc.release(db, lave_hold)
+        db.commit()
+        response.delete_cookie(slot_svc.HOLD_COOKIE, path="/")
+        response.delete_cookie("lave_held", path="/")
     return {**ser.order(order, detail=True), "payment": payment}
 
 
@@ -230,8 +242,6 @@ def terms_for(db: Session, client: Client | None, lave_list: str | None) -> dict
     return {
         "level": level, "labels": delivery.cell_labels(cfg, level, estimate), "estimate_pence": estimate,
         "amounts": {"saver": delivery.charge(cfg, level, estimate, False), "hour": delivery.charge(cfg, level, estimate, True)},
-        "threshold_pence": cfg["free_saver_threshold_pence"],
-        "to_free_pence": max(0, cfg["free_saver_threshold_pence"] - estimate) if not level else 0,
         "longer_items": longer, "longer_note": delivery.LONGER_NOTE if longer else "",
         "one_charge_note": delivery.ONE_CHARGE_NOTE,
         "dropoff": bool(cfg["dropoff_enabled"] and level),
@@ -252,12 +262,12 @@ def terms_for(db: Session, client: Client | None, lave_list: str | None) -> dict
 
 @router.get("/earliest-return")
 def earliest_return(collection_end: datetime | None = None, atelier_id: int | None = None, day: date | None = None,
-                    client: Client = Depends(current_client), db: Session = Depends(get_db)):
-    return earliest_return_for(db, collection_end, atelier_id, day)
+                    postcode: str | None = None, client: Client = Depends(current_client), db: Session = Depends(get_db)):
+    return earliest_return_for(db, collection_end, atelier_id, day, postcode)
 
 
 def earliest_return_for(db: Session, collection_end: datetime | None, atelier_id: int | None = None,
-                        day: date | None = None) -> dict:
+                        day: date | None = None, postcode: str | None = None) -> dict:
     """When items are ready to come back: 48 hours after the collection window ends (or the drop-off counts as
     collected)."""
     if atelier_id and day:
@@ -270,9 +280,9 @@ def earliest_return_for(db: Session, collection_end: datetime | None, atelier_id
         collected = collection_end
     else:
         raise HTTPException(400, "Choose a collection first.")
-    ready = delivery.earliest_return(db, collected)
-    return {"collected_at": collected.isoformat(), "earliest_return": ready.isoformat(),
-            "text": bookings_svc.ready_from_text(ready)}
+    if atelier_id:
+        postcode = None  # drop-off clients collect from the atelier
+    return {"collected_at": collected.isoformat(), **bookings_svc.ready_after(db, collected, postcode)}
 
 
 @router.get("/ateliers")
@@ -333,6 +343,55 @@ def move_booking(booking_id: int, body: SlotChoice, client: Client = Depends(cur
     db.commit()
     notices.booking_moved(b)
     return {**ser.booking(b), "move_after": None}
+
+
+# A member's usual collection (services/standing.py)
+
+class StandingIn(BaseModel):
+    template_id: int
+    day: date
+    address_id: int
+
+
+class AnswerIn(BaseModel):
+    reply: str
+
+
+@router.get("/standing")
+def my_standing(client: Client = Depends(current_client), db: Session = Depends(get_db)):
+    from app.services import standing
+    return {"usual": standing.describe(db, client), "every_weeks": standing.every_weeks(client)}
+
+
+@router.put("/standing")
+def set_my_standing(body: StandingIn, client: Client = Depends(current_client), db: Session = Depends(get_db)):
+    from app.services import standing
+    standing.set_slot(db, client, body.template_id, body.day, body.address_id)
+    db.commit()
+    return my_standing(client, db)
+
+
+@router.delete("/standing")
+def stop_my_standing(client: Client = Depends(current_client), db: Session = Depends(get_db)):
+    from app.models import MemberSlot
+    from app.services import standing
+    slot = db.scalar(select(MemberSlot).where(MemberSlot.client_id == client.id, MemberSlot.active.is_(True)))
+    if slot:
+        standing.stop(db, slot)
+        db.commit()
+    return my_standing(client, db)
+
+
+@router.post("/bookings/{booking_id}/answer")
+def answer_usual(booking_id: int, body: AnswerIn, client: Client = Depends(current_client), db: Session = Depends(get_db)):
+    """Bag ready (yes) or skip this week, for a usual collection, by 6pm the day before."""
+    from app.services import standing
+    b = db.get(Booking, booking_id)
+    if not b or b.client_id != client.id or not b.standing_slot_id:
+        raise HTTPException(404, "Booking not found.")
+    standing.answer(db, b, body.reply)
+    db.commit()
+    return ser.booking(b)
 
 
 @router.post("/bookings/{booking_id}/cancel")
@@ -478,6 +537,7 @@ def retrieve(body: VaultRetrieval, client: Client = Depends(current_client), db:
     if not t or t.mode != BookingMode.lave_collects:
         raise HTTPException(400, "Choose a delivery time from the calendar.")
     bookings_svc._in_zone(db, address, "deliver")
+    bookings_svc.routes.check(db, address.postcode, t, body.slot.day)
     booking = reserve_slot(db, template_id=body.slot.template_id, day=body.slot.day, client_id=client.id,
                            kind=BookingKind.delivery, address_id=body.address_id,
                            notes="Vault return: " + ", ".join(v.tag_code for v in items))

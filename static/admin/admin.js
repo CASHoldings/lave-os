@@ -6,6 +6,13 @@
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const money = (p) => "£" + ((p || 0) / 100).toFixed(2);
   const toPence = (v) => Math.round(parseFloat(String(v).replace(/[£,\s]/g, "")) * 100);
+  // What the client told us about a piece to quote: their description and photos (services/quote_notes.py).
+  function quoteNote(o, l) {
+    if (!l.note && !l.photos?.length) return "";
+    const before = o.requested_items.slice(0, o.requested_items.indexOf(l)).reduce((n, x) => n + (x.photos?.length || 0), 0);
+    return `<div class="quote-note">${l.note ? `<p class="small" style="white-space:pre-wrap;margin:4px 0">“${esc(l.note)}”</p>` : ""}
+      ${l.photos?.length ? `<div class="thumb-row">${l.photos.map((_, i) => `<a href="/api/staff/orders/${o.id}/quote-photos/${before + i}" target="_blank" rel="noopener"><img src="/api/staff/orders/${o.id}/quote-photos/${before + i}" alt="Client's photo of the piece to quote" loading="lazy"></a>`).join("")}</div>` : ""}</div>`;
+  }
   const parse = (iso) => new Date(iso.length === 10 ? iso + "T00:00:00" : iso);
   const D = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
   const DT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -92,7 +99,7 @@
 
   function renderLogin() {
     app.innerHTML = `<div class="login"><form id="login">
-      <div class="brand">LAVE<small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
+      <div class="brand"><img src="/static/site/brand/lave-wordmark-navy.svg" alt="LAVE" width="174" height="48"><small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
       <label>Email<input name="email" type="email" autocomplete="username" required></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
       <p class="error" hidden></p>
@@ -115,7 +122,7 @@
   // Two-step sign-in: the code from the authenticator app, after the password.
   function renderCode(pending) {
     app.innerHTML = `<div class="login"><form id="code-form">
-      <div class="brand">LAVE<small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
+      <div class="brand"><img src="/static/site/brand/lave-wordmark-navy.svg" alt="LAVE" width="174" height="48"><small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
       <p class="small">Enter the six-digit code from your authenticator app.</p>
       <label>Code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus></label>
       <p class="small muted">Lost your phone? Enter one of your recovery codes instead.</p>
@@ -160,7 +167,7 @@
 
   function renderForgot() {
     app.innerHTML = `<div class="login"><form id="forgot-form">
-      <div class="brand">LAVE<small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
+      <div class="brand"><img src="/static/site/brand/lave-wordmark-navy.svg" alt="LAVE" width="174" height="48"><small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
       <p class="small">Enter your staff email and we'll send you a link to choose a new password.</p>
       <label>Email<input name="email" type="email" autocomplete="username" required></label>
       <p class="error" hidden></p><p class="small ok" hidden role="status"></p>
@@ -181,7 +188,7 @@
 
   function renderReset(token) {
     app.innerHTML = `<div class="login"><form id="reset-form">
-      <div class="brand">LAVE<small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
+      <div class="brand"><img src="/static/site/brand/lave-wordmark-navy.svg" alt="LAVE" width="174" height="48"><small style="display:block;font-size:11px;letter-spacing:.24em;margin-top:6px">Atelier OS</small></div>
       <p class="small">Choose a new password (12 characters or more).</p>
       <label>New password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
       <label>Type it again<input name="again" type="password" autocomplete="new-password" minlength="12" required></label>
@@ -217,7 +224,7 @@
       ...groups.map(([g, label, tabs]) => [tabs[0][0], label, g]), ["settings", "Settings"]] : [])];
     app.innerHTML = `<div class="shell">
       <aside class="side">
-        <div class="brand">LAVE<small>Atelier OS</small></div>
+        <div class="brand"><img src="/static/site/brand/lave-wordmark-white.svg" alt="LAVE" width="128" height="35"><small>Atelier OS</small></div>
         <nav>${links.map(([k, l, g]) => `<a href="#/${k}" ${active === k || (g && group?.[0] === g) ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
         <div class="who"><span>${esc(me.name)} · ${esc(me.role)}</span><button id="logout">Sign out</button></div>
       </aside>
@@ -288,6 +295,8 @@
         ${d.partners ? d.partners.due_today.map((r) => `<a class="alert" href="#/partners/batches/${r.id}">Collect ${esc(r.ref)} from ${esc(r.partner)} today (${r.outstanding} items)</a>`).join("") : ""}
         ${d.partners?.open_incidents ? `<a class="alert" href="#/partners/batches">${d.partners.open_incidents} open partner incident${d.partners.open_incidents === 1 ? "" : "s"}</a>` : ""}
       </div>` : ""}
+      ${d.route_advice?.length ? `<section class="panel"><h2>Route suggestions</h2><p class="small muted">Suggestions only: nothing has been moved. Thin days need 8 collections by their cut-off; returns at risk are those the partner can't have back in time.</p><div class="alerts">${d.route_advice.map((n) => `<a class="alert" href="${esc(n.href)}">${esc(n.text)}</a>`).join("")}</div></section>` : ""}
+      ${me.role !== "driver" ? `<section class="panel" id="run"><h2>Tomorrow's run</h2><p class="loading">Loading…</p></section>` : ""}
       ${me.role !== "driver" ? `<section class="panel" id="coming-up"><h2>Coming up for members</h2><p class="loading">Loading…</p></section>` : ""}
       <section class="panel"><h2>Drop-off check-in</h2>
         <form id="checkin" class="row"><input name="code" placeholder="Scan or type a bag code, e.g. LV-7K2M9P-1" aria-label="Bag code" style="min-width:280px"><button class="btn primary">Check in</button></form>
@@ -307,6 +316,29 @@
           ${d.deliveries.length ? d.deliveries.map(run).join("") : `<p class="empty">No deliveries ${day === isoDay(new Date()) ? "today" : "on " + D.format(parse(day))}.</p>`}</section>
       </div>`;
     c.querySelectorAll("[data-bstatus]").forEach((b) => b.addEventListener("click", act(() => api("PATCH", `/api/staff/bookings/${b.dataset.id}`, { status: b.dataset.bstatus }), "Updated")));
+    const runBox = c.querySelector("#run");
+    const drawRun = (p) => {
+      const hour = (x) => x.eta_from ? `${T.format(parse(x.eta_from))}–${T.format(parse(x.eta_to))}` : "–";
+      runBox.innerHTML = `<div class="row between"><h2>Run for ${esc(D.format(parse(p.day)))}</h2><span class="muted">${p.stops.length} stop${p.stops.length === 1 ? "" : "s"}</span></div>
+        <p class="small muted">Stops go zone by zone, ${p.minutes_per_stop} minutes each. Each customer is told a one-hour arrival time inside their window, automatically at ${esc(p.send_eta_at)} the evening before. Move stops first if the order needs changing. On the day, marking a stop Done or Missed texts the customer two stops on.</p>
+        ${p.stops.length ? `<div class="table-wrap"><table><thead><tr><th>#</th><th>Zone</th><th>Customer</th><th>Booked</th><th>Arrival</th><th>Told</th><th></th></tr></thead>
+          <tbody>${p.stops.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.zone)}</td>
+            <td><strong>${esc(x.client)}</strong>${x.usual ? ' <span class="small muted">usual</span>' : ""}<br><span class="small">${esc(x.kind === "collection" ? "Collect" : "Return")} · ${esc(x.address)}</span></td>
+            <td class="small">${T.format(parse(x.starts_at))}–${T.format(parse(x.ends_at))}</td><td>${hour(x)}</td>
+            <td class="small">${x.eta_sent ? "✓" : ""}${x.near_sent ? " · 2 stops" : ""}</td>
+            <td><button type="button" class="btn sm ghost" data-mv="${x.id}" data-by="-1" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button type="button" class="btn sm ghost" data-mv="${x.id}" data-by="1" ${i < p.stops.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button></td></tr>`).join("")}</tbody></table></div>
+          <div class="row"><button type="button" class="btn" id="run-send">Send arrival times now</button></div>` : `<p class="empty">No home visits that day.</p>`}`;
+      runBox.querySelectorAll("[data-mv]").forEach((b) => b.addEventListener("click", async () => {
+        try { drawRun(await api("POST", `/api/staff/route-plan/${b.dataset.mv}/move`, { by: Number(b.dataset.by) })); } catch (e) { toast(e.message, true); }
+      }));
+      runBox.querySelector("#run-send")?.addEventListener("click", async () => {
+        try { const r = await api("POST", `/api/staff/route-plan/send?day=${p.day}`); drawRun(r); toast(r.sent ? `Arrival times sent to ${r.sent}` : "Everyone has already been told"); } catch (e) { toast(e.message, true); }
+      });
+    };
+    if (runBox) {
+      const next = parse(day); next.setDate(next.getDate() + 1);
+      api("GET", `/api/staff/route-plan?day=${isoDay(next)}`).then(drawRun).catch(() => runBox.remove());
+    }
     const coming = c.querySelector("#coming-up");
     if (coming) api("GET", "/api/staff/coming-up?days=14").then((events) => {
       const KIND = { credit: "LAVE credit", gift: "Gift", experience: "Experience", note: "Note" };
@@ -541,15 +573,17 @@
           ${NEXT[o.status].map((s) => `<button class="btn ${s === "cancelled" ? "danger" : "primary"}" data-next="${s}">${ACTION_LABEL[s]}</button>`).join("")}
         </div>
       </div>
-      ${o.status === "awaiting_customer_call" ? `<section class="panel stack"><h2>Call the client before charging</h2>
-        <p class="small">The review differs from what was booked. Call ${esc(o.client.name)} to agree the change, then note what you agreed.</p>
+      ${o.status === "awaiting_customer_call" ? `<section class="panel stack"><h2>Get the client's OK before cleaning</h2>
+        <p class="small">The review differs from what was booked, or prices a quoted piece. Email ${esc(o.client.name)} a link to approve or decline: approving charges or credits the difference and moves the order on by itself. Or call them, then note what you agreed.</p>
+        <div class="row"><button class="btn primary" id="approval-link" ${o.client.email ? "" : "disabled title=\"No email address\""}>${/Approval link emailed/.test(o.call_notes || "") ? "Email the approval link again" : "Email an approval link"}</button></div>
         <pre class="small" style="white-space:pre-wrap;margin:0">${esc(o.call_notes)}</pre>
         <form id="call-done" class="stack"><label>What did you agree?<textarea name="note" required placeholder="Client agreed the sixth shirt at £6.99"></textarea></label>
-          <div><button class="btn primary">Agreed: settle the difference</button></div></form></section>`
+          <div><button class="btn">Agreed on the phone: settle the difference</button></div></form></section>`
         : o.call_notes ? `<div class="notice"><strong>Call notes:</strong> <span style="white-space:pre-wrap">${esc(o.call_notes)}</span></div>` : ""}
       ${o.requested_wardrobe?.length ? `<div class="notice"><strong>Sending again from their Wardrobe:</strong> ${o.requested_wardrobe.map((w) => esc(w.title)).join(", ")}</div>` : ""}
       ${o.requested_items?.length ? `<div class="notice"><strong>Client's list${o.estimate_pence != null ? ` · estimate ${money(o.estimate_pence)}` : ""}:</strong>
         <ul class="plain-list">${o.requested_items.map((l) => `<li>${l.qty} × ${esc(l.name)}${l.kind === "pack" ? ` <span class="small muted">pack: ${esc(l.detail)}</span>` : ""}${l.priced_later ? ` <span class="small muted">(quote)</span>` : ""}
+          ${quoteNote(o, l)}
           ${itemsEditable && l.kind === "item" ? `<button class="link small" data-prefill="${l.id}" data-name="${esc(l.name)}">Add</button>` : ""}</li>`).join("")}</ul></div>` : ""}
       ${o.client_notes || o.requested_services.length ? `<div class="notice"><strong>From the client:</strong> ${esc(o.requested_services.map(human).join(", "))}${o.client_notes ? (o.requested_services.length ? " · " : "") + esc(o.client_notes) : ""}</div>` : ""}
       <div class="cols-3">
@@ -610,7 +644,7 @@
         <div class="stack">
           <section class="panel"><h2>Bookings</h2>
             ${o.return_preference ? `<p class="small notice">Some items need longer: ${o.return_preference === "split" ? "split return (48-hour items first)" : "return together once everything is ready"}.</p>` : ""}
-            ${o.bookings.length ? o.bookings.map((b) => `<div class="stack" style="gap:2px"><div class="row between"><strong>${b.atelier ? "Drop-off" : b.kind === "collection" ? "Collection" : "Return"}</strong>${pill(b.status)}</div>
+            ${o.bookings.length ? o.bookings.map((b) => `<div class="stack" style="gap:2px"><div class="row between"><strong>${b.atelier ? "Drop-off" : b.kind === "collection" ? (b.usual ? "Usual collection" : "Collection") : "Return"}</strong>${b.usual && b.member_reply ? ` <span class="small muted">${b.member_reply === "yes" ? "Bag ready" : "Skipped"}</span>` : ""}${pill(b.status)}</div>
               <span class="small">${D.format(parse(b.starts_at))}, ${T.format(parse(b.starts_at))}–${T.format(parse(b.ends_at))} · ${b.atelier ? esc(b.atelier.name) : b.window_type === "hour" ? "One-hour" : "Saver"}</span>
               ${b.bag_codes?.length ? `<span class="small">${b.bag_codes.map((code) => `<span class="tag">${esc(code)}</span>${b.bags_checked.includes(code) ? " ✓" : ""}`).join(" · ")}</span>` : ""}
               ${b.address ? `<span class="small muted">${esc(b.address.one_line)}</span>` : ""}
@@ -716,6 +750,7 @@
         });
       } catch (ex) { toast(ex.message, true); }
     });
+    c.querySelector("#approval-link")?.addEventListener("click", act(() => api("POST", `/api/staff/orders/${id}/approval-link`), "Approval link emailed to the client"));
     c.querySelector("#call-done")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       try { reviewToast(await api("POST", `/api/staff/orders/${id}/status`, { status: "inspected", note: e.target.note.value })); }
@@ -810,7 +845,7 @@
       });
       const loadSlots = async () => {
         if (!rf.day.value) return;
-        const q = new URLSearchParams({ start: rf.day.value, days: "1", window: rf.window.value, ...(ready?.earliest_return ? { after: ready.earliest_return } : {}) });
+        const q = new URLSearchParams({ start: rf.day.value, days: "1", window: rf.window.value, any_day: "1", ...(ready?.earliest_return ? { after: ready.earliest_return } : {}) });
         const slots = await api("GET", "/api/slots?" + q);
         rf.slot.innerHTML = slots.filter((s) => s.available).map((s) => `<option value="${s.template_id}">${T.format(parse(s.starts_at))}–${T.format(parse(s.ends_at))} · ${s.remaining} left</option>`).join("") || `<option value="">Nothing free that day</option>`;
       };
@@ -843,9 +878,13 @@
       catch (ex) { toast(ex.message, true); }
     });
     const showAll = params.get("unconfirmed") === "1";
-    const qs = new URLSearchParams({ ...(q ? { q } : {}), ...(showAll ? { unconfirmed: "true" } : {}) });
-    const [rows, unconf] = await Promise.all([api("GET", "/api/staff/clients?" + qs), api("GET", "/api/staff/clients/unconfirmed")]);
-    if (unconf.count) {
+    const archived = params.get("deleted") === "1";
+    const qs = new URLSearchParams({ ...(q ? { q } : {}), ...(showAll ? { unconfirmed: "true" } : {}), ...(archived ? { deleted: "true" } : {}) });
+    const [rows, unconf, gone] = await Promise.all([api("GET", "/api/staff/clients?" + qs), api("GET", "/api/staff/clients/unconfirmed"), api("GET", "/api/staff/clients/deleted")]);
+    if (archived) {
+      c.querySelector("#list").insertAdjacentHTML("beforebegin", `<p class="notice small">Archive: clients who were deleted. Their names and contact details are gone; their past orders stay for the books. <a href="#/clients">Back to clients</a></p>`);
+    }
+    if (unconf.count && !archived) {
       c.querySelector("#list").insertAdjacentHTML("beforebegin", `<p class="notice small">${unconf.count} website sign-up${unconf.count === 1 ? "" : "s"} never confirmed their email ${showAll ? "are shown below" : "are hidden"}. Most are bots using other people's addresses, but a real client may be waiting because our email went to junk: open them to send a new link.
         <a href="#/clients?${showAll ? "" : "unconfirmed=1"}">${showAll ? "Hide them" : "Show them"}</a>${me.role === "admin" ? ` · <button class="link small" id="purge">Remove those older than 2 days</button>` : ""}</p>`);
       c.querySelector("#purge")?.addEventListener("click", (e) => {
@@ -860,7 +899,10 @@
       <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Membership</th><th>Card</th><th>Joined</th></tr></thead>
       <tbody>${rows.map((x) => `<tr class="click" data-href="#/clients/${x.id}"><td><strong>${esc(x.full_name)}</strong>${x.deletion_requested_at && !x.deleted_at ? ' <span class="pill warn">Asked to delete</span>' : ""}${x.unconfirmed ? ' <span class="pill warn">Not confirmed</span>' : ""}</td><td>${esc(x.email)}</td><td>${esc(x.phone)}</td>
         <td>${x.membership ? pill(x.membership.status === "active" ? x.membership.plan_name : x.membership.status) : "–"}</td><td>${x.has_card_on_file ? "On file" : "–"}</td>
-        <td class="small muted">${D.format(parse(x.created_at))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">No clients found.</p>`;
+        <td class="small muted">${D.format(parse(x.created_at))}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">${archived ? "No deleted clients." : "No clients found."}</p>`;
+    if (gone.count && !archived) {
+      c.querySelector("#list").insertAdjacentHTML("afterend", `<p class="small muted">${gone.count} deleted client${gone.count === 1 ? " is" : "s are"} archived. <a href="#/clients?deleted=1">View archive</a></p>`);
+    }
     c.querySelectorAll("tr[data-href]").forEach((tr) => tr.addEventListener("click", () => { location.hash = tr.dataset.href; }));
   }
 
@@ -1001,7 +1043,7 @@
       const list = box.querySelector("[data-slots]");
       onPick(null);
       if (!day) { list.innerHTML = ""; return; }
-      const q = new URLSearchParams({ start: day, days: "1", window: win, mode: "lave_collects" });
+      const q = new URLSearchParams({ start: day, days: "1", window: win, mode: "lave_collects", any_day: "1" });
       if (after) q.set("after", after);
       try {
         const slots = (await api("GET", "/api/slots?" + q)).filter((x) => x.day === day);
@@ -1918,7 +1960,7 @@
 
   async function viewProducts(params) {
     const tab = params.get("tab") || "items";
-    const c = shell("products", "Products", `<a class="btn ghost sm" href="/atelier/prices/" target="_blank">Client view: prices</a><a class="btn ghost sm" href="/atelier/packs/" target="_blank">Client view: packs</a>`);
+    const c = shell("products", "Products", `<a class="btn ghost sm" href="/atelier/prices/" target="_blank">Client view: shop services</a><a class="btn ghost sm" href="/atelier/packs/" target="_blank">Client view: packs</a>`);
     if (me.role !== "admin") { c.innerHTML = `<p class="notice">The product repository includes costs and margins, so only admins can open it.</p>`; return; }
     c.innerHTML = `<div class="row">${[["items", "Items"], ["packs", "Packs"], ["import", "Import & export"], ["rules", "Pricing rules"]]
       .map(([k, l]) => `<a class="btn ${k === tab ? "primary" : ""}" href="#/products?tab=${k}">${l}</a>`).join("")}</div><div id="pane"><p class="loading">Loading…</p></div>`;
@@ -2019,7 +2061,7 @@
         </fieldset>
         ${isNew ? "" : `<label class="check-label"><input type="checkbox" name="active" ${s.active ? "checked" : ""}> Available (untick to retire: hidden everywhere, kept on past orders)</label>`}
         <div class="row"><button class="btn primary" type="submit">${isNew ? "Create item" : "Save"}</button><button type="button" class="btn ghost" data-close>Cancel</button>
-          ${isNew ? "" : `<a class="small" href="/atelier/prices/#${esc(s.slug)}" target="_blank">See it on the price list</a>`}</div>
+          ${isNew ? "" : `<a class="small" href="/atelier/prices/item/${esc(s.slug)}/" target="_blank">See it on the price list</a>`}</div>
       </form></div>`;
     document.body.appendChild(box);
     const f = box.querySelector("#item-form"), close = () => box.remove();
@@ -2191,15 +2233,46 @@
         <div class="form-grid">
           <label>Minimum order, home (£)<input name="home_min" value="${(r.home_minimum_pence / 100).toFixed(2)}"></label>
           <label>Minimum order, drop-off (£)<input name="drop_min" value="${(r.dropoff_minimum_pence / 100).toFixed(2)}"></label>
-          <label>Free collection from (£)<input name="free" value="${(r.free_delivery_from_pence / 100).toFixed(2)}"></label>
+          <label>Collection &amp; return, Saver (£, non-members)<input name="saver_fee" value="${(r.nonmember_saver_pence / 100).toFixed(2)}"></label>
+          <label>Collection &amp; return, one-hour (£, non-members)<input name="hour_fee" value="${(r.nonmember_one_hour_pence / 100).toFixed(2)}"></label>
           <label>Minimum margin (%)<input name="minimum_margin" type="number" min="0" max="95" value="${r.minimum_margin}"></label>
         </div>
-        <p class="small muted">The minimum orders and free-collection amount are shown to clients and used in their list. The minimum margin colours the Margin column here.</p>
-        <label>Rules and notes (private)<textarea name="text" rows="18">${esc(r.text)}</textarea></label>
+        <p class="small muted">The minimum orders and collection &amp; return charges are shown to clients and used in their list and checkout. One charge covers both collection and return; there's no free-collection threshold, members have their own rates (Settings → Collection &amp; delivery), and drop-offs are never charged. The minimum margin colours the Margin column here.</p>
+        <div class="notes-block">
+          <div class="notes-head"><span class="notes-title">Rules and notes (private)</span>
+            <button type="button" class="btn ghost" data-notes-toggle>Edit notes</button></div>
+          <nav class="notes-toc" data-notes-toc hidden></nav>
+          <article class="notes-read" data-notes-read><p class="muted">Loading notes…</p></article>
+          <textarea name="text" class="notes-edit" rows="26" spellcheck="true" aria-label="Rules and notes (private)" hidden>${esc(r.text)}</textarea>
+          <p class="small muted" data-notes-help hidden>Write in Markdown: <code>## Heading</code> starts a section, <code>- </code> starts a point, <code>**bold**</code> for emphasis. Save rules to keep changes.</p>
+        </div>
         <div><button class="btn primary">Save rules</button></div>
       </form>`;
+    // The notes read as a formatted page; Edit notes opens the Markdown behind them. "- 1. Text" points show as one numbered list.
+    const notesText = pane.querySelector(".notes-edit"), notesRead = pane.querySelector("[data-notes-read]"), notesToc = pane.querySelector("[data-notes-toc]");
+    const notesBtn = pane.querySelector("[data-notes-toggle]"), notesHelp = pane.querySelector("[data-notes-help]");
+    const showNotes = async () => {
+      const html = notesText.value.trim() ? (await api("POST", "/api/staff/markdown", { text: notesText.value.replace(/^(\s*)[-*] (\d+)\. /gm, "$1$2. ") })).html : "";
+      notesRead.innerHTML = html || `<p class="muted">No notes yet. Use Edit notes to add them.</p>`;
+      const heads = [...notesRead.querySelectorAll("h1, h2")];
+      heads.forEach((h, i) => { h.id = `note-${i}`; });
+      notesToc.innerHTML = heads.length > 1 ? heads.map((h) => `<a href="#" data-to="${h.id}">${esc(h.textContent)}</a>`).join("") : "";
+      notesToc.hidden = heads.length < 2;
+      if (notesText.value.replace(/\r/g, "").trim() !== (r.text || "").replace(/\r/g, "").trim()) notesRead.insertAdjacentHTML("afterbegin", `<p class="notice small">Not saved yet. Press Save rules to keep these changes.</p>`);
+    };
+    notesToc.addEventListener("click", (e) => { const a = e.target.closest("[data-to]"); if (!a) return; e.preventDefault();
+      notesRead.querySelector("#" + a.dataset.to)?.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    notesBtn.addEventListener("click", async () => {
+      const editing = notesText.hidden;
+      if (!editing) { try { await showNotes(); } catch (ex) { toast(ex.message, true); return; } }
+      notesText.hidden = !editing; notesHelp.hidden = !editing; notesRead.hidden = editing; notesToc.hidden = editing || !notesToc.innerHTML;
+      notesBtn.textContent = editing ? "Done editing" : "Edit notes";
+      if (editing) notesText.focus();
+    });
+    showNotes().catch(() => { notesRead.hidden = true; notesText.hidden = false; notesBtn.textContent = "Done editing"; });
     pane.querySelector("#rules").addEventListener("submit", act((e) => { e.preventDefault(); const f = e.target;
-      return api("PUT", "/api/staff/repository/rules", { home_minimum_pence: toPence(f.home_min.value), dropoff_minimum_pence: toPence(f.drop_min.value), free_delivery_from_pence: toPence(f.free.value),
+      return api("PUT", "/api/staff/repository/rules", { home_minimum_pence: toPence(f.home_min.value), dropoff_minimum_pence: toPence(f.drop_min.value),
+        nonmember_saver_pence: toPence(f.saver_fee.value), nonmember_one_hour_pence: toPence(f.hour_fee.value),
         minimum_margin: Number(f.minimum_margin.value), text: f.text.value }); }, "Rules saved"));
   }
 
@@ -2209,7 +2282,7 @@
     const tab = params.get("tab") || "slots";
     const isAdmin = me.role === "admin";
     const c = shell("settings", "Settings");
-    const tabs = [["slots", "Slots"], ["closures", "Closures"], ["delivery", "Collection & delivery"], ["area", "Service area"], ["ateliers", "Ateliers"],
+    const tabs = [["slots", "Slots"], ["closures", "Closures"], ["delivery", "Collection & delivery"], ["routes", "Zones & route days"], ["area", "Service area"], ["ateliers", "Ateliers"],
       ["security", "Two-step sign-in"], ...(isAdmin ? [["team", "Team"], ["email", "Email"], ["system", "System"]] : [])];
     c.innerHTML = `<div class="row">${tabs.map(([k, l]) => `<a class="btn ${k === tab ? "primary" : ""}" href="#/settings?tab=${k}">${l}</a>`).join("")}</div>
       ${isAdmin ? "" : `<p class="notice">Only admins can change settings.</p>`}<div id="pane"><p class="loading">Loading…</p></div>`;
@@ -2294,8 +2367,7 @@
           <h2>Charges</h2>
           <p class="small muted">One charge per booking covers collection and return. If either leg is one-hour, the one-hour charge applies, once.</p>
           <div class="form-grid">
-            <label>Free Saver from (£, non-members)<input name="free_saver_threshold_pence" value="${p("free_saver_threshold_pence")}" ${dis}></label>
-            ${field("nonmember_saver_under_pence", "Non-member Saver, under that (£)")}
+            ${field("nonmember_saver_under_pence", "Non-member Saver (£)")}
             ${field("nonmember_one_hour_pence", "Non-member one-hour (£)")}
             ${field("essence_saver_pence", "Essence Saver (£)")}
             ${field("essence_one_hour_pence", "Essence one-hour (£)")}
@@ -2310,6 +2382,12 @@
             <label>Returns open after (hours)<input name="turnaround_hours" type="number" min="1" value="${d.turnaround_hours}" ${dis}></label>
             <label style="grid-column:span 3">Categories confirmed per order (one per line; anything sold as a quote is always included)
               <textarea name="confirmed_categories" rows="4" ${dis}>${esc(d.confirmed_categories.join("\n"))}</textarea></label>
+          </div>
+          <h2>Reserved slots</h2>
+          <p class="small muted">A chosen collection is kept while the customer shops, then released. Near the end, they can add more time with "Need more time?".</p>
+          <div class="form-grid">
+            <label>Keep a reserved slot for (minutes)<input name="hold_minutes" type="number" min="5" value="${d.hold_minutes}" ${dis}></label>
+            <label>"Need more time?" adds (minutes)<input name="hold_extra_minutes" type="number" min="5" value="${d.hold_extra_minutes}" ${dis}></label>
           </div>
           <label class="check-label"><input type="checkbox" name="dropoff_enabled" ${d.dropoff_enabled ? "checked" : ""} ${dis}> Members can drop off at an atelier</label>
           ${isAdmin ? `<div><button class="btn primary">Save</button></div>` : ""}
@@ -2335,13 +2413,148 @@
       pane.querySelector("#delivery").addEventListener("submit", act((e) => {
         e.preventDefault();
         const f = e.target, body = {};
-        ["home_minimum_pence", "dropoff_minimum_pence", "free_saver_threshold_pence", "nonmember_saver_under_pence", "nonmember_one_hour_pence", "essence_saver_pence", "essence_one_hour_pence",
+        ["home_minimum_pence", "dropoff_minimum_pence", "nonmember_saver_under_pence", "nonmember_one_hour_pence", "essence_saver_pence", "essence_one_hour_pence",
           "elevate_eclat_saver_pence", "elevate_eclat_one_hour_pence", "member_missed_visit_pence"].forEach((k) => { body[k] = toPence(f[k].value); });
         body.turnaround_hours = Number(f.turnaround_hours.value);
+        body.hold_minutes = Number(f.hold_minutes.value);
+        body.hold_extra_minutes = Number(f.hold_extra_minutes.value);
         body.confirmed_categories = f.confirmed_categories.value.split("\n").map((x) => x.trim()).filter(Boolean);
         body.dropoff_enabled = f.dropoff_enabled.checked;
         return api("PUT", "/api/staff/delivery-settings", body);
       }, "Collection & delivery saved"));
+    }
+
+    if (tab === "routes") {
+      const r = await api("GET", "/api/staff/routes");
+      const DAYS6 = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const dayBoxes = (name, chosen) => DAYS6.map((d, i) => `<label class="check-label"><input type="checkbox" name="${name}" value="${i}" ${chosen.includes(i) ? "checked" : ""} ${dis}> ${d}</label>`).join(" ");
+      const dayRow = (name, chosen) => `<span class="row" style="gap:16px;display:inline-flex;flex-wrap:wrap;vertical-align:middle">${dayBoxes(name, chosen)}</span>`;
+      const zoneForm = (z, i) => `<fieldset class="panel stack" data-zone="${i}">
+          <div class="form-grid">
+            <label>Letter<input name="code" value="${esc(z.code || "")}" maxlength="4" required ${dis}></label>
+            <label style="grid-column:span 2">Name<input name="name" value="${esc(z.name || "")}" required ${dis}></label>
+            <label>Visits from<input name="start" type="time" value="${esc(z.start || "07:00")}" ${dis}></label>
+            <label>Until<input name="end" type="time" value="${esc(z.end || "12:00")}" ${dis}></label>
+            <label style="grid-column:1/-1">Streets and landmarks (for us)<input name="area" value="${esc(z.area || "")}" ${dis}></label>
+            <label style="grid-column:1/-1">Postcode sectors (one per line, e.g. SW11 4)<textarea name="sectors" rows="3" ${dis}>${esc((z.sectors || []).join("\n"))}</textarea></label>
+          </div>
+          <p class="small">Own route days (leave all blank to use the shared days): ${dayRow("zdays" + i, z.days || [])}</p>
+          <p class="small muted">${r.coverage.postcodes_by_zone[z.code] ?? 0} postcodes${r.zone_text[z.code] ? " · Customers see: " + esc(r.zone_text[z.code]) : ""}</p>
+          ${isAdmin ? `<div><button type="button" class="btn link small" data-zone-del="${i}">Remove this zone</button></div>` : ""}
+        </fieldset>`;
+      const buildingForm = (b, i) => `<fieldset class="panel stack" data-building="${i}">
+          <div class="form-grid">
+            <label style="grid-column:span 2">Building<input name="name" value="${esc(b.name || "")}" required ${dis}></label>
+            <label>Link name<input name="slug" value="${esc(b.slug || "")}" placeholder="from the name" ${dis}></label>
+            <label style="grid-column:1/-1">Address (for us)<input name="address" value="${esc(b.address || "")}" ${dis}></label>
+            <label>Visit from<input name="start" type="time" value="${esc(b.start || "10:00")}" ${dis}></label>
+            <label>Until<input name="end" type="time" value="${esc(b.end || "12:00")}" ${dis}></label>
+            <label>Cut-off (hours before)<input name="cutoff_hours" type="number" min="0" value="${b.cutoff_hours ?? 24}" ${dis}></label>
+            <label>Concierge<input name="concierge" value="${esc(b.concierge || "")}" ${dis}></label>
+            <label>Concierge phone<input name="concierge_phone" value="${esc(b.concierge_phone || "")}" ${dis}></label>
+            <label style="grid-column:1/-1">Building postcodes (one per line, e.g. SW11 7BZ)<textarea name="postcodes" rows="2" ${dis}>${esc((b.postcodes || []).join("\n"))}</textarea></label>
+          </div>
+          <p class="small">Visit days (two a week, 48 hours apart): ${dayRow("bdays" + i, b.days || [])}</p>
+          <label class="check-label"><input type="checkbox" name="active" ${b.active !== false ? "checked" : ""} ${dis}> Active</label>
+          ${b.slug ? `<p class="small">Resident sign-up link: <a href="/buildings/${esc(b.slug)}/" target="_blank" rel="noopener">lavelondon.com/buildings/${esc(b.slug)}/</a> · <button type="button" class="btn link small" data-pack="${esc(b.slug)}">Pack lists</button></p>` : ""}
+          ${isAdmin ? `<div><button type="button" class="btn link small" data-building-del="${i}">Remove this building</button></div>` : ""}
+          <div data-pack-out="${esc(b.slug || "")}"></div>
+        </fieldset>`;
+      let zones = r.zones.map((z) => ({ ...z }));
+      let buildings = (r.buildings || []).map((b) => ({ ...b }));
+      const draw = () => {
+        pane.innerHTML = `<form id="routes" class="stack">
+          <section class="panel stack"><h2>Route days</h2>
+            <p class="small muted">Customers can only book collections and returns on route days, and only in their zone's hours. A window belongs to a zone when it starts inside the zone's hours. Returns come on the next route day, from the start of the zone's hours. Staff can still book any day from a client's page.</p>
+            <label class="check-label"><input type="checkbox" name="enabled" ${r.enabled ? "checked" : ""} ${dis}> Zones and route days are on</label>
+            <p>Shared route days: ${dayRow("days", r.days)}</p>
+            <p class="small muted">Plan: Tuesday, Thursday and Saturday at launch, 48 hours apart. A route day runs with 8 or more paid orders. Once a zone passes about 16 orders a day, give it its own days (A first, on Monday, Wednesday and Friday).</p>
+          </section>
+          <section class="panel stack"><h2>Provisional days</h2>
+            <p class="small muted">A route day is provisional until it has enough collections booked (every zone together). Customers see "Provisional", "Confirmed" or "Popular" when they book. A day that misses its cut-off stops taking new collections, unless you run it anyway below.</p>
+            <div class="form-grid">
+              <label>Collections a day needs<input name="min_orders" type="number" min="1" value="${r.min_orders}" ${dis}></label>
+              <label>Cut-off: days before<input name="confirm_days_before" type="number" min="0" value="${r.confirm_days_before}" ${dis}></label>
+              <label>Cut-off: time<input name="confirm_time" type="time" value="${esc(r.confirm_time)}" ${dis}></label>
+              <label>"Popular" from (collections)<input name="popular_at" type="number" min="1" value="${r.popular_at}" ${dis}></label>
+              <label>Quiet below (collections)<input name="quiet_below" type="number" min="0" value="${r.quiet_below}" ${dis}></label>
+              <label>Quiet-day surcharge (£, 0: off)<input name="quiet_surcharge" value="${(r.quiet_surcharge_pence / 100).toFixed(2)}" ${dis}></label>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>Route day</th><th class="num">Collections</th><th>Status</th><th>Cut-off</th><th></th></tr></thead>
+              <tbody>${r.board.map((b) => `<tr><td>${esc(D.format(parse(b.day)))}</td><td class="num">${b.orders} / ${r.min_orders}</td>
+                <td>${b.popular ? "Popular" : b.status === "confirmed" ? "Confirmed" : b.status === "provisional" ? "Provisional" : `<span class="error">Short: not taking collections</span>`}${b.quiet ? ' <span class="small muted">(quiet)</span>' : ""}</td>
+                <td class="small muted">${esc(D.format(parse(b.confirm_by)))}, ${esc(T.format(parse(b.confirm_by)))}</td>
+                <td>${isAdmin ? (r.run_anyway.includes(b.day) ? `<button type="button" class="btn sm" data-run="${b.day}" data-on="0">Stop running anyway</button>` : b.orders < r.min_orders ? `<button type="button" class="btn sm" data-run="${b.day}" data-on="1">Run anyway</button>` : "") : ""}</td></tr>`).join("")}</tbody></table></div>
+          </section>
+          <section class="panel stack"><h2>The evening before</h2>
+            <p class="small muted">The next day's run is planned zone by zone, and each customer is told a one-hour arrival time inside the window they booked. On the day, the customer two stops on gets a "your driver is two stops away" text. See the run on Today.</p>
+            <div class="form-grid">
+              <label>Minutes per stop (door and drive)<input name="minutes_per_stop" type="number" min="5" value="${r.minutes_per_stop}" ${dis}></label>
+              <label>Send arrival times at<input name="send_eta_at" type="time" value="${esc(r.send_eta_at)}" ${dis}></label>
+            </div>
+            <h3>Partner turnaround</h3>
+            <p class="small muted">Bags reach the partner's evening drop-off on the collection day. A return booked before they can be back shows on Today as at risk, with the route day it can really make.</p>
+            <div class="form-grid">
+              <label>Hand-off time on the collection day<input name="handover_time" type="time" value="${esc(r.handover_time)}" ${dis}></label>
+              <label>Partner turnaround (hours)<input name="partner_hours" type="number" min="1" value="${r.partner_hours}" ${dis}></label>
+            </div>
+          </section>
+          <h2>Zones</h2>
+          ${zones.map(zoneForm).join("")}
+          <h2>Partner buildings</h2>
+          <p class="small muted">Concierge buildings get fixed visits instead of their zone's route days, and always run (no 8-collection rule). Residents are recognised by the building's postcode, can choose "Leave at concierge", and book by the cut-off.</p>
+          ${buildings.map(buildingForm).join("") || `<p class="empty">No partner buildings yet.</p>`}
+          ${isAdmin ? `<div class="row"><button type="button" class="btn" id="zone-add">Add a zone</button><button type="button" class="btn" id="building-add">Add a building</button><button class="btn primary">Save</button></div>` : ""}
+        </form>
+        <section class="panel stack"><h2>How the area splits</h2>
+          ${r.coverage.unassigned.length ? `<p class="notice">Not in any zone, so customers there see every route day at any time: ${r.coverage.unassigned.map(esc).join(", ")}</p>` : `<p class="ok small">Every sector in the area is in a zone.</p>`}
+          ${r.coverage.outside_area.length ? `<p class="notice small">In a zone but not in the service area: ${r.coverage.outside_area.map(esc).join(", ")}</p>` : ""}
+          <div class="table-wrap"><table><thead><tr><th>Sector</th><th class="num">Postcodes</th><th>Zone</th></tr></thead>
+            <tbody>${r.coverage.sectors.map((x) => `<tr><td class="tag">${esc(x.sector)}</td><td class="num">${x.postcodes}</td><td>${x.zone ? esc(x.zone + " · " + (zones.find((z) => z.code === x.zone)?.name || "")) : `<span class="muted">None</span>`}</td></tr>`).join("")}</tbody></table></div>
+        </section>`;
+        const f = pane.querySelector("#routes");
+        const read = () => zones.map((_, i) => {
+          const box = f.querySelector(`[data-zone="${i}"]`), v = (n) => box.querySelector(`[name="${n}"]`).value;
+          return { code: v("code"), name: v("name"), area: v("area"), start: v("start"), end: v("end"),
+            sectors: v("sectors").split("\n").map((x) => x.trim()).filter(Boolean),
+            days: [...box.querySelectorAll(`[name="zdays${i}"]:checked`)].map((x) => Number(x.value)) };
+        });
+        const readB = () => buildings.map((_, i) => {
+          const box = f.querySelector(`[data-building="${i}"]`), v = (n) => box.querySelector(`[name="${n}"]`).value;
+          return { name: v("name"), slug: v("slug"), address: v("address"), start: v("start"), end: v("end"), cutoff_hours: Number(v("cutoff_hours")),
+            concierge: v("concierge"), concierge_phone: v("concierge_phone"), active: box.querySelector('[name="active"]').checked,
+            postcodes: v("postcodes").split("\n").map((x) => x.trim()).filter(Boolean),
+            days: [...box.querySelectorAll(`[name="bdays${i}"]:checked`)].map((x) => Number(x.value)) };
+        });
+        f.querySelector("#zone-add")?.addEventListener("click", () => { zones = read(); buildings = readB(); zones.push({ code: "", name: "", start: "07:00", end: "12:00", sectors: [], days: [] }); draw(); });
+        f.querySelector("#building-add")?.addEventListener("click", () => { zones = read(); buildings = [...readB(), { name: "", start: "10:00", end: "12:00", cutoff_hours: 24, postcodes: [], days: [1, 3], active: true }]; draw(); });
+        f.querySelectorAll("[data-building-del]").forEach((b) => b.addEventListener("click", () => { zones = read(); buildings = readB().filter((_, i) => i !== Number(b.dataset.buildingDel)); draw(); }));
+        f.querySelectorAll("[data-pack]").forEach((btn) => btn.addEventListener("click", async () => {
+          const out = f.querySelector(`[data-pack-out="${btn.dataset.pack}"]`);
+          try {
+            const v = await api("GET", `/api/staff/buildings/${btn.dataset.pack}/visits`);
+            out.innerHTML = v.visits.map((x) => `<h3>${esc(D.format(parse(x.day)))}</h3>${x.stops.length ? `<div class="table-wrap"><table><thead><tr><th>Resident</th><th>Flat</th><th>Take</th><th>Bags</th><th>Concierge</th><th>Order</th></tr></thead>
+              <tbody>${x.stops.map((s) => `<tr><td>${esc(s.client)}</td><td>${esc(s.flat)}</td><td>${s.kind === "collection" ? "Collect" : "Return"}</td><td class="small">${s.bag_codes.map(esc).join(", ") || "–"}</td><td>${s.concierge ? "Leave at desk" : "Hand to resident"}</td>
+                <td>${s.order_id ? `<a href="#/orders/${s.order_id}">${esc(s.order_ref)}</a>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="empty small">Nothing booked yet.</p>`}`).join("");
+          } catch (e) { toast(e.message, true); }
+        }));
+        f.querySelectorAll("[data-zone-del]").forEach((b) => b.addEventListener("click", () => { buildings = readB(); zones = read().filter((_, i) => i !== Number(b.dataset.zoneDel)); draw(); }));
+        f.addEventListener("submit", act((e) => {
+          e.preventDefault();
+          return api("PUT", "/api/staff/routes", { enabled: f.enabled.checked, zones: read(), buildings: readB(),
+            days: [...f.querySelectorAll('[name="days"]:checked')].map((x) => Number(x.value)),
+            min_orders: Number(f.min_orders.value), confirm_days_before: Number(f.confirm_days_before.value), confirm_time: f.confirm_time.value,
+            popular_at: Number(f.popular_at.value), quiet_below: Number(f.quiet_below.value), quiet_surcharge_pence: toPence(f.quiet_surcharge.value),
+            minutes_per_stop: Number(f.minutes_per_stop.value), send_eta_at: f.send_eta_at.value,
+            handover_time: f.handover_time.value, partner_hours: Number(f.partner_hours.value) });
+        }, "Zones and route days saved"));
+        f.querySelectorAll("[data-run]").forEach((b) => b.addEventListener("click", act(() => {
+          const days = new Set(r.run_anyway);
+          if (b.dataset.on === "1") days.add(b.dataset.run); else days.delete(b.dataset.run);
+          return api("PUT", "/api/staff/routes", { run_anyway: [...days] });
+        }, "Saved")));
+      };
+      draw();
     }
 
     if (tab === "area") {
@@ -2556,7 +2769,7 @@
             <label>Friend's credit (£)<input name="friend" type="number" min="0" step="0.01" value="${(S.friend_credit_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
             <label>Inviter's credit (£)<input name="inviter" type="number" min="0" step="0.01" value="${(S.inviter_credit_pence / 100).toFixed(2)}" ${isAdmin ? "" : "disabled"}></label>
           </div>
-          <p class="small muted">Google review link: ${S.google_review_url ? `<a class="link" href="${esc(S.google_review_url)}" target="_blank" rel="noopener">set</a>` : "not set (LAVE_GOOGLE_REVIEW_URL in Render)"}. Founding members keep their Stripe price while they stay.</p>
+          <p class="small muted">Google review link: ${S.google_review_url ? `<a class="link" href="${esc(S.google_review_url)}" target="_blank" rel="noopener">set</a>` : "not set"}. Founding members keep their Stripe price while they stay.</p>
           ${isAdmin ? `<div><button class="btn">Save</button></div>` : ""}
         </form>
       </section>`;
@@ -2831,7 +3044,9 @@
     const w = window.open("", "_blank");
     if (!w) { toast("Allow pop-ups to print the manifest.", true); return; }
     w.document.write(`<!doctype html><html><head><title>Manifest ${esc(m.ref)}</title><style>
-      body{font:13px/1.4 -apple-system,Segoe UI,sans-serif;margin:28px;color:#192033} h1{font-size:20px;letter-spacing:.2em;margin:0 0 4px} h2{font-size:14px;margin:22px 0 6px}
+      @font-face{font-family:"Century Gothic";src:url("${location.origin}/static/site/fonts/century-gothic-400.woff2") format("woff2");font-weight:400}
+      @font-face{font-family:"Century Gothic";src:url("${location.origin}/static/site/fonts/century-gothic-700.woff2") format("woff2");font-weight:600 700}
+      body{font:13px/1.4 "Century Gothic","Questrial",Arial,sans-serif;margin:28px;color:#192033} h1{font-size:20px;letter-spacing:.2em;margin:0 0 4px} h2{font-size:14px;margin:22px 0 6px}
       table{width:100%;border-collapse:collapse} th,td{border-bottom:1px solid #ccc;padding:6px;text-align:left;vertical-align:top} td.t{font-family:monospace;white-space:nowrap} td.box{width:28px;border:1px solid #192033}
       .meta{display:flex;gap:28px;flex-wrap:wrap;margin:10px 0} .sign{display:flex;gap:40px;margin-top:36px} .sign div{flex:1;border-top:1px solid #192033;padding-top:4px}</style></head><body>
       <h1>LAVE</h1><div>Manifest <b>${esc(m.ref)}</b> · ${esc(m.partner)}</div>
@@ -3158,7 +3373,7 @@
     const weighted = (k) => valued ? Math.round(recent.reduce((n, w) => n + (w[k] || 0) * w.valued_orders, 0) / valued) : null;
     const tile = (value, label, good, note) => `<div class="stat-tile"><strong class="${value == null ? "" : good ? "ok" : "warn-text"}">${value ?? "–"}</strong><span>${esc(label)}</span>${note ? `<small class="muted">${esc(note)}</small>` : ""}</div>`;
     const perDay = days ? Math.round(jobs / days * 10) / 10 : null;
-    const avg = weighted("average_order_pence"), under = weighted("under_free_share"), contrib = weighted("contribution_per_order_pence");
+    const avg = weighted("average_order_pence"), feeShare = weighted("fee_share"), contrib = weighted("contribution_per_order_pence");
     const afterRoute = sum("after_route_pence");
     const day = (wd) => WEEKDAYS[wd];
     const goodBad = (v, target) => v == null ? "" : v >= target ? "ok" : "warn-text";
@@ -3169,7 +3384,7 @@
         <div class="stat-tiles">
           ${tile(perDay, "Jobs per route day", perDay != null && perDay >= a.target_jobs_per_day, `target ${a.target_jobs_per_day}+, run a day from ${a.min_jobs_per_day}`)}
           ${tile(avg == null ? null : money(avg), "Average order", avg != null && avg >= a.target_order_pence, `target ${money(a.target_order_pence)}+`)}
-          ${tile(under == null ? null : under + "%", `Orders under ${money(L.free_saver_threshold_pence)}`, under != null && under <= 50, "pay the under-threshold charge")}
+          ${tile(feeShare == null ? null : feeShare + "%", "Orders paying collection and delivery", feeShare != null && feeShare >= 50, "non-members on a home collection")}
           ${tile(contrib == null ? null : money(contrib), "Contribution per order", contrib != null && contrib >= a.target_contribution_pence, `target ${money(a.target_contribution_pence)}+, before route costs`)}
           ${tile(orders ? signed(afterRoute) : null, "After route-day costs", afterRoute >= 0, `${days} route day${days === 1 ? "" : "s"} at ${money(a.route_day_pence)}`)}
         </div>
@@ -3177,22 +3392,21 @@
       </section>
 
       <section class="panel"><h2>Week by week</h2><div class="table-wrap"><table>
-        <thead><tr><th>Week of</th><th class="num">Route days</th><th class="num">Jobs</th><th class="num">Jobs / day</th><th class="num">Trip cost / job</th><th class="num">Orders</th><th class="num">Average order</th><th class="num">Under ${money(L.free_saver_threshold_pence)}</th><th class="num">Contribution / order</th><th class="num">After route costs</th><th class="num">After fixed costs</th></tr></thead>
+        <thead><tr><th>Week of</th><th class="num">Route days</th><th class="num">Jobs</th><th class="num">Jobs / day</th><th class="num">Trip cost / job</th><th class="num">Orders</th><th class="num">Average order</th><th class="num">Paying delivery</th><th class="num">Contribution / order</th><th class="num">After route costs</th><th class="num">After fixed costs</th></tr></thead>
         <tbody>${W.slice().reverse().map((w) => `<tr${w.current ? ' class="muted"' : ""}><td>${D.format(parse(w.week))}${w.current ? " (this week)" : ""}</td>
           <td class="num">${w.route_days}</td><td class="num">${w.jobs}</td>
           <td class="num ${goodBad(w.jobs_per_route_day, a.target_jobs_per_day)}">${w.jobs_per_route_day ?? "–"}</td>
           <td class="num">${w.trip_cost_per_job_pence == null ? "–" : money(w.trip_cost_per_job_pence)}</td>
           <td class="num">${w.orders}</td><td class="num ${goodBad(w.average_order_pence, a.target_order_pence)}">${w.average_order_pence == null ? "–" : money(w.average_order_pence)}</td>
-          <td class="num">${w.under_free_share == null ? "–" : w.under_free_share + "%"}</td>
+          <td class="num">${w.fee_share == null ? "–" : w.fee_share + "%"}</td>
           <td class="num ${goodBad(w.contribution_per_order_pence, a.target_contribution_pence)}">${w.contribution_per_order_pence == null ? "–" : money(w.contribution_per_order_pence)}</td>
           <td class="num">${w.orders || w.route_days ? signed(w.after_route_pence) : "–"}</td><td class="num">${w.orders || w.route_days ? signed(w.after_fixed_pence) : "–"}</td></tr>`).join("")}</tbody>
       </table></div><p class="small muted">Fixed costs are spread evenly: ${money(a.fixed_month_pence)} a month is ${money(Math.round(a.fixed_month_pence * 12 / 52))} a week.</p></section>
 
       <section class="panel"><h2>Your levers</h2><div class="table-wrap"><table><tbody>
         ${lever("1. Minimum order, home collection", money(L.home_minimum_pence), "#/settings?tab=delivery", "No home order earns less than this covers.")}
-        ${lever("2. Minimum order, atelier drop-off", money(L.dropoff_minimum_pence), "#/settings?tab=delivery", "Only the return trip needs covering.")}
-        ${lever("3. Charge under the free threshold (non-members)", money(L.nonmember_saver_under_pence), "#/settings?tab=delivery", "Tops up mid-sized orders.")}
-        ${lever("4. Free Saver delivery from", money(L.free_saver_threshold_pence), "#/settings?tab=delivery", "About where an order pays its full share.")}
+        ${lever("2. Minimum order, atelier drop-off", money(L.dropoff_minimum_pence), "#/settings?tab=delivery", "No collection or delivery charge on a drop-off.")}
+        ${lever("3. Saver collection and return (non-members)", money(L.nonmember_saver_under_pence), "#/settings?tab=delivery", "On every non-member home order: there's no free-collection threshold.")}
         ${lever("5. One-hour window (non-members)", money(L.nonmember_one_hour_pence), "#/settings?tab=delivery", "Fixed-time stops break up routes, so they're always charged.")}
         ${lever("7. Essence one-hour", money(L.essence_one_hour_pence), "#/settings?tab=delivery", "Saver is free for members; one-hour is included for Elevate and Éclat.")}
         ${lever("12. Item margins", L.items_missing_cost ? `${L.items_missing_cost} items without a cost` : "All costed", isAdmin ? "#/products" : "", `${L.items_below_margin} below ${L.minimum_margin}%. Costs keep the ${a.margin_pct}% margin used here honest.`)}

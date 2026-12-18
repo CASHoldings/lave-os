@@ -37,6 +37,7 @@ p { margin: 0; }
 .shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100%; }
 .side { background: var(--ink); color: #fff; padding: 26px 0; display: flex; flex-direction: column; gap: 28px; position: sticky; top: 0; height: 100vh; }
 .brand { font-size: 26px; letter-spacing: .3em; padding: 0 26px; font-weight: 300; }
+.brand img { display: block; width: 128px; height: auto; }
 .brand small { display: block; font-size: 10.5px; letter-spacing: .22em; opacity: .6; margin-top: 2px; }
 .side nav { display: grid; }
 .side nav a { padding: 10px 26px; text-decoration: none; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; opacity: .72; border-left: 2px solid transparent; }
@@ -140,6 +141,7 @@ tfoot td { font-weight: 600; background: var(--panel); }
 .login { min-height: 100%; display: grid; place-items: center; background: var(--panel); padding: 16px; }
 .login form { background: #fff; border: 1px solid var(--line); padding: 40px; width: min(400px, 100%); display: grid; gap: 16px; }
 .login .brand { color: var(--ink); text-align: center; padding: 0; font-size: 34px; }
+.login .brand img { width: 174px; margin: 0 auto 8px; }
 
 /* Printable garment tags */
 .tags-print { display: none; }
@@ -298,3 +300,31 @@ table.totals { width: 100%; max-width: 460px; }
 table.totals td:last-child, table.totals th:last-child { text-align: right; }
 table.totals th { border-top: 1px solid var(--line); }
 table.scorecard td:first-child { width: 40%; }
+
+/* Pricing rules: private notes, read as a formatted page */
+.notes-block { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 6px; }
+.notes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.notes-title { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.notes-toc { display: flex; flex-wrap: wrap; gap: 6px; }
+.notes-toc a { font-size: 12.5px; padding: 5px 10px; border: 1px solid var(--line); text-decoration: none; color: var(--ink); background: #fff; }
+.notes-toc a:hover { border-color: var(--ink); }
+.notes-read { max-width: 820px; font-size: 15px; line-height: 1.7; color: var(--ink); background: #fff; padding: 8px 32px 28px; border: 1px solid var(--line); }
+.notes-read h1, .notes-read h2 { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin: 30px 0 12px; padding-top: 22px; border-top: 1px solid var(--line); scroll-margin-top: 90px; }
+.notes-read > h1:first-child, .notes-read > h2:first-child, .notes-read > .notice:first-child + h1, .notes-read > .notice:first-child + h2 { border-top: 0; padding-top: 0; margin-top: 20px; }
+.notes-read h3, .notes-read h4 { font-size: 15px; font-weight: 700; margin: 22px 0 6px; }
+.notes-read p { margin: 0 0 14px; }
+.notes-read ul, .notes-read ol { margin: 0 0 16px; padding-left: 22px; }
+.notes-read li { margin: 0 0 10px; padding-left: 4px; }
+.notes-read li::marker { color: var(--muted); }
+.notes-read ol { padding-left: 30px; }
+.notes-read ol > li { padding-left: 8px; }
+.notes-read ol > li::marker { font-weight: 700; font-variant-numeric: tabular-nums; }
+.notes-read strong { font-weight: 700; color: #0c1222; }
+.notes-read code { font-size: 13px; background: var(--panel); padding: 1px 5px; }
+.notes-read table { margin: 0 0 18px; font-size: 14px; }
+.notes-read .notice { margin: 16px 0 0; }
+.notes-read hr { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
+.notes-edit { min-height: 520px; font-size: 14.5px; line-height: 1.7; padding: 16px 18px; max-width: 980px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; }
+
+/* A piece to quote: the client's description and photos */
+.quote-note .thumb-row img { width: 96px; height: 96px; }

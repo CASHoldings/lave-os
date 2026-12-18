@@ -39,6 +39,12 @@
       drawer.hidden = !open;
       document.body.style.overflow = open ? "hidden" : "";
     });
+    drawer.querySelectorAll("[data-drawer-more]").forEach((btn) => btn.addEventListener("click", () => {
+      const open = btn.getAttribute("aria-expanded") !== "true";
+      btn.setAttribute("aria-expanded", String(open));
+      btn.setAttribute("aria-label", btn.getAttribute("aria-label").replace(open ? "Show" : "Hide", open ? "Hide" : "Show"));
+      document.getElementById(btn.getAttribute("aria-controls")).hidden = !open;
+    }));
   }
 })();
 
@@ -62,16 +68,46 @@
     btn.disabled = false;
   }));
 
+  // Shop services: an old /atelier/prices/#item link goes to the page that item is on now.
+  const target = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (target && target.dataset.href) location.replace(target.dataset.href);
+
   const search = document.querySelector("[data-price-search]");
   if (search) {
     const rows = [...document.querySelectorAll(".price-row")];
-    search.addEventListener("input", () => {
+    const results = document.querySelector("[data-search-results]");
+    const cards = document.querySelector("[data-shop-cards]");
+    const groups = [...document.querySelectorAll("[data-result-group]")];
+    const ROW = 5; // one row of tiles per category; "Show all" opens the rest
+    const open = new Set();
+    const run = () => {
       const q = search.value.trim().toLowerCase();
-      rows.forEach((r) => { r.hidden = q && !r.dataset.name.includes(q); });
+      const words = q.split(/\s+/).filter(Boolean);
+      const hit = (el) => words.every((w) => el.dataset.name.includes(w));
+      rows.forEach((r) => { r.hidden = q && !hit(r); });
+      if (results) { results.hidden = !q; if (cards) cards.hidden = !!q; }
+      let found = 0;
+      groups.forEach((g, i) => {
+        const tiles = [...g.querySelectorAll("[data-name]")];
+        const matches = q ? tiles.filter(hit) : [];
+        const shown = open.has(i) ? matches.length : ROW;
+        tiles.forEach((t) => { t.hidden = true; });
+        matches.forEach((t, n) => { t.hidden = n >= shown; });
+        g.hidden = !matches.length;
+        found += matches.length;
+        g.querySelector("[data-result-count]").textContent = `${matches.length} match${matches.length === 1 ? "" : "es"}`;
+        const more = g.querySelector("[data-result-more]");
+        more.hidden = matches.length <= ROW;
+        more.textContent = open.has(i) ? "Show fewer" : `Show all ${matches.length}`;
+        more.onclick = () => { open.has(i) ? open.delete(i) : open.add(i); run(); };
+      });
       document.querySelectorAll("[data-cat]").forEach((c) => { c.hidden = !c.querySelector(".price-row:not([hidden])"); });
       document.querySelectorAll("[data-dept]").forEach((d) => { d.hidden = !d.querySelector("[data-cat]:not([hidden])"); });
-      document.querySelector("[data-price-empty]").hidden = !!document.querySelector(".price-row:not([hidden])");
-    });
+      const empty = document.querySelector("[data-price-empty]");
+      if (empty) empty.hidden = !q || (groups.length ? found > 0 : !!document.querySelector(".price-row:not([hidden])"));
+    };
+    search.addEventListener("input", () => { open.clear(); run(); });
+    if (search.value) run();
   }
 })();
 
@@ -280,5 +316,31 @@ document.addEventListener("click", (e) => {
       rate.textContent = "Thank you. The team will read this.";
     });
     rate.querySelector("input").focus();
+  });
+})();
+
+/* A reserved collection slot (kept for an hour while they shop): a thin bar on every page with the time it's kept
+   until and the way to checkout. The cookie is set by /api/hold and goes when the hour is up or they book. */
+(() => {
+  const m = document.cookie.match(/(?:^|; )lave_held=([0-9]{2}:[0-9]{2})/);
+  if (!m || location.pathname.startsWith("/book/")) return;
+  const [h, min] = m[1].split(":").map(Number);
+  const label = `${h % 12 || 12}:${String(min).padStart(2, "0")}${h < 12 ? "am" : "pm"}`;
+  const bar = document.createElement("div");
+  bar.className = "held-bar";
+  bar.setAttribute("role", "status");
+  bar.innerHTML = `Collection reserved until <strong>${label}</strong> · <a href="/atelier/list/">Basket</a> · <a href="/book/">Checkout</a>`;
+  document.body.prepend(bar);
+})();
+
+/* Your list, the piece to quote: a chosen photo is sent straight away (with the description typed so far). */
+(() => {
+  document.querySelectorAll(".quote-note input[type=file]").forEach((input) => {
+    input.addEventListener("change", () => {
+      if (!input.files.length) return;
+      const name = input.form.querySelector("[data-file-name]");
+      if (name) name.textContent = "Adding your photo…";
+      input.form.submit();
+    });
   });
 })();

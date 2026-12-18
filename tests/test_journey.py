@@ -133,16 +133,22 @@ def test_feedback_asked_once_a_day_after_delivery(api, db_session):
         assert fb.score == 2 and fb.note == "A button was missing"
 
 
-def test_good_score_offers_the_google_review(api, db_session, monkeypatch):
-    from app.config import get_settings
-    monkeypatch.setattr(get_settings(), "google_review_url", "https://g.page/r/lave/review")
+def test_good_score_offers_the_google_review(api, db_session):
     with db_session() as s:
         c = _client(s, "happy@example.com")
         o = _delivered(s, c, NOW - timedelta(hours=30))
         journey.ask_feedback(s, NOW)
         key = s.query(OrderFeedback).one().key
-    assert "Leave a Google review" in api.get(f"/feedback/{o.ref}/?key={key}&score=5").text
+    page = api.get(f"/feedback/{o.ref}/?key={key}&score=5").text
+    assert "Leave a Google review" in page and "https://g.page/r/CT7jsRW-82WMEBM/review" in page
     assert "Leave a Google review" not in api.get(f"/feedback/{o.ref}/?key={key}&score=3").text
+
+
+def test_review_link_defaults_to_the_verified_profile():
+    from app.config import GOOGLE_REVIEW_URL, Settings
+    assert GOOGLE_REVIEW_URL == "https://g.page/r/CT7jsRW-82WMEBM/review"
+    assert Settings(google_review_url="").google_review_url == GOOGLE_REVIEW_URL
+    assert Settings(google_review_url="https://example.com/r").google_review_url == "https://example.com/r"
 
 
 def test_staff_see_feedback(api, db_session, staff_headers):

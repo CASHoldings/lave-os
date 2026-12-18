@@ -1,5 +1,5 @@
 {% extends "site/base.html" %}
-{% from "site/_prices.html" import price_row, list_bar with context %}
+{% from "site/_prices.html" import list_bar with context %}
 {% block title %}{{ item }} | Laundry & Dry Cleaning | LAVE{% endblock %}
 {% block description %}{{ intro }}{% endblock %}
 {% block main %}
@@ -12,25 +12,21 @@
 </nav>
 <p class="collection-intro">{{ intro }}</p>
 
-{% if departments %}
-  {% for d in departments %}
-  <section class="price-dept">
-    <nav class="price-cats" aria-label="Categories">{% for c in d.categories %}<a href="#{{ c.slug }}">{{ c.name }}</a>{% endfor %}</nav>
-    {% for c in d.categories %}
-    <section class="price-cat" id="{{ c.slug }}">
-      {% if c.image %}<div class="price-cat-head"><img src="{{ c.image|small }}" alt="" loading="lazy" decoding="async"><div><h3>{{ c.name }}</h3><p class="price-cat-count">{{ c["items"]|length }} item{{ "s" if c["items"]|length != 1 }}</p></div></div>
-    {% else %}<h3>{{ c.name }}</h3>{% endif %}
-      <ul class="price-list">{% for s in c["items"] %}{{ price_row(s, price_of, in_list, "/atelier/clean/" ~ current ~ "/#" ~ s.slug, c.thumbs) }}{% endfor %}</ul>
-    </section>
-    {% endfor %}
+{% if pages %}
+  {# The adopted Shop services layout: category cards, five across, each opening a short page of tiles (Stanley, 15 Dec 2026). #}
+  <section class="price-cards" aria-label="{{ item }} by category">
+    <div class="cards product-cards" data-count="5">
+      {% for p in pages %}
+      <a class="card" href="/atelier/clean/{{ current }}/{{ p.slug }}/">{% if p.image %}<img{% if "/shop-" in p.image %} class="card-photo"{% endif %} src="{{ p.image|small }}" alt="" loading="lazy" decoding="async">{% else %}<img class="card-mark" src="{{ footer.anagram }}" alt="" loading="lazy">{% endif %}<span class="card-label">{{ p.name }}</span><span class="card-count">{{ p["items"]|length }} service{{ "s" if p["items"]|length != 1 }}</span></a>
+      {% endfor %}
+    </div>
   </section>
-  {% endfor %}
-  <section class="welcome tight"><div class="ctas"><a class="btn" href="/atelier/prices/">Full price list</a><a class="btn" href="/atelier/packs/">Packs</a></div></section>
+  <section class="welcome tight"><div class="ctas"><a class="btn" href="/atelier/prices/">All services</a><a class="btn" href="/atelier/packs/">Bundles</a></div></section>
 {% else %}
   <section class="welcome tight">
     <p class="lead">Services for {{ item|lower }} are being added.</p>
     <p>Book a collection and we'll itemise and price everything when it arrives, before we charge.</p>
-    <div class="ctas"><a class="btn dark" href="/book/">Book a collection</a><a class="btn" href="/atelier/prices/">Full price list</a></div>
+    <div class="ctas"><a class="btn dark" href="/book/">Book a collection</a><a class="btn" href="/atelier/prices/">All services</a></div>
   </section>
 {% endif %}
 {{ list_bar(summary) }}

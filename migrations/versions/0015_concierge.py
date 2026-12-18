@@ -1,15 +1,15 @@
 """concierge chats
 
-Revision ID: 0010_concierge
-Revises: 0009_garment_allowance
+Revision ID: 0015_concierge
+Revises: 0014_leave_at_concierge
 Create Date: 2026-12-14 20:59:12.929742
 """
 from alembic import op
 import sqlalchemy as sa
 
 
-revision = '0010_concierge'
-down_revision = '0009_garment_allowance'
+revision = '0015_concierge'
+down_revision = '0014_leave_at_concierge'
 branch_labels = None
 depends_on = None
 

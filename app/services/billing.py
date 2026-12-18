@@ -218,8 +218,8 @@ def _booked_counts(db: Session, order: Order) -> tuple[Counter, dict[int, int]]:
 
 
 def revisions(db: Session, order: Order) -> list[str]:
-    """What the review changed from the booking: count, item type, price, an item that's quote-only. (A top-up to the
-    minimum order isn't a change: the client was told at booking.)"""
+    """What the review changed from the booking, or needs the client's yes: count, item type, price, a quoted piece.
+    (A top-up to the minimum order isn't a change: the client was told at booking.)"""
     from app.services import repository as repo
     out = []
     services = {s.id: s for s in db.scalars(select(Service).where(Service.id.in_({g.service_id for g in order.items if g.service_id})))}
@@ -240,6 +240,11 @@ def revisions(db: Session, order: Order) -> list[str]:
                 out.append(f"{g.description}: needs a quote (not booked as one)")
             elif booked[s.id] and s.sale_mode not in repo.PRICED_LATER and g.price_pence != prices.get(s.id, g.price_pence):
                 out.append(f"{g.description}: price {pounds(g.price_pence)}, booked at {pounds(prices[s.id])}")
+    # A quoted piece waits for the client's yes before cleaning (Stanley, 15 Dec 2026: approve by link or call).
+    for g in order.items:
+        s = services.get(g.service_id)
+        if s and s.sale_mode == "quote" and not any(line.startswith(f"{g.description}: needs a quote") for line in out):
+            out.append(f"{g.description}: quoted {pounds(g.price_pence)}")
     return list(dict.fromkeys(out))
 
 

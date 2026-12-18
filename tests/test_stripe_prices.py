@@ -98,7 +98,7 @@ def test_checkout_uses_the_automatic_price(api, client_headers, fake_stripe):
                  json={"plan": "elevate", "interval": "year", "return_url": "https://lavelondon.com/account/membership/"})
     assert r.status_code == 200, r.text
     line = fake_stripe.sessions[0]["line_items"][0]
-    assert fake_stripe.prices[line["price"]].unit_amount == 59000
+    assert fake_stripe.prices[line["price"]].unit_amount == 65000
 
 
 def test_plan_switch_in_billing_portal_updates_membership(db_session, monkeypatch):

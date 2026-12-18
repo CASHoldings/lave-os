@@ -132,7 +132,7 @@ SECTIONS: list[Section] = [
         ]),
         SubNav("Plans", [
             Column("Essence", WP + "2025/04/Laundry-For-Your-Family_ESSENCE_Tier.webp", ["£29 a month", "£290 a year"]),
-            Column("Elevate", WP + "2025/04/Laundry-For-Your-Family_ELEVATE_Tier-1.webp", ["£59 a month", "£590 a year"]),
+            Column("Elevate", WP + "2025/04/Laundry-For-Your-Family_ELEVATE_Tier-1.webp", ["£65 a month", "£650 a year"]),
             Column("Éclat", WP + "2025/04/LAVE_Monthly-Linen-Refresh_ECLAT.webp", ["£129 a month", "£1,290 a year"]),
         ]),
         SubNav("Benefits", [
@@ -186,7 +186,7 @@ BY_KEY = {s.key: s for s in SECTIONS}
 BY_PATH = {s.path.strip("/"): s for s in SECTIONS}
 
 FOOTER = {
-    "anagram": WP + "2024/03/LAVE_2026_Anagram_V2-300x300.webp",
+    "anagram": "/static/site/brand/lave-stacked-navy.svg",
     "links": [("LAVEWorld", "/laveworld/"), ("Services", "/atelier/"), ("Membership", "/memberships/"), ("Connect", "/laveworld/connect/"), ("Support", "/contact/")],
     # (name, url, SVG path). Icons are drawn white inside a navy circle.
     "social": [
@@ -203,8 +203,11 @@ FOOTER = {
     ],
 }
 
-LOGO_NAVY = WP + "2024/07/LAVE-logo-4000w-scaled.webp"
-LOGO_WHITE = WP + "2024/05/LAVE-logo-white-4000w-scaled.webp"
-FAVICON = WP + "2026/06/cropped-LAVE_2026_Anagram-32x32.webp"
-# Brand images used on every page. "Copy images now" in /admin copies these too, and the site then uses the copies.
+# Logo pack v2 (Dec 2026): clean vector redraws, served from static/site/brand/ with the app. Navy #0A1F44.
+BRAND_DIR = "/static/site/brand/"
+LOGO_NAVY = BRAND_DIR + "lave-wordmark-navy.svg"
+LOGO_WHITE = BRAND_DIR + "lave-wordmark-white.svg"
+FAVICON = BRAND_DIR + "favicon.svg"
+EMAIL_LOGO = BRAND_DIR + "lave-wordmark-navy-email.png"  # email apps don't show SVG
+# Brand images used on every page. They ship with the app, so "Copy images now" in /admin leaves them alone.
 BRAND = {"logo_navy": LOGO_NAVY, "logo_white": LOGO_WHITE, "anagram": FOOTER["anagram"], "favicon": FAVICON}

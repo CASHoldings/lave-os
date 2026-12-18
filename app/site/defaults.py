@@ -144,13 +144,78 @@ def apothecary() -> dict:
 
 
 def membership() -> dict:
+    # Plan values: one plain line on what each plan does for you. No £ figures: the price sits right above and the
+    # three benefits below give the detail (Stanley, 18 Dec 2026).
     return {
         "eyebrow": "LAVE Membership",
-        "heading": "Care for your wardrobe, every month",
-        "text": "Regular collection, laundry, repairs and storage, with experiences that go beyond the wardrobe. Choose "
-                "monthly, or pay for a year and get two months free.",
-        "prive_text": "An exclusive textile care service for large houses and mansions.",
+        "heading": "Your wardrobe, looked after",
+        "text": "A fixed collection day, laundry, repairs and seasonal storage, handled every month, with experiences "
+                "that go beyond the wardrobe.",
+        "hero_button": "Choose your membership",
+        "plans_eyebrow": "Three ways to belong",
+        "plans_heading": "Choose your membership",
+        "featured_plan": "elevate",
+        "featured_label": "Our recommendation",
+        "plan_values": {
+            "essence": "Your laundry, collected every fortnight, with Saver collection and return included.",
+            "elevate": "Your wardrobe, looked after every week: laundry, a repair and seasonal storage, at a time that suits you.",
+            "eclat": "The whole household, every week: laundry, bedding, repairs and storage, handed over at home or at your concierge desk.",
+        },
+        "steps_eyebrow": "How it works",
+        "steps_heading": "A month with LAVE",
+        "steps": [
+            {"title": "A day that's yours",
+             "text": "Your neighbourhood has a fixed collection day, so care runs on a schedule, not a to-do list. "
+                     "Book a one-hour window when you'd like us at a set time.",
+             "image": WP + "2025/05/LAVE_HOME_Fabric_Care.avif"},
+            {"title": "In expert hands",
+             "text": "Laundry is washed, dried and folded. Dry cleaning, repairs and alterations are handled by our "
+                     "specialists.",
+             "image": WP + "2025/12/LAVE_Atelier_Refresh_Ironing.avif"},
+            {"title": "Back, ready to wear",
+             "text": "Everything comes back on a LAVE route day, folded or on hangers, ready to put away.",
+             "image": WP + "2026/01/LAVE_Atelier_Towel_Refresh.webp"},
+            {"title": "Every piece remembered",
+             "text": "Each garment gets a care record in your account: what was done to it, and when.",
+             "image": WP + "2024/11/LAVE_Dashboard_her.webp"},
+        ],
+        "experiences_heading": "Beyond the wardrobe",
         "experiences_text": "LAVE Strides group runs now, with LAVEYoga, Founders Lab and LAVE Family visits coming soon.",
+        "experiences": [
+            {"title": "LAVE Strides", "text": "Monthly group runs with other members.", "status": "Now on",
+             "image": WP + "2025/08/LAVE-Business-Dry-Cleaning-Fashion.avif", "href": "/memberships/access/upcoming-events/"},
+            {"title": "LAVEYoga", "text": "Monthly sessions for Elevate and Éclat members, with family sessions for Éclat.",
+             "status": "Coming soon", "image": WP + "2025/05/LAVE_WELLNESS_Fabric_Care.avif", "href": "/memberships/#compare"},
+            {"title": "Founders Lab", "text": "Quarterly evenings for founders and professionals.", "status": "Coming soon",
+             "image": WP + "2025/08/LAVE_Dry-Cleaning-For-Your-Family_MAN.webp", "href": "/memberships/#compare"},
+            {"title": "LAVE Family", "text": "City visits for children, such as a tour of Parliament.", "status": "Coming soon",
+             "image": WP + "2025/05/LAVE_GIRL_Fabric_Care.avif", "href": "/memberships/#eclat"},
+        ],
+        "promise_heading": "The LAVE promise",
+        "promise": [
+            {"title": "Your founding price, kept", "text": "Founding members keep their founding price for as long as they stay."},
+            {"title": "A record of every garment", "text": "Every piece we handle is logged with how it was cared for."},
+            {"title": "Monthly or yearly", "text": "Pay monthly, or pay for a year and get two months free."},
+            {"title": "The right hands for every fabric", "text": "Dry cleaning, repairs and delicate pieces are handled by our specialists."},
+        ],
+        "faq_heading": "Questions",
+        "faqs": [
+            {"question": "Where does LAVE collect?",
+             "answer": "Our launch pilot will focus on SW11 and Nine Elms for now, on a fixed collection day for each neighbourhood."},
+            {"question": "What if I need more than my allowance?",
+             "answer": "Members pay £16 for each additional bag and £15 a month for each extra storage box. Dry "
+                       "cleaning, alterations and other atelier services are charged per item."},
+            {"question": "Can I change my plan later?",
+             "answer": "Yes. You can move between Essence, Elevate and Éclat from your account."},
+            {"question": "How does yearly billing work?",
+             "answer": "Pay for twelve months upfront and get two months free."},
+        ],
+        "prive_heading": "Care for the larger household",
+        "prive_text": "An exclusive textile care service for large houses and mansions.",
+        "prive_image": WP + "2025/06/LAVE_Monthly-Linen-Refresh_MAISON-PRIVE.webp",
+        "closing_heading": "Join as a founding member",
+        "closing_text": "Choose a plan today and keep your founding price for as long as you stay.",
+        "closing_button": "Choose your membership",
     }
 
 
@@ -266,7 +331,9 @@ DOCUMENTS = {
                      "default": atelier, "locked": ["collections"]},
     "page.apothecary": {"title": "Apothecary page", "help": "Introduction, section notes and the waitlist box.",
                         "default": apothecary, "locked": ["groups"]},
-    "page.membership": {"title": "Membership page", "help": "Introduction and the LAVE Privé and Experiences boxes.",
+    "page.membership": {"title": "Membership page", "help": "Every line on the Membership page: the opening, the recommended plan "
+                        "and what each plan is worth, A month with LAVE, Experiences, the promise, questions, LAVE Privé "
+                        "and the closing line. Prices and benefits are under Membership plans.",
                         "default": membership},
     "page.laveworld": {"title": "LAVEWorld page", "help": "Introduction and section headings.", "default": laveworld},
     "menus": {"title": "Menus", "help": "The photo columns and links in each dropdown. The four sections and their "

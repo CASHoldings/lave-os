@@ -76,6 +76,7 @@ class BookingRequest(BaseModel):
     wardrobe_item_ids: list[int] = []
     notes: str = Field("", max_length=2000)
     phone: str = Field("", max_length=40)  # required at booking if we don't have a mobile number yet
+    leave_at_concierge: bool = False  # partner building residents: we collect from and return to the concierge desk
 
 
 class CancelRequest(BaseModel):
@@ -377,9 +378,12 @@ class PackIn(BaseModel):
 
 
 class RepoRules(BaseModel):
-    home_minimum_pence: int = Field(2995, ge=0, le=100000)
-    dropoff_minimum_pence: int = Field(2000, ge=0, le=100000)
-    free_delivery_from_pence: int = Field(ge=0, le=100000)
+    home_minimum_pence: int = Field(4000, ge=0, le=100000)
+    dropoff_minimum_pence: int = Field(4000, ge=0, le=100000)
+    # In place of the old "Free collection from" box (Stanley, 15 Dec 2026): the non-member collection & return
+    # charges, saved with the Collection & delivery settings.
+    nonmember_saver_pence: int | None = Field(None, ge=0, le=100000)
+    nonmember_one_hour_pence: int | None = Field(None, ge=0, le=100000)
     minimum_margin: int = Field(ge=0, le=95)
     text: str = Field("", max_length=20000)
 

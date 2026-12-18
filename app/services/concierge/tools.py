@@ -83,8 +83,11 @@ def delivery_terms(ctx: Context) -> dict:
     return {**t, "turnaround_hours": t["turnaround"], "notice_hours": s.booking_min_notice_minutes / 60,
             "booking_horizon_days": s.booking_horizon_days,
             "cancel_free_until_hours_before": s.cancel_cutoff_minutes / 60,
-            "notes": ["Collection and return are one charge.", "Returns are at least 24 hours after collection.",
-                      f"Saver windows are free on orders of {t['threshold']} or more."]}
+            "notes": [f"A home collection needs items worth {t['home_minimum']} or more.",
+                      f"Collection and return are one charge: {t['saver']} in a 3-hour Saver window, {t['hour']} in a one-hour window.",
+                      f"Members always get Saver free; one-hour is {t['essence_hour']} for Essence and included for Elevate and Éclat.",
+                      f"Members dropping off at a LAVE atelier need {t['dropoff_minimum']}, with no collection or delivery charge.",
+                      "Returns are at least 24 hours after collection."]}
 
 
 def membership_plans(ctx: Context) -> dict:

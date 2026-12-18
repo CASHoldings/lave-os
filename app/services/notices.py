@@ -167,11 +167,13 @@ def dropoff_confirmed(db: Session, order: Order, b: Booking, returns: list[Booki
     codes = ", ".join(b.bag_codes)
     rows = [("Atelier", loc.name), ("Address", loc.address + (f", {loc.postcode}" if loc.postcode else "")),
             ("Drop off", f"{day}, {hours}"), ("Bag labels", codes)]
-    rows += [("Return", _window(r)) for r in returns] or [("Return", "We'll arrange it with you")]
-    rows += [("Collection and delivery", delivery.charge_text(order)), ("Booking reference", order.ref)]
+    # Drop-off clients collect from the atelier (Stanley, 15 Dec 2026): no return and no charge.
+    rows += [("Collect from", f"{loc.name}, once it's ready (we'll email you)"),
+             ("Collection and delivery", "No charge for a drop-off"), ("Booking reference", order.ref)]
     letters.send(order.client.email, "Your LAVE drop-off is booked", order.client.first_name, [
         f"Your drop-off is booked: {loc.name}, {day}, {hours}. Label each bag with its code: {codes}. We'll treat your "
-        f"items as collected {bookings.when_text(collected)} and can return them from {bookings.when_text(ready)}.",
+        f"items as collected {bookings.when_text(collected)}, and they can be ready to collect from the atelier from "
+        f"{bookings.when_text(ready)}.",
         letters.Table(rows),
         *([loc.access_instructions] if loc.access_instructions else []),
         *([delivery.LONGER_NOTE] if order.return_preference else []),
@@ -235,6 +237,46 @@ def driver_on_the_way(db: Session, b: Booking) -> str | None:
     return how
 
 
+def _text_or_email(b: Booking, text: str, subject: str, lines: list) -> str | None:
+    from app.services import sms
+    if sms.send(b.client.phone, text):
+        return "text"
+    if b.client.email:
+        letters.send(b.client.email, subject, b.client.first_name, lines)
+        return "email"
+    return None
+
+
+def arrival_window(b: Booking, hours: str) -> str | None:
+    """The evening before (services/route_plan.py): the one-hour arrival window inside the window they booked."""
+    collecting = b.kind == BookingKind.collection
+    ref = b.order.ref if b.order else b.ref
+    what = "to collect your pieces" if collecting else "with your pieces"
+    return _text_or_email(
+        b, f"LAVE: tomorrow your driver will arrive {hours} {what}. Booking {ref}. We'll text when they're two stops "
+           f"away. Questions? Call {letters.PHONE}.",
+        "Your LAVE arrival time tomorrow", [
+            f"We've planned tomorrow's route. Your driver will arrive {hours} {what}.",
+            letters.Table([("Collection" if collecting else "Delivery", when(b)), ("Address", place(b)),
+                           ("Booking reference", ref)]),
+            "We'll let you know when your driver is two stops away.",
+            f"If anything has changed, call us on {letters.PHONE} or simply reply to this email.",
+        ])
+
+
+def driver_near(b: Booking) -> str | None:
+    """On the day: the driver is two stops away (services/route_plan.py)."""
+    collecting = b.kind == BookingKind.collection
+    ref = b.order.ref if b.order else b.ref
+    what = "Please have your bag ready." if collecting else "Please make sure someone is in to receive your pieces."
+    return _text_or_email(
+        b, f"LAVE: your driver is two stops away. {what} Booking {ref}.",
+        "Your LAVE driver is two stops away", [
+            f"Your driver is two stops away and will be with you shortly. {what}",
+            f"If anything has changed, call us on {letters.PHONE}.",
+        ])
+
+
 def welcome_member(client, plan: str, founding_number: int | None = None, db=None) -> None:
     """A new member: welcome, and an invitation to "Tell us about you" and to set their care preferences.
     The wording is editable in Admin → Journey → Emails."""
@@ -294,7 +336,7 @@ def receipt(db: Session, order: Order) -> bool:
     if order.missed_visits_pence:
         items.append(("Missed visit", _pounds(order.missed_visits_pence)))
     from app.services import delivery
-    items.append(("Collection and delivery", _pounds(order.fees_pence) if order.fees_pence else delivery.charge_text(order)))
+    items.append(("Collection and delivery", delivery.charge_text(order)))
     if order.discount_pence:
         items.append(("Discount", "−" + _pounds(order.discount_pence)))
     items.append(("Total", _pounds(order.total_pence)))
@@ -335,7 +377,12 @@ def order_ready(db: Session, order: Order) -> bool:
     returns = [b for b in order.bookings if b.kind == BookingKind.delivery and b.status == BookingStatus.scheduled]
     vaulted = sum(1 for g in order.items if g.send_to_vault)
     blocks = [f"Good news: your pieces from order {order.ref} are cleaned, finished and ready."]
-    if returns:
+    dropoff = next((b.atelier for b in order.bookings if b.kind == BookingKind.collection and b.atelier_id), None)
+    if dropoff:  # collected from the atelier (Stanley, 15 Dec 2026)
+        blocks.append(f"Collect them from {dropoff.name} when it's open"
+                      + (f": {dropoff.address}{', ' + dropoff.postcode if dropoff.postcode else ''}." if dropoff.address else "."))
+        button = letters.Button("View your order", f"{get_settings().site_url}/account/orders/")
+    elif returns:
         r = returns[0]
         blocks += [letters.Table([("Return", _window(r)), ("Address", place(r))])]
         button = letters.Button("View your booking", _bookings_url())
@@ -383,6 +430,24 @@ def _reminder(b: Booking) -> None:
         letters.Button("View your booking", _bookings_url()),
         f"If you need to change anything, simply reply to this email or call us on {letters.PHONE}.",
     ])
+
+
+def standing_ask(b: Booking, link: str) -> None:
+    """A member's usual collection tomorrow: "Bag ready? Yes / Skip", by 6pm today (services/standing.py). No reply
+    means we come as planned."""
+    from app.services import sms
+    c = b.client
+    slot_text = when(b)
+    if c.email:
+        letters.send(c.email, "Your LAVE collection tomorrow: bag ready?", c.first_name, [
+            f"We're collecting your usual LAVE bag tomorrow: {slot_text}.",
+            letters.Button("Yes, my bag will be ready", link + "?answer=yes"),
+            letters.Button("Skip this week", link + "?answer=skip"),
+            "Let us know by 6pm today. If we don't hear from you, we'll come as planned.",
+        ])
+    if c.phone:
+        sms.send(c.phone, f"LAVE: collecting your usual bag tomorrow, {slot_text}. Bag ready? No need to reply. "
+                          f"To skip this week, by 6pm today: {link}")
 
 
 def send_reminders(db: Session, now: datetime | None = None) -> int:
@@ -433,6 +498,10 @@ def reminder_loop() -> None:
             with SessionLocal() as db:
                 if sent := send_reminders(db):
                     log.info("Sent %d booking reminders", sent)
+                from app.services import standing
+                standing.run(db)  # members' usual collections booked ahead, and "bag ready?" the day before
+                from app.services import route_plan
+                route_plan.evening(db)  # from 7pm: tomorrow's route planned, one-hour arrival windows sent
                 from app.services import billing
                 billing.sweep_unfinished(db)  # bookings whose card check was abandoned release their slots
                 send_receipts(db)  # orders settled by a card payment confirmed after the review

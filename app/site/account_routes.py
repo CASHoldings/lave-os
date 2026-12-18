@@ -237,6 +237,6 @@ def book(request: Request, mode: str = "", items: str = "", postcode: str = "", 
     # Under the home minimum, the list can still go to a drop-off (members, at an atelier) if it reaches that minimum.
     can_drop = bool(delivery.member_level(client)) and repo.dropoff_offered(db)
     # (Wardrobe pieces sent again also count; the booking screen and the server check those.)
-    short = not items and planned.short_pence("home") and (not can_drop or planned.short_pence("dropoff"))
+    short = False  # times first (Stanley, 14 Dec 2026): the minimum is checked at checkout, in the booking widget
     return render(request, "site/book.html", crumbs=[("Home", "/"), ("Atelier", "/atelier/"), ("Book a collection", "/book/")], client=client, mode="drop_off" if mode == "drop_off" or (can_drop and planned.short_pence("home")) else "",
-                  items=items, planned=planned, short=short, postcode=postcode[:12])
+                  items=items, planned=planned, short=short, postcode=postcode[:12], quote_name=repo.QUOTE_IT)

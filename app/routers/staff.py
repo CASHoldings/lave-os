@@ -240,7 +240,7 @@ def dashboard(day: date | None = None, staff: StaffUser = anyone, db: Session = 
     counts = dict(db.execute(select(Order.status, func.count()).where(Order.status.not_in([OrderStatus.delivered, OrderStatus.cancelled]))
                              .group_by(Order.status)).all())
     retrievals = db.scalar(select(func.count()).select_from(VaultItem).where(VaultItem.status == VaultStatus.retrieval_requested))
-    from app.services import needs_you, partner_batches
+    from app.services import needs_you, partner_batches, route_advice
     unpaid_ready = db.scalar(select(func.count()).select_from(Order).where(Order.status == OrderStatus.ready,
                                                                            Order.payment_status.not_in([PaymentStatus.paid, PaymentStatus.waived])))
     return {
@@ -252,6 +252,7 @@ def dashboard(day: date | None = None, staff: StaffUser = anyone, db: Session = 
         "ready_unpaid": unpaid_ready,
         "partners": partner_batches.due(db, day) if staff.role != StaffRole.driver else None,
         "needs_you": needs_you.lines(db, local_now().date(), staff.role == StaffRole.admin) if staff.role != StaffRole.driver else [],
+        "route_advice": route_advice.suggestions(db) if staff.role != StaffRole.driver else [],
         "drivers": [ser.staff(s) for s in db.scalars(select(StaffUser).where(StaffUser.role == StaffRole.driver, StaffUser.active.is_(True)))],
     }
 
@@ -295,6 +296,9 @@ def patch_booking(booking_id: int, body: BookingPatch, staff: StaffUser = anyone
             billing.settle(db, b.order, staff.id)  # already settled after review: charge the saved card now
             db.commit()
         notices.visit_missed(b, missed_fee)
+    if body.status in (BookingStatus.completed, BookingStatus.missed) and was != body.status:
+        from app.services import route_plan
+        route_plan.after_stop(db, b)  # the customer two stops on: "your driver is two stops away"
     return ser.booking(b, True)
 
 
@@ -349,6 +353,15 @@ def get_order(order_id: int, staff: StaffUser = Depends(ops), db: Session = Depe
     return out
 
 
+@router.get("/orders/{order_id}/quote-photos/{index}")
+def quote_photo(order_id: int, index: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    """A photo the client added to the piece they want quoted (services/quote_notes.py)."""
+    from fastapi.responses import FileResponse
+    from app.services import quote_notes
+    name = quote_notes.order_photo(_order(db, order_id), index)
+    return FileResponse(quote_notes.photo_path(name), headers={"Cache-Control": "private, max-age=86400"})
+
+
 @router.patch("/orders/{order_id}")
 def patch_order(order_id: int, body: OrderPatch, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
     o = _order(db, order_id)
@@ -391,6 +404,16 @@ def change_status(order_id: int, body: OrderStatusChange, staff: StaffUser = Dep
     if body.status == OrderStatus.ready:
         notices.order_ready(db, o)
     return {**ser.order(o, staff_view=True, detail=True), "review": result}
+
+
+@router.post("/orders/{order_id}/approval-link")
+def send_approval_link(order_id: int, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    """Email the client a link to approve or decline the changed order, instead of calling (services/quote_approval.py)."""
+    from app.services import quote_approval
+    o = _order(db, order_id)
+    url = quote_approval.send(db, o, staff.name, staff.id)
+    db.commit()
+    return {**ser.order(o, staff_view=True, detail=True), "approval_url": url}
 
 
 @router.post("/orders/{order_id}/charge")
@@ -744,9 +767,22 @@ def resend_confirmation(client_id: int, staff: StaffUser = Depends(ops), db: Ses
     return {"sent_to": c.email}
 
 
+@router.get("/clients/deleted")
+def deleted_clients(staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    """How many clients were deleted (anonymised). They're archived: hidden from the clients list unless asked for."""
+    return {"count": db.scalar(select(func.count()).select_from(Client).where(Client.deleted_at.is_not(None))) or 0}
+
+
 @router.get("/clients")
-def list_clients(q: str | None = None, unconfirmed: bool = False, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
-    query = select(Client) if unconfirmed else select(Client).where(~_unconfirmed())
+def list_clients(q: str | None = None, unconfirmed: bool = False, deleted: bool = False,
+                 staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
+    """Existing clients, newest first. Deleted clients are archived: `deleted=true` lists only them instead."""
+    if deleted:
+        query = select(Client).where(Client.deleted_at.is_not(None))
+    else:
+        query = select(Client).where(Client.deleted_at.is_(None))
+        if not unconfirmed:
+            query = query.where(~_unconfirmed())
     if q:
         like = f"%{q.strip()}%"
         query = query.where(or_(Client.email.ilike(like), Client.first_name.ilike(like), Client.last_name.ilike(like),
@@ -865,7 +901,7 @@ def book_for_client(client_id: int, body: BookingRequest, staff: StaffUser = Dep
         collection=(body.collection.template_id, body.collection.day) if body.collection else None,
         dropoff=(body.dropoff.atelier_id, body.dropoff.day, body.dropoff.bags) if body.dropoff else None,
         delivery_slot=(body.delivery.template_id, body.delivery.day) if body.delivery else None,
-        return_preference=body.return_preference, enforce_minimum=False,
+        return_preference=body.return_preference, enforce_minimum=False, enforce_routes=False,
         requested_services=body.requested_services, client_notes=body.notes)
     order_svc.log(db, order, OrderStatus.awaiting_collection.value, f"Booked by {staff.name} for the client", staff.id)
     db.commit()
@@ -888,11 +924,11 @@ def staff_move_booking(booking_id: int, body: SlotChoice, staff: StaffUser = Dep
 
 
 @router.get("/earliest-return")
-def earliest_return_after(collection_end: datetime, staff: StaffUser = Depends(ops), db: Session = Depends(get_db)):
-    """When a return can be booked for a collection ending at this time."""
+def earliest_return_after(collection_end: datetime, postcode: str | None = None, staff: StaffUser = Depends(ops),
+                          db: Session = Depends(get_db)):
+    """When a return can be booked for a collection ending at this time (the next route day, with a postcode)."""
     from app.services import bookings as bookings_svc
-    ready = delivery_svc.earliest_return(db, collection_end)
-    return {"earliest_return": ready.isoformat(), "text": bookings_svc.ready_from_text(ready)}
+    return bookings_svc.ready_after(db, collection_end, postcode)
 
 
 @router.post("/clients/{client_id}/membership/end")
@@ -1622,7 +1658,7 @@ def repository_overview(staff: StaffUser = Depends(admin_only), db: Session = De
         "collections": repo.COLLECTION_PAGES,
         "category_images": repo.category_images(db),
         "packs": [_repo_pack(p, by_id) for p in repo.packs(db)],
-        "rules": rules,
+        "rules": _rules_with_fees(db),
         "stats": {"items": len(active), "online": sum(1 for s in active if s.show_online),
                   "missing_cost": sum(1 for m in margins if m is None), "quote": sum(1 for s in active if s.sale_mode == "quote"),
                   "low_margin": sum(1 for m in margins if m is not None and m < rules["minimum_margin"]),
@@ -1725,10 +1761,20 @@ def repository_category_image(body: dict, staff: StaffUser = Depends(admin_only)
 
 @router.put("/repository/rules")
 def repository_rules(body: RepoRules, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
-    for k, v in body.model_dump().items():
+    fees = {"nonmember_saver_under_pence": body.nonmember_saver_pence, "nonmember_one_hour_pence": body.nonmember_one_hour_pence}
+    for k, v in body.model_dump(exclude={"nonmember_saver_pence", "nonmember_one_hour_pence"}).items():
         repo.set_setting(db, "rules_text" if k == "text" else k, v)
     db.commit()
-    return repo.rules(db)
+    if any(v is not None for v in fees.values()):
+        delivery_svc.save_config(db, {k: v for k, v in fees.items() if v is not None})
+    return _rules_with_fees(db)
+
+
+def _rules_with_fees(db: Session) -> dict:
+    """The pricing rules, with the non-member collection & return charges shown beside them."""
+    cfg = delivery_svc.config(db)
+    return {**repo.rules(db), "nonmember_saver_pence": cfg["nonmember_saver_under_pence"],
+            "nonmember_one_hour_pence": cfg["nonmember_one_hour_pence"]}
 
 
 @router.post("/repository/import")
@@ -1778,6 +1824,102 @@ def put_delivery_settings(body: dict, staff: StaffUser = Depends(admin_only), db
     except (TypeError, ValueError):
         raise HTTPException(400, "Check the amounts: whole pence, and hours as a whole number.")
     return get_delivery_settings(staff, db)
+
+
+# Zones and route days (services/routes.py)
+
+@router.get("/routes")
+def get_routes(staff: StaffUser = anyone, db: Session = Depends(get_db)):
+    from app.services import routes
+    cfg = routes.config(db)
+    today = local_now().date()
+    board = routes.day_board(db, today, today + timedelta(days=21), cfg)
+    route_days = set(routes.days_for(cfg, None))
+    return {**cfg, "coverage": routes.coverage(db),
+            "zone_text": {z["code"]: routes.describe(cfg, z)["text"] for z in cfg["zones"]},
+            "board": [{"day": d.isoformat(), **info} for d, info in board.items() if d.weekday() in route_days]}
+
+
+@router.put("/routes")
+def put_routes(body: dict, staff: StaffUser = Depends(admin_only), db: Session = Depends(get_db)):
+    from app.services import routes
+    try:
+        routes.save_config(db, body)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Check the days and times.")
+    return get_routes(staff, db)
+
+
+# The run for a route day, planned the evening before (services/route_plan.py)
+
+def _run_day(day: str | None) -> date:
+    try:
+        return date.fromisoformat(day) if day else local_now().date() + timedelta(days=1)
+    except ValueError:
+        raise HTTPException(400, "Give the day like 2026-12-17.")
+
+
+@router.get("/route-plan")
+def get_route_plan(day: str | None = None, staff: StaffUser = anyone, db: Session = Depends(get_db)):
+    from app.services import route_plan, routes
+    d = _run_day(day)
+    route_plan.plan(db, d)
+    db.commit()
+    cfg = routes.config(db)
+    return {"day": d.isoformat(), "stops": route_plan.describe(db, d), "send_eta_at": cfg["send_eta_at"],
+            "minutes_per_stop": cfg["minutes_per_stop"]}
+
+
+@router.post("/route-plan/{booking_id}/move")
+def move_route_stop(booking_id: int, body: dict, staff: StaffUser = anyone, db: Session = Depends(get_db)):
+    from app.services import route_plan
+    b = db.get(Booking, booking_id)
+    if not b:
+        raise HTTPException(404, "Booking not found.")
+    route_plan.move(db, b, -1 if int(body.get("by", 1)) < 0 else 1)
+    db.commit()
+    return get_route_plan(b.starts_at.date().isoformat(), staff, db)
+
+
+@router.post("/route-plan/send")
+def send_route_times(day: str | None = None, staff: StaffUser = anyone, db: Session = Depends(get_db)):
+    from app.services import route_plan
+    d = _run_day(day)
+    sent = route_plan.send_arrival_times(db, d)
+    return {**get_route_plan(d.isoformat(), staff, db), "sent": sent}
+
+
+# Partner buildings (concierge): each visit's pack list (services/routes.py buildings)
+
+@router.get("/buildings/{slug}/visits")
+def building_visits(slug: str, staff: StaffUser = anyone, db: Session = Depends(get_db)):
+    """The next visits, each with what to take back to the concierge and what to collect."""
+    from app.services import routes
+    cfg = routes.config(db)
+    b = next((x for x in cfg["buildings"] if x["slug"] == slug), None)
+    if not b:
+        raise HTTPException(404, "Building not found.")
+    today = local_now().date()
+    rows = db.scalars(select(Booking).join(Address, Booking.address_id == Address.id).where(
+        Booking.starts_at >= datetime.combine(today, time.min), Booking.starts_at < datetime.combine(today + timedelta(days=14), time.min),
+        Booking.status.not_in([BookingStatus.cancelled]), Booking.mode == BookingMode.lave_collects)
+        .order_by(Booking.starts_at)).all()
+    rows = [r for r in rows if r.address and routes._norm_postcode(r.address.postcode) in b["postcodes"]]
+    visits: dict[str, list] = {}
+    for r in rows:
+        visits.setdefault(r.starts_at.date().isoformat(), []).append({
+            "id": r.id, "kind": r.kind.value, "status": r.status.value, "client": r.client.first_name + " " + (r.client.last_name or ""),
+            "flat": r.address.line1, "concierge": r.leave_at_concierge, "order_id": r.order_id,
+            "order_ref": r.order.ref if r.order else "", "bag_codes": r.bag_codes,
+            "phone": r.client.phone or ""})
+    nxt = []
+    d = today
+    while len(nxt) < 4 and d < today + timedelta(days=28):
+        if d.weekday() in b["days"]:
+            nxt.append(d.isoformat())
+        d += timedelta(days=1)
+    return {"building": b, "link": f"/buildings/{b['slug']}/",
+            "visits": [{"day": day, "stops": visits.get(day, [])} for day in sorted(set(nxt) | set(visits))]}
 
 
 # Resell pieces (Atelier → Rehome → Resell)
@@ -2635,8 +2777,7 @@ def staff_earliest_return(order_id: int, staff: StaffUser = anyone, db: Session 
     first = next((b for b in o.bookings if b.kind == BookingKind.collection and b.status != BookingStatus.cancelled), None)
     if not first:
         raise HTTPException(409, "This order has no collection.")
-    ready = delivery_svc.earliest_return(db, bookings_svc.collected_by(db, first))
-    return {"earliest_return": ready.isoformat(), "text": bookings_svc.ready_from_text(ready)}
+    return bookings_svc.ready_after(db, bookings_svc.collected_by(db, first), first.address.postcode if first.address else None)
 
 
 @router.post("/orders/{order_id}/return", status_code=201)
@@ -2646,7 +2787,7 @@ def staff_book_return(order_id: int, body: ReturnRequest, staff: StaffUser = Dep
     address = db.get(Address, body.address_id)
     if not address or address.client_id != o.client_id:
         raise HTTPException(404, "Address not found.")
-    bookings_svc.book_return(db, o, (body.slot.template_id, body.slot.day), address)
+    bookings_svc.book_return(db, o, (body.slot.template_id, body.slot.day), address, enforce_routes=False)
     db.commit()
     db.refresh(o)
     return ser.order(o, staff_view=True, detail=True)

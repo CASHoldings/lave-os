@@ -18,11 +18,11 @@
 {% endmacro %}
 <section class="hero" style="--img:url('{{ section.hero }}')" aria-label="Atelier"></section>
 
-<section class="welcome">
+<section class="welcome wide">
   <h1>{{ page.heading }}</h1>
   <p class="lead">{{ page.lead }}</p>
   <p>{{ page.text }}</p>
-  <div class="ctas"><a class="btn" href="#clean">Explore Atelier</a><a class="btn" href="/atelier/prices/">Prices</a><a class="btn" href="/atelier/packs/">Packs</a><a class="btn dark" href="/book/">Reserve collection</a></div>
+  <div class="ctas"><a class="btn" href="/memberships/">Become a founding member</a><a class="btn" href="/atelier/prices/">Shop services</a><a class="btn" href="/atelier/packs/">Bundles</a><a class="btn dark" href="/book/">Book a collection</a></div>
 </section>
 
 <section class="how" aria-labelledby="how-title">
@@ -45,16 +45,11 @@
       <p>Everything we've cared for is saved with your preferences, so next time is two taps. Store out-of-season pieces in the Vault.</p>
     </li>
   </ol>
-  <div class="how-cta">
-    <a class="btn dark" href="/memberships/">Become a founding member</a>
-    <a class="btn" href="/book/">Book a collection</a>
-  </div>
 </section>
 
-<section class="group" id="clean">
-  <header class="group-head"><p class="eyebrow">{{ page.clean.eyebrow }}</p><h2>{{ page.clean.heading }}</h2><p>{{ page.clean.text }}</p></header>
+<section class="group" id="clean" aria-label="{{ page.clean.eyebrow }}">
   {{ cards(page.clean, product=True) }}
-  <div class="ctas"><a class="btn" href="/atelier/prices/">See every price</a><a class="btn" href="/atelier/packs/">Browse packs</a></div>
+  <div class="ctas"><a class="btn" href="/atelier/prices/">See every price</a><a class="btn" href="/atelier/packs/">Browse bundles</a></div>
 </section>
 
 {{ feature(page.booking, "/book/") }}
@@ -92,6 +87,6 @@
 
 <section class="book-band">
   <div class="book-card"><h2>LAVE collects</h2><p>We collect and return your laundry, expertly cleaned.</p><a class="btn" href="/book/">Schedule collection</a></div>
-  <div class="book-card"><h2>Drop off at a LAVE atelier</h2><p>Members: leave your items with us at a time that suits you, and we'll deliver everything back to you.</p><a class="btn" href="/book/?mode=drop_off">Schedule drop-off</a></div>
+  <div class="book-card"><h2>Drop off at a LAVE atelier</h2><p>Members: leave your items with us at a time that suits you, and collect them from the same atelier once they're ready. No collection or delivery charge.</p><a class="btn" href="/book/?mode=drop_off">Schedule drop-off</a></div>
 </section>
 {% endblock %}

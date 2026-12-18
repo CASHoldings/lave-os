@@ -60,6 +60,8 @@ def release() -> list[str]:
         if loaded := repository.load_repository(db):
             notes.append(f"Product repository loaded: {loaded['added']} items, {loaded['packs']} packs; "
                          f"{loaded['retired_old']} old price-list entries retired.")
+        if new_items := repository.add_new_items(db):
+            notes.append(f"Price list: added {new_items} new item(s), such as \"Something else? We'll quote it\".")
         if (photos := repository.load_bundled_images(db)) and (photos["added"] or photos["items"]):
             notes.append(f"Photos: {photos['added']} added to the image library; placed on {photos['items']} items, "
                          f"{photos['packs']} packs and {photos['categories']} categories.")
@@ -78,6 +80,9 @@ def release() -> list[str]:
             notes.append(f"Menus: updated {photos_changed} photo(s).")
         if updated := update_policies(db):
             notes.append(f"Policies: updated the wording on {updated} page(s).")
+        from app.services import repository as _repo
+        if rules_changed := _repo.update_rules_text(db):
+            notes.append(f"Pricing rules notes: updated {rules_changed} line(s) for the new collection charges.")
         # Collection & delivery (spec v1.4): the launch-zone postcodes, and the old atelier counter slots retired.
         from app.services import area, delivery
         if added := area.load_launch_zone(db):

@@ -605,9 +605,7 @@
    "Wedding dress (clean + boxed)"
   ],
   "packs": [],
-  "categories": [
-   "Bridal & occasion"
-  ]
+  "categories": []
  },
  {
   "file": "lave-44.webp",
@@ -1130,7 +1128,7 @@
  {
   "file": "lave-lave144.webp",
   "source": "LAVELAVE144.png",
-  "alt": "",
+  "alt": "Sewing machine",
   "items": [],
   "packs": [],
   "categories": []
@@ -1146,7 +1144,7 @@
  {
   "file": "lave-lave147.webp",
   "source": "LAVELAVE147.png",
-  "alt": "",
+  "alt": "Wooden hanger",
   "items": [],
   "packs": [],
   "categories": []
@@ -1280,7 +1278,7 @@
  {
   "file": "lave-lave170.webp",
   "source": "LAVELAVE170.png",
-  "alt": "",
+  "alt": "Tailor’s dummy with a tape measure",
   "items": [],
   "packs": [],
   "categories": []
@@ -1398,7 +1396,7 @@
  {
   "file": "lave-lave48.webp",
   "source": "LAVELAVE48.png",
-  "alt": "",
+  "alt": "Folded white table linen",
   "items": [],
   "packs": [],
   "categories": []
@@ -1406,7 +1404,7 @@
  {
   "file": "lave-lave50.webp",
   "source": "LAVELAVE50.png",
-  "alt": "",
+  "alt": "Curtains at a window",
   "items": [],
   "packs": [],
   "categories": []
@@ -4072,5 +4070,115 @@
    "Spa Towels"
   ],
   "categories": []
+ },
+ {
+  "file": "shop-photo-alterations.webp",
+  "source": "LAVELAVE170.png",
+  "alt": "Tailor's dummy with a tape measure",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Alterations"
+  ]
+ },
+ {
+  "file": "shop-photo-repairs.webp",
+  "source": "LAVELAVE144.png",
+  "alt": "Sewing machine",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Repairs"
+  ]
+ },
+ {
+  "file": "shop-photo-rugs.webp",
+  "source": "LAVE80 2.png",
+  "alt": "Wine spilt on a cream rug",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Rugs"
+  ]
+ },
+ {
+  "file": "shop-photo-curtains.webp",
+  "source": "LAVELAVE50.png",
+  "alt": "Curtains at a window",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Curtains & blinds"
+  ]
+ },
+ {
+  "file": "shop-photo-table-linen.webp",
+  "source": "LAVELAVE48.png",
+  "alt": "Folded white table linen",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Table & kitchen linen"
+  ]
+ },
+ {
+  "file": "shop-photo-shoes-bags.webp",
+  "source": "LAVE137.png",
+  "alt": "Denim tote bag",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Shoes, trainers & bags"
+  ]
+ },
+ {
+  "file": "shop-photo-bed-linen.webp",
+  "source": "LAVELAVE56.png",
+  "alt": "Folded bed sheets",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Bed linen"
+  ]
+ },
+ {
+  "file": "shop-photo-pets.webp",
+  "source": "LAVE8 copy 2.png",
+  "alt": "Dog resting on a blanket",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Pets"
+  ]
+ },
+ {
+  "file": "shop-photo-sofas.webp",
+  "source": "LAVE15 copy 2.png",
+  "alt": "Cushions and a throw on a sofa",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Sofas, cushions & throws"
+  ]
+ },
+ {
+  "file": "shop-photo-something-else.webp",
+  "source": "LAVELAVE147.png",
+  "alt": "Wooden hanger",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Something else"
+  ]
+ },
+ {
+  "file": "shop-photo-bridal.webp",
+  "source": "LAVE433.png",
+  "alt": "Bridal gown",
+  "items": [],
+  "packs": [],
+  "categories": [
+   "Bridal & occasion"
+  ]
  }
 ]

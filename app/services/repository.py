@@ -135,9 +135,31 @@ def set_setting(db: Session, key: str, value) -> None:
     db.add(row)
 
 
+# Saved private rules text brought up to date on deploy (old wording, new wording): no free-collection threshold,
+# drop-offs £40 with no charge and collected from the atelier (Stanley, 15 Dec 2026). Notes edited by hand are kept.
+RULES_TEXT_CHANGES = [
+    ("Non-members: Saver free from £45, else £4.95; one-hour £6.95.",
+     "Non-members: Saver £4.95 on every home order (no free-collection threshold, 15 Dec 2026); one-hour £6.95. "
+     "Atelier drop-offs: no charge, minimum £40, collected from the atelier."),
+    (" · free collection & delivery from £45 (non-members)", ""),
+]
+
+
+def update_rules_text(db: Session) -> int:
+    """Apply RULES_TEXT_CHANGES to the saved rules and notes. Returns how many changed. Caller commits."""
+    row = db.get(SiteSetting, "repository.rules_text")
+    if not row or not row.value:
+        return 0
+    text, changed = row.value, 0
+    for old, new in RULES_TEXT_CHANGES:
+        if old in text:
+            text, changed = text.replace(old, new), changed + 1
+    row.value = text
+    return changed
+
+
 def rules(db: Session) -> dict:
     return {**{k: setting(db, k, v) for k, v in MINIMUM_DEFAULTS.items()},
-            "free_delivery_from_pence": setting(db, "free_delivery_from_pence", 4500),
             "minimum_margin": setting(db, "minimum_margin", 65),
             "text": setting(db, "rules_text", RULES_MD.read_text() if RULES_MD.exists() else "")}
 
@@ -336,6 +358,24 @@ def load_repository(db: Session) -> dict | None:
     return {**result, "packs": len(json.loads(PACKS_JSON.read_text())), "retired_old": retired}
 
 
+QUOTE_IT = "Something else? We'll quote it"
+
+
+def add_new_items(db: Session, names: tuple[str, ...] = (QUOTE_IT,)) -> int:
+    """Items added to the bundled price list after it was first loaded (e.g. "Something else? We'll quote it",
+    Stanley, 14 Dec 2026): added once to a live price list that doesn't have them, never overwriting edits."""
+    if not db.scalar(select(Service.id).where(Service.product_category != "").limit(1)):
+        return 0  # no repository yet: load_repository brings them from the CSV
+    have = set(db.scalars(select(Service.name).where(Service.name.in_(names))))
+    text = ITEMS_CSV.read_text().splitlines()
+    lines = [l for l in text[1:] if any(f'"{n}"' in l for n in names if n not in have)]
+    if not lines:
+        return 0
+    result = apply_import(db, "\n".join([text[0], *lines]) + "\n")
+    db.commit()
+    return result.get("added", 0)
+
+
 # Packs
 
 def pack_lines(pack: Pack, by_id: dict[int, Service]) -> list[tuple[Service, int]]:
@@ -387,6 +427,9 @@ class ListLine:
     sale_mode: str = "single"
     priced_later: bool = False
     detail: str = ""
+    image: str = ""
+    meta: str = ""
+    href: str = ""
 
     @property
     def total_pence(self) -> int:
@@ -403,7 +446,6 @@ class ListSummary:
     lines: list[ListLine] = field(default_factory=list)
     estimate_pence: int = 0
     warnings: list[str] = field(default_factory=list)
-    free_delivery_from_pence: int = 4500
     count: int = 0
     counted_pence: int = 0  # towards the minimum order (quotes at their "from" price)
     minimums: dict = field(default_factory=dict)  # {"home": pence, "dropoff": pence}; empty: no minimum (curated pack)
@@ -411,17 +453,15 @@ class ListSummary:
 
     def short_pence(self, mode: str) -> int:
         """How much more this list needs before it can be booked: mode "home" or "dropoff"."""
-        return max(0, self.minimums.get(mode, 0) - self.counted_pence) if self.lines else 0
-
-    @property
-    def to_free_delivery_pence(self) -> int:
-        return max(0, self.free_delivery_from_pence - self.estimate_pence)
+        if not self.lines or any(line.name == QUOTE_IT for line in self.lines):
+            return 0  # something to quote: priced at the atelier, and topped up to the minimum there if under it
+        return max(0, self.minimums.get(mode, 0) - self.counted_pence)
 
 
 # Minimum order: the items in a booking must come to at least the home-collection or drop-off minimum (Settings →
 # Collection & delivery). Quotes and measured items count at their "from" price. A booking with a curated pack has no
 # minimum. A booking with no list is topped up to the minimum at review if its counted items come to less.
-MINIMUM_DEFAULTS = {"home_minimum_pence": 2995, "dropoff_minimum_pence": 2000}
+MINIMUM_DEFAULTS = {"home_minimum_pence": 4000, "dropoff_minimum_pence": 4000}
 # Quick-add buttons offered when a list is under the minimum: (label, price-list item).
 QUICK_ADD = [("Shirt", "Shirt, non-member hung"), ("Trousers", "Trousers, standard"), ("T-shirt", "T-shirt, washable"),
              ("Knitwear", "Knitwear, light")]
@@ -438,8 +478,8 @@ def booked_minimum(db: Session, lines: list[dict], mode: str) -> tuple[int, int]
     if any(line.get("kind") == "pack" for line in lines):
         return 0, 0
     minimum = minimums(db)[mode]
-    if not lines:
-        return minimum, 0
+    if not lines or any(line.get("name") == QUOTE_IT for line in lines):
+        return minimum, 0  # nothing to check yet: topped up to the minimum at review if it comes to less
     return minimum, max(0, minimum - sum(line["unit_pence"] * line["qty"] for line in lines))
 
 
@@ -447,7 +487,7 @@ def short_text(db: Session, short: int, mode: str) -> str:
     m = minimums(db)
     if mode == "dropoff":
         return f"Add {pounds(short)} more to book a drop-off: the minimum order is {pounds(m['dropoff'])}."
-    return f"Add {pounds(short)} more to book a home collection: the minimum order is {pounds(m['home'])}."
+    return f"Please meet the {pounds(m['home'])} minimum spend: add {pounds(short)} more to check out."
 
 
 def pounds(pence: int) -> str:
@@ -463,8 +503,7 @@ def dropoff_offered(db: Session) -> bool:
 
 
 def summarise(db: Session, entries: dict[str, int]) -> ListSummary:
-    r = rules(db)
-    out = ListSummary(free_delivery_from_pence=r["free_delivery_from_pence"])
+    out = ListSummary()
     ids = [int(k[1:]) for k in entries if k[0] == "i"]
     by_id = {s.id: s for s in db.scalars(select(Service).where(Service.id.in_(ids)))} if ids else {}
     pack_ids = [int(k[1:]) for k in entries if k[0] == "p"]
@@ -475,12 +514,15 @@ def summarise(db: Session, entries: dict[str, int]) -> ListSummary:
     for key, qty in entries.items():
         kind, ident = key[0], int(key[1:])
         if kind == "i" and (s := by_id.get(ident)) and s.active and s.show_online:
-            out.lines.append(ListLine(key, "item", s.id, s.name, qty, s.price_pence, s.sale_mode, s.sale_mode in PRICED_LATER))
+            from app.site.catalogue import image_url
+            out.lines.append(ListLine(key, "item", s.id, s.name, qty, s.price_pence, s.sale_mode, s.sale_mode in PRICED_LATER,
+                                      image=image_url(s), meta=s.service_type, href=shop_url(s)))
         elif kind == "p" and (p := pack_map.get(ident)) and p.active and p.show_online:
             fig = pack_figures(p, by_id)
             if not fig["unavailable"]:
                 out.lines.append(ListLine(key, "pack", p.id, p.name, qty, fig["price_pence"], "pack_bundle", False,
-                                          "; ".join(f"{q} × {s.name}" for s, q in fig["lines"])))
+                                          "; ".join(f"{q} × {s.name}" for s, q in fig["lines"]), image=p.image or "",
+                                          meta="Bundle", href=f"/atelier/packs/#{p.slug}"))
     out.estimate_pence = sum(line.total_pence for line in out.lines)
     out.count = sum(line.qty for line in out.lines)
     out.counted_pence = sum(line.counted_pence for line in out.lines)
@@ -488,7 +530,8 @@ def summarise(db: Session, entries: dict[str, int]) -> ListSummary:
         out.minimums = minimums(db)
     if short := out.short_pence("home"):
         out.warnings.append(short_text(db, short, "home") + (
-            f" For members dropping off at a LAVE atelier, it's {pounds(out.minimums['dropoff'])}." if dropoff_offered(db) else ""))
+            f" For members dropping off at a LAVE atelier, it's {pounds(out.minimums['dropoff'])}."
+            if dropoff_offered(db) and out.minimums["dropoff"] != out.minimums["home"] else ""))
         by_name = {s.name: s for s in db.scalars(select(Service).where(Service.name.in_([n for _, n in QUICK_ADD]),
                                                                       Service.active.is_(True)))}
         out.quick_add = [{"label": label, "id": by_name[name].id, "price_pence": by_name[name].price_pence}
@@ -515,7 +558,7 @@ def client_price(s: Service) -> dict:
     if s.sale_mode in ("per_m2", "per_kg"):
         return {"main": p, "prefix": "", "suffix": "per m²" if s.sale_mode == "per_m2" else "per kg", "note": "Measured at the atelier", "pack": None}
     if s.sale_mode == "pack":
-        return {"main": p, "prefix": "", "suffix": "each", "note": "Best value in packs of 5", "pack": p * 5}
+        return {"main": p, "prefix": "", "suffix": "each", "note": "Best value in sets of 5", "pack": p * 5}
     if s.sale_mode == "single_or_pack":
         return {"main": p, "prefix": "", "suffix": "", "note": "", "pack": p * 5}
     return {"main": p, "prefix": "", "suffix": "", "note": "", "pack": None}
@@ -537,6 +580,85 @@ def catalogue(db: Session, collection: str | None = None) -> list[dict]:
     return out
 
 
+# "Shop services" pages (/atelier/prices/<slug>/), in card order after Bundles (Stanley, 14 Dec 2026). Each item lands on
+# the first page that takes it: a page with words takes only items from its categories whose name has one of the words.
+# A category no page takes (one added in Admin later) gets a page of its own at the end.
+SHOP_PAGES = [
+    ("Shirts & tops", ("Shirts & tops (wash & press)", "Tops & shirts (dry clean)"), ()),
+    ("Suits & formal", ("Suits & formal",), ()),
+    ("Dresses", ("Dresses",), ()),
+    ("Coats", ("Coats",), ()),
+    ("Alterations", ("Alterations",), ()),
+    ("Repairs", ("Repairs",), ()),
+    ("Pressing only", ("Pressing only",), ()),
+    ("Wash & fold bags", ("Wash & fold bags", "Laundry items"), ("bag", "service wash", "ironing")),
+    ("Bathroom", ("Laundry items",), ("towel", "bath")),
+    ("Intimates", ("Laundry items", "Knitwear & accessories"), ("bra", "underwear", "socks", "pyjama", "petticoat")),
+    ("Carpets & rugs", ("Rugs",), ()),
+    ("Curtains & blinds", ("Curtains & blinds",), ()),
+    ("Table & kitchen linen", ("Table & kitchen linen",), ()),
+    ("Jackets", ("Jackets",), ()),
+    ("Trousers", ("Trousers",), ()),
+    ("Skirts", ("Skirts",), ()),
+    ("Knitwear & accessories", ("Knitwear & accessories",), ()),
+    ("Bridal & occasion", ("Bridal & occasion",), ()),
+    ("Traditional & cultural wear", ("Traditional & cultural wear",), ()),
+    ("Leather, suede, wax & fur", ("Leather, suede, wax & fur",), ()),
+    ("Shoes, trainers & bags", ("Shoes, trainers & bags",), ()),
+    ("Sportswear & uniforms", ("Sportswear, workwear & uniforms",), ()),
+    ("Ski wear", ("Ski wear",), ()),
+    ("Children's", ("Children's",), ()),
+    ("Bed linen", ("Bed linen",), ()),
+    ("Pets", ("Duvets, pillows & home",), ("dog",)),
+    ("Duvets & pillows", ("Duvets, pillows & home",), ("duvet", "pillow", "mattress", "blanket", "bed spread", "sleeping bag")),
+    ("Sofas, cushions & throws", ("Duvets, pillows & home", "Laundry items"), ()),
+    ("Something else", ("Something else",), ()),
+]
+
+
+def shop_page_of(category: str, name: str) -> tuple[str, str]:
+    """(slug, title) of the Shop services page an item sits on."""
+    low = name.lower()
+    for title, cats, words in SHOP_PAGES:
+        if category in cats and (not words or any(w in low for w in words)):
+            return slugify(title), title
+    return slugify(category), category
+
+
+def shop_url(s: Service) -> str:
+    return f"/atelier/prices/{shop_page_of(s.product_category, s.name)[0]}/#{s.slug}"
+
+
+def shop_pages(db: Session, collection: str | None = None) -> list[dict]:
+    """The Shop services pages that have items, in card order, each with its items and a picture.
+    With a collection (women, bedding…), only that collection's items: the Clean pages use the same cards and tiles."""
+    from app.site.catalogue import image_url
+    order = [slugify(t) for t, *_ in SHOP_PAGES]
+    photos = category_images(db)
+    pages: dict[str, dict] = {}
+    for s in items(db, active_only=True):
+        if not s.show_online or not s.product_category or (collection and collection not in (s.collections or [])):
+            continue
+        slug, title = shop_page_of(s.product_category, s.name)
+        page = pages.setdefault(slug, {"slug": slug, "name": title, "items": [], "categories": []})
+        page["items"].append(s)
+        if s.product_category not in page["categories"]:
+            page["categories"].append(s.product_category)
+    ordered = sorted(pages.values(), key=lambda p: (order.index(p["slug"]) if p["slug"] in order else len(order), p["name"]))
+    used: set[str] = set()
+    for page in ordered:
+        cats = page["categories"]
+        # A page made of picked items from a broad category shows one of its own pieces, not that category's photo,
+        # and no two cards share a picture.
+        whole = all(not words for t, c, words in SHOP_PAGES if slugify(t) == page["slug"])
+        choices = [photos.get(page["name"], ""), photos.get(cats[0], "") if whole else ""]
+        choices += [image_url(s) for s in page["items"] if s.image]
+        page["image"] = next((c for c in choices if c and c not in used), "")
+        used.add(page["image"])
+        page["thumbs"] = any(s.image for s in page["items"])
+    return ordered
+
+
 def collection_counts(db: Session) -> dict[str, int]:
     out = dict.fromkeys(COLLECTION_PAGES, 0)
     for s in items(db, active_only=True):
@@ -547,16 +669,58 @@ def collection_counts(db: Session) -> dict[str, int]:
     return out
 
 
+# Other names for items, so a search finds them (Stanley, 15 Dec 2026): the 323 item types from the Atelier item
+# spreadsheet (app/site/data/item_synonyms.json). A type with a comparable price-list item adds its names to that
+# item; a type without one (priced after inspection) adds them to "Something else? We'll quote it". WORD_ALIASES are
+# everyday spellings the spreadsheet doesn't cover, added to any item whose name has the key word.
+SYNONYMS_JSON = DATA / "item_synonyms.json"
+WORD_ALIASES = {
+    "puffa": "puffer padded down", "knitwear": "jumper sweater pullover", "t-shirt": "tee tshirt",
+    "trousers": "pants slacks", "duvet": "comforter quilt", "dressing gown": "robe", "gilet": "vest",
+    "sweatshirt": "sweater jumper", "trench": "mac raincoat", "dinner suit": "tuxedo tux", "waistcoat": "vest",
+}
+
+
+def _synonym_words() -> dict[str, str]:
+    global _SYNONYMS
+    if _SYNONYMS is None:
+        by_name: dict[str, list[str]] = {}
+        for t in json.loads(SYNONYMS_JSON.read_text()):
+            by_name.setdefault(t["service"] or QUOTE_IT, []).extend([t["type"], *t["terms"]])
+        _SYNONYMS = {name: " ".join(dict.fromkeys(w.lower() for w in words)) for name, words in by_name.items()}
+    return _SYNONYMS
+
+
+_SYNONYMS: dict[str, str] | None = None
+
+
+def search_text(s: Service) -> str:
+    """Everything a search matches an item on: its name and service, plus its other names (lower case)."""
+    name = s.name.lower()
+    words = [name, (s.service_type or "").lower(), _synonym_words().get(s.name, "")]
+    words += [alias for key, alias in WORD_ALIASES.items() if key in name]
+    return " ".join(w for w in words if w)
+
+
 def search(db: Session, needle: str) -> list[Service]:
-    needle = needle.lower()
-    return [s for s in items(db, active_only=True) if s.show_online and
-            (needle in s.name.lower() or needle in s.product_category.lower() or needle in (s.summary or "").lower())][:30]
+    """Every word of the search must appear in the item's name, category, summary or other names."""
+    words = needle.lower().split()
+    found = []
+    for s in items(db, active_only=True):
+        if not s.show_online:
+            continue
+        text = f"{search_text(s)} {s.product_category.lower()} {(s.summary or '').lower()}"
+        if words and all(w in text for w in words):
+            found.append(s)
+    # Items whose own name matches come first, then those found by another name.
+    found.sort(key=lambda s: not all(w in s.name.lower() for w in words))
+    return found[:30]
 
 
 # Photos: category banners (a setting) and the bundled photo set (app/site/data/images, built by scripts/catalogue_images.py)
 
 IMAGES_DIR = DATA / "images"
-IMAGES_VERSION = "4"
+IMAGES_VERSION = "7"
 
 
 def category_images(db: Session) -> dict[str, str]:
@@ -642,7 +806,8 @@ def load_bundled_images(db: Session) -> dict | None:
                 if new:
                     record["packs"][p.name] = new
         cats = category_images(db)
-        for cat in {s.product_category for s in items(db)}:
+        # Shop services pages that share a category (Pets, Sofas…) can take a photo under their own title.
+        for cat in {s.product_category for s in items(db)} | {t for t, *_ in SHOP_PAGES}:
             if ours("categories", cat, cats.get(cat, "")):
                 new = want["categories"].get(cat, "")
                 if cats.get(cat, "") != new:

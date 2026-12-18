@@ -135,6 +135,18 @@ CURRENT: dict = {}  # last loaded documents, for code that runs outside a reques
 RECHECK_SECONDS = 0 if get_settings().env == "test" else 15
 
 
+def _with_new_fields(key: str, value: dict | None, default) -> dict:
+    """A saved page keeps its wording; fields added to the page since it was saved start from their defaults,
+    so the page shows them and the next save in /admin passes the shape check."""
+    if not value:
+        return default()
+    if key.startswith("page.") and isinstance(value, dict):
+        fresh = default()
+        if set(fresh) - set(value):
+            return {**fresh, **{k: v for k, v in value.items() if k in fresh}}
+    return value
+
+
 def load(db: Session) -> Site:
     now = time.monotonic()
     if _cache["stamp"] is not None and _cache["site"] is not None and now - _cache["checked"] < RECHECK_SECONDS:
@@ -145,7 +157,7 @@ def load(db: Session) -> Site:
         _cache["checked"] = now
         return _cache["site"]
     saved = {r.key: r.value for r in db.scalars(select(SiteContent))}
-    docs = {k: saved.get(k) or spec["default"]() for k, spec in DOCUMENTS.items()}
+    docs = {k: _with_new_fields(k, saved.get(k), spec["default"]) for k, spec in DOCUMENTS.items()}
     copies = dict(db.execute(select(Media.source_url, Media.url).where(Media.source_url.in_(BRAND.values()))).all())
     site = Site(docs, sections_from(docs["menus"]), {k: copies.get(u, u) for k, u in BRAND.items()})
     _cache.update(stamp=stamp, site=site, checked=now)

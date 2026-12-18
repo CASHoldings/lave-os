@@ -135,7 +135,8 @@ def resolve(path: str, db: Session) -> str | None:
         if service and service.replaced_by_id:
             service = db.get(Service, service.replaced_by_id)
         if service and service.product_category and service.active and service.show_online:
-            return f"/atelier/prices/#{service.slug}"
+            from app.services.repository import shop_url
+            return shop_url(service)
         return "/atelier/prices/"
     if m := TAG.match(path):
         tag = m.group(1)

@@ -119,12 +119,22 @@ def create_app() -> FastAPI:
     )
 
     @app.middleware("http")
+    async def own_slot_hold(request: Request, call_next):
+        # A visitor's own held slots don't count against them (app/services/slots.py).
+        from app.services import slots as slot_svc
+        slot_svc.OWN_HOLD.set(request.cookies.get(slot_svc.HOLD_COOKIE))
+        return await call_next(request)
+
+    @app.middleware("http")
     async def cache_times(request: Request, call_next):
         # Tell browsers how long they can keep files without asking again.
         response = await call_next(request)
         if response.status_code in (200, 304) and "cache-control" not in response.headers:
             if rule := cache_rule(request.url.path, bool(request.query_params.get("v"))):
                 response.headers["cache-control"] = rule
+        if request.url.path.startswith("/static/site/fonts/"):
+            # Stripe's card form loads the site font from its own frame (js.stripe.com).
+            response.headers["access-control-allow-origin"] = "https://js.stripe.com"
         return response
 
     @app.middleware("http")

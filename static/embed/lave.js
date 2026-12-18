@@ -95,6 +95,15 @@
   }
 
   .chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .next-visit { border: 1px solid var(--line); background: #fff; padding: 24px 16px; }
+  .next-visit .next-when { font-size: 1.25rem; font-weight: 600; margin: 0; }
+  .next-visit .pill[aria-pressed="true"] { background: var(--ink, #111); color: #fff; }
+  .return-line { font-weight: 600; }
+  .usual-next { list-style: none; padding: 0; margin: 0 auto; width: 100%; max-width: 420px; }
+  .usual-next li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .day-tag { display: inline-block; font-size: 0.65rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .day-note { margin: 0 auto; max-width: 560px; text-align: center; }
+  .day-note .day-tag { color: var(--ink); margin-right: 6px; }
   .chip { border: 1px solid var(--line); background: #fff; padding: 9px 16px; cursor: pointer; font-size: 0.75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
   .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 
@@ -348,7 +357,11 @@
       if (!host) { host = document.createElement("div"); host.slot = "card"; this.appendChild(host); }
       host.innerHTML = "";
       host.style.cssText = "display:block;max-width:560px;margin:0 auto;";
-      const elements = stripe.elements({ clientSecret: client_secret, appearance: {
+      const fontUrl = (w) => new URL(`/static/site/fonts/century-gothic-${w}.woff2`, this.api || location.origin).href;
+      const elements = stripe.elements({ clientSecret: client_secret,
+        fonts: [{ family: "Century Gothic", src: `url(${fontUrl(400)})`, weight: "400" },
+                { family: "Century Gothic", src: `url(${fontUrl(700)})`, weight: "700" }],
+        appearance: {
         theme: "flat", variables: { colorText: "#192033", colorPrimary: "#192033", fontFamily: "Century Gothic, Arial, sans-serif", borderRadius: "0px", colorBackground: "#f9f9f9" },
       } });
       const el = elements.create("payment", { layout: "tabs" });
@@ -368,11 +381,29 @@
     }
   }
 
+  /* Provisional days (Stanley, 15 Dec 2026): a route day runs once it has enough bookings by its cut-off. */
+  const dayTag = (r) => !r ? "" : r.popular ? "Popular" : r.status === "confirmed" ? "Confirmed" : r.status === "provisional" ? "Provisional" : "";
+  const dayNote = (r) => {
+    if (!r) return "";
+    const by = parse(r.confirm_by);
+    const when = `${clockTime(r.confirm_by).replace(":00", "")} on ${DAY_LONG.format(by)}`;
+    const extra = r.surcharge_pence ? `<p class="muted small">A quieter day: ${money(r.surcharge_pence)} extra on the collection charge.</p>` : "";
+    if (r.popular) return `<p class="day-note"><span class="day-tag">Popular</span> Best availability: the van is already busy in your area that day.</p>`;
+    if (r.status === "confirmed") return `<p class="day-note"><span class="day-tag">Confirmed</span> The van is running this day.</p>`;
+    return `<p class="day-note"><span class="day-tag">Provisional</span> This day runs once ${r.min_orders} collections are booked, by ${esc(when)}. If it doesn't run, we'll move you to the next route day at the same time and let you know.</p>${extra}`;
+  };
+
   /* Week grid of slots, shared by booking and Vault returns. */
   class SlotPicker {
     constructor(owner, el, { mode, windowType = "hour", after = null, onPick, allowWindowChoice = true, note = () => "", priced = true,
-                             autoPick = false, preselect = null }) {
-      Object.assign(this, { owner, el, mode, windowType, after, onPick, allowWindowChoice, note, priced, autoPick, preselect });
+                             autoPick = false, preselect = null, postcode = null, lead = false, onRoute = null }) {
+      Object.assign(this, { owner, el, mode, windowType, after, onPick, allowWindowChoice, note, priced, autoPick, preselect, postcode, lead, onRoute });
+      // Zones and route days: only the customer's route days show, as columns, a week at a time.
+      this.routes = !!owner.config.routes_on && mode === "lave_collects";
+      this.span = this.routes ? 7 : 5;
+      // Booking screen, stage 1 (Stanley, 15 Dec 2026): lead with the zone's next collection, 2–3 other route days as
+      // chips, and "More dates" one tap away (the week grid, route days only).
+      this.leading = this.lead && this.routes;
       if (preselect?.window_type) this.windowType = preselect.window_type;
       const base = preselect ? parse(preselect.day) : after ? parse(after) : new Date();
       this.weekStart = new Date(base.getFullYear(), base.getMonth(), base.getDate());
@@ -381,33 +412,109 @@
       this.load();
     }
 
+    /* The address changed: show that zone's times. */
+    reload() {
+      const pc = this.postcode ? this.postcode() || "" : "";
+      if (pc === this.loadedFor) return;
+      if (this.selected) { this.selected = null; this.onPick(null); }
+      this.load();
+    }
+
     async load() {
+      const pc = this.postcode ? this.postcode() || "" : "";
+      this.loadedFor = pc;
+      if (this.routes && this.postcode && !pc) {
+        this.slots = []; this.route = null;
+        this.el.innerHTML = `<p class="notice center">Enter your postcode above to see the days and times we visit your street.</p>`;
+        return;
+      }
       this.el.innerHTML = `<p class="loading">Finding available times…</p>`;
-      const q = new URLSearchParams({ start: isoDay(this.weekStart), days: "5", window: this.windowType, mode: this.mode });
+      const leadView = this.leading && !this.preselect;
+      const q = new URLSearchParams({ start: isoDay(leadView ? new Date() : this.weekStart), days: leadView ? "14" : String(this.span), window: this.windowType, mode: this.mode });
       if (this.after) q.set("after", this.after);
+      if (pc) q.set("postcode", pc);
+      if (this.lead) q.set("leg", "collection");  // days that missed their cut-off aren't offered
       try {
-        this.slots = await this.owner.call("GET", "/api/slots?" + q, null, false);
+        [this.slots, this.route] = await Promise.all([this.owner.call("GET", "/api/slots?" + q, null, false),
+          this.routes && pc ? this.owner.call("GET", "/api/route?postcode=" + encodeURIComponent(pc), null, false).catch(() => null) : null]);
       } catch (e) {
         this.el.innerHTML = `<div class="error">${esc(e.message)}</div>`;
         return;
       }
+      this.onRoute?.(this.route);
       // A time chosen before (kept while signing in), or the earliest one when asked to choose for them.
       const want = this.preselect, pick = !this.selected && (want
         ? this.slots.find((x) => x.available && x.template_id === want.template_id && x.day === want.day)
         : this.autoPick && this.slots.find((x) => x.available));
+      if (want) this.leading = false;  // a time chosen before: show it in the week grid
       this.preselect = null;
       if (pick) { this.selected = pick; this.mobileDay = pick.day; this.render(); this.onPick(pick); return; }
       this.render();
     }
 
+    /* Next collection first: the route day to lead with, its other times, and other days as chips. When the next day
+       is still provisional, lead with the one nearest its 8-booking target (a confirmed day counts as there). */
+    renderLead() {
+      const open = this.slots.filter((x) => x.available);
+      const days = [...new Set(open.map((x) => x.day))];
+      const info = (d) => open.find((x) => x.day === d)?.route_day;
+      const score = (d) => { const r = info(d); return !r ? 0 : r.status === "confirmed" ? r.min_orders : Math.min(r.orders, r.min_orders); };
+      const best = days.slice(0, 4).reduce((a, d) => (a == null || score(d) > score(a) ? d : a), null);
+      if (!this.focusDay || !days.includes(this.focusDay)) this.focusDay = best;
+      const onDay = open.filter((x) => x.day === this.focusDay);
+      const first = onDay[0], sel = this.selected;
+      const isSel = (x) => sel && sel.template_id === x.template_id && sel.day === x.day;
+      const label = (x) => `${DAY_LONG.format(parse(x.day))}, ${range(x.starts_at, x.ends_at)}`;
+      const windowTabs = this.allowWindowChoice ? `
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" data-window="hour" aria-selected="${this.windowType === "hour"}">${ICON.clock} 1 hour</button>
+          <button class="tab" role="tab" data-window="saver" aria-selected="${this.windowType === "saver"}">${ICON.pound} Saver</button>
+        </div>
+        <p class="center muted">${this.windowType === "hour"
+          ? "Perfect if you need us within a one-hour window. On the day, we'll text you when the driver is close."
+          : this.priced ? "A wider three-hour window, £4.95 for collection and return together (included for members). We'll text you when the driver is close."
+            : "A wider three-hour window. We'll text you when the driver is close."}</p>` : "";
+      const routeNote = this.route?.zone ? `<p class="center muted small route-note">We visit ${esc(this.route.name)} on ${esc(this.route.days)}, ${esc(this.route.hours)}.</p>` : "";
+      this.el.innerHTML = `${windowTabs}${routeNote}
+        ${first ? `<div class="next-visit stack center">
+          <p class="eyebrow">${this.focusDay === best ? "Your next collection" : "Collection"}</p>
+          <p class="next-when">${esc(label(sel && sel.day === this.focusDay ? sel : first))}</p>
+          ${dayNote(info(this.focusDay))}
+          ${sel && sel.day === this.focusDay ? `<p class="chosen center"><span class="check">${ICON.check}</span> Chosen</p>`
+            : `<div><button class="btn primary" data-key="${first.template_id}|${first.day}">Book this time</button></div>`}
+          ${onDay.length > 1 ? `<p class="muted small">Other times that day</p><div class="chips">${onDay.map((x) => `<button class="pill" data-key="${x.template_id}|${x.day}" aria-pressed="${isSel(x)}">${range(x.starts_at, x.ends_at)}</button>`).join("")}</div>` : ""}
+          ${days.length > 1 ? `<p class="muted small">Or another route day</p><div class="chips">${days.filter((d) => d !== this.focusDay).slice(0, 3).map((d) => `<button class="pill" data-focus="${d}">${DAY.format(parse(d)).replace(" ", "<br>")}${dayTag(info(d)) ? `<br><span class="day-tag">${dayTag(info(d))}</span>` : ""}</button>`).join("")}</div>` : ""}
+          <div><button class="btn link" data-more>More dates</button></div>
+        </div>` : `<p class="notice center">No ${this.windowType === "hour" ? "one-hour" : "Saver"} times are open in the next two weeks. <button class="btn link" data-more>See more dates</button></p>`}
+        ${this.note(this.windowType) ? `<div class="stack center">${this.note(this.windowType)}</div>` : ""}`;
+      this.el.querySelectorAll("[data-window]").forEach((b) => b.addEventListener("click", () => {
+        this.windowType = b.dataset.window; this.selected = null; this.onPick(null); this.load();
+      }));
+      this.el.querySelectorAll("[data-focus]").forEach((b) => b.addEventListener("click", () => { this.focusDay = b.dataset.focus; this.renderLead(); }));
+      this.el.querySelector("[data-more]")?.addEventListener("click", () => {
+        this.leading = false;
+        const base = parse(this.selected?.day || this.focusDay || isoDay(new Date()));
+        this.weekStart = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+        this.load();
+      });
+      this.el.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => {
+        const [tid, day] = b.dataset.key.split("|");
+        this.selected = this.slots.find((x) => x.template_id === Number(tid) && x.day === day);
+        this.renderLead();
+        this.onPick(this.selected);
+      }));
+    }
+
     render() {
-      const days = [...Array(5)].map((_, i) => addDays(this.weekStart, i));
+      if (this.leading) return this.renderLead();
+      const page = [...Array(this.span)].map((_, i) => addDays(this.weekStart, i));
+      const days = this.routes ? page.filter((d) => this.slots.some((s) => s.day === isoDay(d))) : page;
       const byKey = new Map(this.slots.map((s) => [s.day + "|" + s.starts_at.slice(11, 16), s]));
       const times = [...new Set(this.slots.map((s) => s.starts_at.slice(11, 16) + "|" + s.ends_at.slice(11, 16)))].sort();
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const horizon = addDays(today, this.owner.config.booking_horizon_days);
       const canPrev = this.weekStart > today && (!this.after || this.weekStart > parse(this.after.slice(0, 10)));
-      const canNext = addDays(this.weekStart, 5) <= horizon;
+      const canNext = addDays(this.weekStart, this.span) <= horizon;
       const sel = this.selected;
       const isSel = (s) => sel && sel.template_id === s.template_id && sel.day === s.day;
       // A return is covered by the booking's single charge, so its cells don't repeat a price (the notes explain).
@@ -424,10 +531,11 @@
         </div>
         <p class="center muted">${this.windowType === "hour"
           ? "Perfect if you need us within a one-hour window. On the day, we'll text you when the driver is close."
-          : this.priced ? "A wider three-hour window, free from £45. We'll text you when the driver is close."
+          : this.priced ? "A wider three-hour window, £4.95 for collection and return together (included for members). We'll text you when the driver is close."
             : "A wider three-hour window. We'll text you when the driver is close."}</p>` : "";
 
       const visibleDays = days.filter((d) => d <= horizon);
+      const routeNote = this.route?.zone ? `<p class="center muted small route-note">We visit ${esc(this.route.name)} on ${esc(this.route.days)}, ${esc(this.route.hours)}.</p>` : "";
       if (!this.mobileDay || !visibleDays.some((d) => isoDay(d) === this.mobileDay)) {
         const firstWithSlot = visibleDays.find((d) => this.slots.some((s) => s.day === isoDay(d) && s.available));
         this.mobileDay = isoDay(firstWithSlot || visibleDays[0] || days[0]);
@@ -435,16 +543,16 @@
       const mobileSlots = this.slots.filter((s) => s.day === this.mobileDay);
 
       this.el.innerHTML = `
-        ${windowTabs}
+        ${windowTabs}${routeNote}
         <div class="slot-nav">
           <button class="btn" data-nav="-1" ${canPrev ? "" : "disabled"}>&lt; Previous</button>
-          <span class="mid">${DAY.format(days[0])} – ${DAY.format(days[4])}</span>
+          <span class="mid">${DAY.format(page[0])} – ${DAY.format(page[page.length - 1])}</span>
           <button class="btn" data-nav="1" ${canNext ? "" : "disabled"}>Next &gt;</button>
         </div>
         ${times.length ? `
         <div class="grid-scroll">
           <table class="slots">
-            <thead><tr><th class="time"><span hidden>Time</span></th>${days.map((d) => `<th scope="col">${DAY.format(d)}</th>`).join("")}</tr></thead>
+            <thead><tr><th class="time"><span hidden>Time</span></th>${days.map((d) => { const r = this.slots.find((x) => x.day === isoDay(d))?.route_day; return `<th scope="col">${DAY.format(d)}${dayTag(r) ? `<br><span class="day-tag">${dayTag(r)}</span>` : ""}</th>`; }).join("")}</tr></thead>
             <tbody>${times.map((t) => {
               const [a, b] = t.split("|");
               const rowSlot = this.slots.find((s) => s.starts_at.slice(11, 16) === a);
@@ -462,7 +570,7 @@
         this.windowType = b.dataset.window; this.selected = null; this.onPick(null); this.load();
       }));
       this.el.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => {
-        this.weekStart = addDays(this.weekStart, 5 * Number(b.dataset.nav)); this.mobileDay = null; this.load();
+        this.weekStart = addDays(this.weekStart, this.span * Number(b.dataset.nav)); this.mobileDay = null; this.load();
       }));
       this.el.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => { this.mobileDay = b.dataset.day; this.render(); }));
       this.el.querySelectorAll(".cell[data-key]").forEach((b) => b.addEventListener("click", () => {
@@ -565,7 +673,7 @@
 
   /* Booking before there's an account: the postcode first ("do we collect from you?"), then the address lines.
      Nothing is saved until the person gives their details at the end (app/routers/guest.py). */
-  function guestAddressBlock(owner, el, { postcode = "", onChange }) {
+  function guestAddressBlock(owner, el, { postcode = "", onChange, onPostcode = () => {} }) {
     const a = { label: "Home", postcode, line1: "", line2: "", city: "London", instructions: "" };
     let checked = null, waitDone = "";
     const ready = () => checked?.in_zone && a.line1.trim() ? { ...a, one_line: [a.line1, a.line2, a.city, checked.postcode].filter(Boolean).join(", ") } : null;
@@ -574,7 +682,7 @@
       if (!pc) return;
       try { checked = await owner.call("GET", "/api/area/check?postcode=" + encodeURIComponent(pc), null, false); a.postcode = checked.postcode; }
       catch (e) { checked = { in_zone: false, postcode: pc, message: e.message }; }
-      draw(); onChange(ready());
+      draw(); onChange(ready()); onPostcode(checked.in_zone ? checked.postcode : "");
       if (checked.in_zone) el.querySelector("input[name=line1]")?.focus();
     };
     const draw = () => {
@@ -611,8 +719,13 @@
   }
 
   const SAVED_KEY = "lave-booking-choices";
+  // Reserve, shop, then check out (Stanley, 14 Dec 2026): the chosen times, kept on this device while the server holds
+  // the slot for an hour (/api/hold).
+  const HOLD_KEY = "lave-held-slot";
+  const clockTime = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true }).replace(" ", "");
 
   /* Under the return calendar: one charge covers both legs, so say what (if anything) the return changes. */
+  const DROPOFF_NOTE = "There's no collection or delivery charge on a drop-off.";  // Stanley, 15 Dec 2026
   function returnChargeNote(t, collectedHour, windowType, knowSaver = true) {
     const saver = t.amounts?.saver || 0, hour = t.amounts?.hour || 0;
     if (collectedHour || windowType !== "hour" || hour === saver) return "One charge covers both collection and return, so your return adds nothing.";
@@ -631,15 +744,11 @@
       catch (_) { this.terms = { labels: {}, amounts: { saver: 0, hour: 0 } }; }
       this.ateliers = [];
       const m = this.terms.minimum || {};
-      this.homeShort = m.applies ? m.home_short_pence || 0 : 0;
-      if (this.homeShort) {
-        this.view.innerHTML = `<div class="card stack center"><p class="notice">${esc(this.shortText(this.homeShort, "home"))}</p>
-          <div class="row center"><a class="btn primary" href="/atelier/list/">Add to your list</a></div></div>`;
-        return;
-      }
+      this.homeShort = 0;  // times first now; the minimum is checked at checkout
       this.state = { mode: "lave_collects", addressId: null, guestAddress: null, collection: null, dropoff: null, ready: null,
                      delivery: null, arrangeLater: false, returnPref: this.terms.longer_items?.length ? "together" : "",
                      bag: [], notes: "", pieces: [], you: {} };
+      await this.restoreHold();
       this.renderFlow();
     }
 
@@ -651,14 +760,11 @@
       const m = this.terms.minimum || {}, sending = !!this.getAttribute("items");
       this.homeShort = m.applies && !sending ? m.home_short_pence || 0 : 0;
       const dropShort = m.applies && !sending ? m.dropoff_short_pence || 0 : 0;
-      if (this.homeShort && (!this.ateliers.length || dropShort)) {
-        this.view.innerHTML = `<div class="card stack center"><p class="notice">${esc(this.shortText(this.homeShort, "home"))}</p>
-          <div class="row center"><a class="btn primary" href="/atelier/list/">Add to your list</a></div></div>`;
-        return;
-      }
+      // Home collections: times first, the minimum is checked at checkout. Drop-off keeps its check here.
       const usable = this.client.addresses.filter(inZone);
       const def = usable.find((a) => a.is_default) || usable[0];
-      const wantsDropoff = (this.getAttribute("mode") === "drop_off" || this.homeShort) && this.ateliers.length;
+      const wantsDropoff = (this.getAttribute("mode") === "drop_off" || (this.homeShort && !dropShort)) && this.ateliers.length;
+      this.homeShort = 0;
       this.state = { mode: wantsDropoff ? "atelier" : "lave_collects", addressId: def?.id ?? null, collection: null,
                      dropoff: null, ready: null, delivery: null, arrangeLater: false,
                      returnPref: this.terms.longer_items?.length ? "together" : "", bag: [], notes: "", pieces: [] };
@@ -667,7 +773,8 @@
         const saved = JSON.parse(sessionStorage.getItem(SAVED_KEY) || "null");
         sessionStorage.removeItem(SAVED_KEY);
         if (saved && !wantsDropoff) {
-          Object.assign(this.state, { notes: saved.notes || "", bag: saved.bag || [], returnPref: saved.returnPref || this.state.returnPref });
+          Object.assign(this.state, { notes: saved.notes || "", bag: saved.bag || [], returnPref: saved.returnPref || this.state.returnPref,
+            concierge: saved.concierge ?? null });
           this.preselect = saved.collection;
           if (!this.state.addressId && saved.address?.line1) {
             const a = await this.call("POST", "/api/me/addresses", saved.address).catch(() => null);
@@ -675,6 +782,7 @@
           }
         }
       } catch (_) { /* nothing saved */ }
+      if (!wantsDropoff) await this.restoreHold();
       const wanted = (this.getAttribute("items") || "").split(",").map(Number).filter(Boolean);
       if (wanted.length) {
         try {
@@ -687,10 +795,114 @@
 
     get collected() { return this.state.mode === "atelier" ? !!this.state.dropoff?.day : !!this.state.collection; }
 
+    /* Checkout opens once services reach the minimum (Stanley, 15 Dec 2026: £40 home and drop-off). Wardrobe pieces sent again count
+       on the server. */
+    checkoutShort() {
+      const m = this.terms.minimum || {};
+      // Something to quote: priced at the atelier, and the minimum is charged then if it comes to less.
+      if (!m.applies || this.getAttribute("items") || this.terms.priced_later) return 0;
+      return m.has_list ? m.home_short_pence || 0 : m.home_pence || 0;
+    }
+
+    /* Home collection: choose times and reserve them first; details and card come at checkout. */
+    get reserving() { return this.state.mode !== "atelier" && this.stage !== "checkout"; }
+
+    async restoreHold() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(HOLD_KEY) || "null"); } catch (_) { /* nothing kept */ }
+      if (!saved?.collection) return;
+      let h;
+      try { h = await this.call("GET", "/api/hold", null, false); }
+      catch (_) { localStorage.removeItem(HOLD_KEY); this.holdExpired = true; return; }
+      const c = h.legs.find((l) => l.leg === "collection");
+      if (!c || c.template_id !== saved.collection.template_id || c.day !== saved.collection.day) return;
+      const s = this.state;
+      Object.assign(s, { collection: saved.collection, delivery: saved.delivery || null, returnPref: saved.returnPref || "",
+                         arrangeLater: !!saved.arrangeLater });
+      if (this.guest) s.guestAddress = saved.guestAddress || null;
+      else if (saved.addressId && this.client.addresses.some((a) => a.id === saved.addressId)) s.addressId = saved.addressId;
+      this.hold = h;
+      this.stage = "checkout";
+    }
+
+    async reserve() {
+      const s = this.state, err = this.$("#reserve-error"), btn = this.$("#reserve-btn");
+      const fail = (m) => { err.textContent = m; err.hidden = false; };
+      err.hidden = true;
+      if (this.guest ? !s.guestAddress : !s.addressId) return fail("Enter your postcode and the first line of your address at the top.");
+      if (!s.collection) return fail("Choose a collection time.");
+      if (s.returnPref !== "together" && !s.arrangeLater && !s.delivery) return fail("Choose a return time, or pick “Arrange later”.");
+      btn.disabled = true; btn.textContent = "Reserving…";
+      const withReturn = s.returnPref !== "together" && !s.arrangeLater;
+      try {
+        this.hold = await this.call("POST", "/api/hold", {
+          collection: { template_id: s.collection.template_id, day: s.collection.day },
+          delivery: withReturn ? { template_id: s.delivery.template_id, day: s.delivery.day } : null }, false);
+      } catch (e) {
+        btn.disabled = false; btn.textContent = "Reserve this slot";
+        if (e.status === 409 && this.collectPicker) this.collectPicker.load();
+        return fail(e.message);
+      }
+      localStorage.setItem(HOLD_KEY, JSON.stringify({ collection: s.collection, delivery: withReturn ? s.delivery : null,
+        returnPref: s.returnPref, arrangeLater: s.arrangeLater, guestAddress: s.guestAddress || null, addressId: s.addressId }));
+      this.renderReserved();
+    }
+
+    renderReserved() {
+      const s = this.state, h = this.hold;
+      const addr = this.guest ? s.guestAddress : this.client.addresses.find((a) => a.id === s.addressId);
+      const when = (slot) => `${esc(DAY_LONG.format(parse(slot.day)))}, ${range(slot.starts_at, slot.ends_at)}`;
+      const back = s.returnPref === "together" ? "Together, once everything is ready" : s.arrangeLater ? "Arrange later" : when(s.delivery);
+      this.view.innerHTML = `<div class="card success stack center">
+        <span class="check" style="width:34px;height:34px">${ICON.check}</span>
+        <h2>Slot reserved… what next?</h2>
+        <p>Please meet the <strong>${money(this.terms.minimum?.home_pence || 0)} minimum spend</strong> and check out by <strong>${clockTime(h.expires_at)}</strong> to confirm this slot.</p>
+        <dl class="summary">
+          <dt>Collection</dt><dd>${when(s.collection)}</dd>
+          <dt>Return</dt><dd>${back}</dd>
+          <dt>Address</dt><dd>${esc(addr?.one_line || "")}</dd>
+        </dl>
+        <div class="row center wrap">
+          <a class="btn primary" href="/atelier/prices/">Shop fabric care services</a>
+          <a class="btn" href="/apothecary/">Shop fabric care formulas</a>
+        </div>
+        <div class="row center wrap">
+          <button class="btn link" id="go-checkout">Go to checkout</button>
+          <button class="btn link" id="change-slot">Change time</button>
+        </div>
+        ${this.moreTimeButton()}
+      </div>`;
+      this.bindMoreTime(() => this.renderReserved());
+      this.$("#go-checkout").addEventListener("click", () => { this.stage = "checkout"; this.renderFlow(); });
+      this.$("#change-slot").addEventListener("click", () => this.changeSlot());
+      this.view.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }
+
+    /* "Need more time? +15 minutes" (Stanley, 15 Dec 2026). */
+    moreTimeButton() {
+      return `<div class="center"><button class="btn link small" id="more-time">Need more time? +${this.config.hold_extra_minutes || 15} minutes</button><p class="error small" id="more-time-error" hidden></p></div>`;
+    }
+
+    bindMoreTime(redraw) {
+      this.$("#more-time")?.addEventListener("click", async () => {
+        const err = this.$("#more-time-error");
+        try { this.hold = await this.call("POST", "/api/hold/extend", null, false); redraw(); }
+        catch (e) { err.textContent = e.message; err.hidden = false; }
+      });
+    }
+
+    async changeSlot() {
+      await this.call("DELETE", "/api/hold", null, false).catch(() => null);
+      localStorage.removeItem(HOLD_KEY);
+      Object.assign(this.state, { collection: null, delivery: null, ready: null });
+      this.hold = null; this.stage = "choose";
+      this.renderFlow();
+    }
+
     shortText(short, mode) {
       const m = this.terms.minimum;
       return mode === "home"
-        ? `Add ${money(short)} more to your list to book a home collection: the minimum order is ${money(m.home_pence)}.`
+        ? `Please meet the ${money(m.home_pence)} minimum spend: add ${money(short)} more of fabric care services to your basket to check out.`
         : `Add ${money(short)} more to your list to book a drop-off: the minimum order is ${money(m.dropoff_pence)}.`;
     }
 
@@ -702,38 +914,15 @@
       return `Minimum order ${min}: if your items come to less once our atelier has counted them, we'll charge ${min} for them.`;
     }
 
-    renderFlow() {
+    /* Your details, the card and the summary: at checkout (or straight away for a drop-off). */
+    laterSections(needsCard, later) {
       const s = this.state, t = this.terms;
-      const needsCard = !!this.config.stripe_publishable_key && !this.client.has_card_on_file;
-      const atelier = s.mode === "atelier";
-      this.view.innerHTML = `
-        <div class="card stack">
-          ${this.ateliers.length ? `<div class="tabs" role="tablist" aria-label="How should we receive your items?">
-            <button class="tab" role="tab" data-mode="lave_collects" aria-selected="${!atelier}">LAVE collects</button>
-            <button class="tab" role="tab" data-mode="atelier" aria-selected="${atelier}">Drop off at a LAVE atelier</button>
-          </div>` : ""}
-          <div id="address" ${atelier ? "hidden" : ""}></div>
-          <p class="center muted" ${atelier ? "" : "hidden"}>Leave your items with us at a time that suits you. Choose a location and day, and we'll deliver everything back to you.</p>
-        </div>
-        <section class="stack">
-          <div class="section-head"><p class="eyebrow">${atelier ? "Drop-off" : "Collection"}</p><p>${atelier ? "Choose an atelier and a day." : "Select a convenient time for LAVE to pick up your items."}</p></div>
-          <div id="collect" class="stack"></div>
-        </section>
-        <section class="stack" id="return-section" ${this.collected ? "" : "hidden"}>
-          <div class="section-head"><p class="eyebrow">Return</p><p>When should we bring everything back?</p></div>
-          ${t.longer_items?.length ? `<p class="notice">${esc(t.longer_note)}</p>
-          <div class="chips">
-            <button class="chip" data-pref="together" aria-pressed="${s.returnPref === "together"}">Return together</button>
-            <button class="chip" data-pref="split" aria-pressed="${s.returnPref === "split"}">Split return</button>
-          </div>` : ""}
-          <div id="return-address" ${atelier ? "" : "hidden"}></div>
-          <div class="tabs" role="tablist" id="return-tabs">
-            <button class="tab" role="tab" data-return="lave_collects" aria-selected="${!s.arrangeLater}">LAVE delivers</button>
-            <button class="tab" role="tab" data-return="later" aria-selected="${s.arrangeLater}">Arrange later</button>
-          </div>
-          <div id="deliver" class="stack"></div>
-        </section>
-        <section class="stack" id="you" ${this.collected ? "" : "hidden"}>
+      return `
+        ${t.priced_later ? `<section class="stack" id="describe" ${later ? "" : "hidden"}>
+          <label style="max-width:640px;margin:0 auto;width:100%">Tell us about the pieces we're quoting
+            <textarea id="notes" maxlength="2000" placeholder="What it is, the fabric, any stains or damage, when you need it back…">${esc(s.notes)}</textarea></label>
+        </section>` : ""}
+        <section class="stack" id="you" ${later ? "" : "hidden"}>
           ${this.guest ? `<div class="section-head"><p class="eyebrow">Your details</p><p>So we can confirm your booking and text you when the driver is on the way. No password needed.</p></div>
             <form class="grid" id="you-form" novalidate>
               <label>First name<input name="first_name" required autocomplete="given-name" value="${esc(s.you.first_name || "")}"></label>
@@ -747,29 +936,66 @@
             <input id="phone" type="tel" autocomplete="tel" placeholder="07700 900123" value="${esc(s.phone || "")}" required></label>
             <p class="center muted small">We text you when your driver is on the way.</p>`}
         </section>
-        <section class="stack" id="pay" ${this.collected && needsCard && !this.guest ? "" : "hidden"}>
+        <section class="stack" id="pay" ${later && needsCard && !this.guest ? "" : "hidden"}>
           <div class="section-head"><p class="eyebrow">Payment</p><p>Add a card for your booking. It's kept safely with Stripe and charged as shown in the summary below.</p></div>
           <div id="card-mount"></div>
         </section>
-        <section class="stack" id="details" ${this.collected ? "" : "hidden"}>
-          <details ${s.pieces.length || s.bag.length || s.notes ? "open" : ""} style="max-width:640px;margin:0 auto;width:100%">
-            <summary class="center muted">What are you sending? (optional)</summary>
-            <div class="stack" style="margin-top:12px">
-              <p class="center muted small">It helps us prepare. We count and price everything when it arrives.</p>
-              ${s.pieces.length ? `<div class="pieces" id="pieces"></div>` : ""}
-              <div class="chips">${BAG.map(([k, l]) => `<button class="chip" data-bag="${k}" aria-pressed="${s.bag.includes(k)}">${l}</button>`).join("")}</div>
-              <label>Notes for the atelier
-                <textarea id="notes" maxlength="2000" placeholder="Stains, delicate trims, a date you need something back by…">${esc(s.notes)}</textarea></label>
-            </div>
-          </details>
-        </section>
-        <section class="stack" id="confirm" ${this.collected ? "" : "hidden"}>
+        <section class="stack" id="confirm" ${later ? "" : "hidden"}>
           <dl class="summary" id="summary"></dl>
           <p class="center muted small" style="max-width:640px;margin:0 auto">${esc(t.booking_wording || "")}${this.minimumText() ? " " + esc(this.minimumText()) : ""}</p>
           ${t.start_now_wording ? `<p class="center muted small" style="max-width:640px;margin:0 auto">${esc(t.start_now_wording)} <a href="/policies/cancellation/">Cancellation policy</a></p>` : ""}
           <p class="error" id="book-error" hidden></p>
           <div class="row center"><button class="btn primary" id="book">Confirm booking</button></div>
         </section>`;
+    }
+
+    renderFlow() {
+      const s = this.state, t = this.terms;
+      const needsCard = !!this.config.stripe_publishable_key && !this.client.has_card_on_file;
+      const atelier = s.mode === "atelier";
+      const checkout = !atelier && this.stage === "checkout";
+      const later = this.collected && !this.reserving;
+      this.view.innerHTML = checkout ? `
+        <div class="card stack center" id="held">
+          <p class="eyebrow">Your reserved slot</p>
+          <p>We're keeping your collection until <strong>${clockTime(this.hold.expires_at)}</strong>. Check out before then to confirm it.</p>
+          <div class="row center wrap"><a class="btn link" href="/atelier/prices/">Add services</a><a class="btn link" href="/apothecary/">Add formulas</a><button class="btn link" id="change-slot">Change time</button></div>
+          ${this.moreTimeButton()}
+        </div>` + (this.checkoutShort() ? `<div class="card stack center"><p class="notice">${esc(this.shortText(this.checkoutShort(), "home"))}</p>
+          <div class="row center wrap"><a class="btn primary" href="/atelier/prices/">Shop fabric care services</a></div></div>`
+          : this.laterSections(needsCard, later)) : `
+        ${this.holdExpired ? `<p class="notice center">Your reserved time ran out, so we released it. Please choose a time again.</p>` : ""}
+        <div class="card stack">
+          ${this.ateliers.length ? `<div class="tabs" role="tablist" aria-label="How should we receive your items?">
+            <button class="tab" role="tab" data-mode="lave_collects" aria-selected="${!atelier}">LAVE collects</button>
+            <button class="tab" role="tab" data-mode="atelier" aria-selected="${atelier}">Drop off at a LAVE atelier</button>
+          </div>` : ""}
+          <div id="address" ${atelier ? "hidden" : ""}></div>
+          <p class="center muted" ${atelier ? "" : "hidden"}>Leave your items with us at a time that suits you, and collect them from the same atelier once they're ready. No collection or delivery charge.</p>
+        </div>
+        <section class="stack">
+          <div class="section-head"><p class="eyebrow">${atelier ? "Drop-off" : "Collection"}</p><p>${atelier ? "Choose an atelier and a day." : "Select a convenient time for LAVE to pick up your items."}</p></div>
+          <div id="collect" class="stack"></div>
+        </section>
+        <section class="stack" id="return-section" ${this.collected && !atelier ? "" : "hidden"}>
+          <div class="section-head"><p class="eyebrow">Return</p><p>When should we bring everything back?</p></div>
+          ${t.longer_items?.length ? `<p class="notice">${esc(t.longer_note)}</p>
+          <div class="chips">
+            <button class="chip" data-pref="together" aria-pressed="${s.returnPref === "together"}">Return together</button>
+            <button class="chip" data-pref="split" aria-pressed="${s.returnPref === "split"}">Split return</button>
+          </div>` : ""}
+          <div id="return-address" ${atelier ? "" : "hidden"}></div>
+          <div class="tabs" role="tablist" id="return-tabs">
+            <button class="tab" role="tab" data-return="lave_collects" aria-selected="${!s.arrangeLater}">LAVE delivers</button>
+            <button class="tab" role="tab" data-return="later" aria-selected="${s.arrangeLater}">Arrange later</button>
+          </div>
+          <div id="deliver" class="stack"></div>
+        </section>
+        <section class="stack" id="reserve" ${this.collected && this.reserving ? "" : "hidden"}>
+          <p class="error" id="reserve-error" hidden></p>
+          <div class="row center"><button class="btn primary" id="reserve-btn">Reserve this slot</button></div>
+          <p class="center muted small">We keep it for ${this.config.hold_minutes || 30} minutes while you choose what to send. You pay once, at checkout.</p>
+        </section>` + this.laterSections(needsCard, later);
 
       this.on("[data-mode]", "click", (_, b) => {
         if (s.mode === b.dataset.mode) return;
@@ -794,34 +1020,55 @@
         s.bag = s.bag.includes(k) ? s.bag.filter((x) => x !== k) : [...s.bag, k];
         b.setAttribute("aria-pressed", String(s.bag.includes(k)));
       });
-      this.$("#notes").addEventListener("input", (e) => { s.notes = e.target.value; });
+      this.$("#notes")?.addEventListener("input", (e) => { s.notes = e.target.value; });
       this.$("#phone")?.addEventListener("input", (e) => { s.phone = e.target.value; });
       this.$$("#you-form input").forEach((i) => i.addEventListener("input", () => { s.you[i.name] = i.value; }));
       if (s.pieces.length) this.drawPieces();
-      this.$("#book").addEventListener("click", () => this.submit());
+      this.$("#book")?.addEventListener("click", () => this.submit());
+      this.$("#reserve-btn")?.addEventListener("click", () => this.reserve());
+      this.$("#change-slot")?.addEventListener("click", () => this.changeSlot());
+      if (checkout) this.bindMoreTime(() => this.renderFlow());
+      if (checkout) { this.ensureCard(); this.drawSummary(); return; }
 
-      const onAddress = (id) => { s.addressId = id; this.drawSummary(); };
+      const onAddress = (id) => { s.addressId = id; this.drawSummary(); this.collectPicker?.reload(); };
       if (atelier) {
         addressBlock(this, this.$("#return-address"), { selectedId: s.addressId, purpose: "deliver", onChange: onAddress });
         this.drawDropoff();
       } else {
         if (this.guest) {
           guestAddressBlock(this, this.$("#address"), { postcode: this.getAttribute("postcode") || "",
-            onChange: (a) => { s.guestAddress = a; this.drawSummary(); } });
+            onChange: (a) => { s.guestAddress = a; this.drawSummary(); },
+            onPostcode: (pc) => { this.guestPostcode = pc; this.collectPicker?.reload(); } });
         } else {
           addressBlock(this, this.$("#address"), { selectedId: s.addressId, onChange: onAddress });
         }
-        if (this.homeShort) {
-          this.$("#collect").innerHTML = `<p class="notice center">${esc(this.shortText(this.homeShort, "home"))} Or drop off at a LAVE atelier.</p>
-            <div class="row center"><a class="btn" href="/atelier/list/">Add to your list</a></div>`;
-          return;
-        }
         this.collectPicker = new SlotPicker(this, this.$("#collect"), {
-          mode: "lave_collects", preselect: this.preselect, onPick: (slot) => { s.collection = slot; this.collectionChanged(); },
+          mode: "lave_collects", preselect: this.preselect, postcode: () => this.homePostcode(), lead: true,
+          windowType: this.config.routes_on ? "saver" : "hour",  // stage 1: Saver first, one-hour as the upgrade
+          onPick: (slot) => { s.collection = slot; this.collectionChanged(); },
+          onRoute: (r) => this.drawConcierge(r?.building || null),
         });
         this.preselect = null;
       }
       if (this.collected) { this.drawDelivery(); this.drawSummary(); }
+    }
+
+    /* Partner buildings: residents can leave their bag with the concierge, and have it returned there. */
+    drawConcierge(building) {
+      const s = this.state;
+      let el = this.$("#concierge");
+      if (!building) { el?.remove(); s.concierge = false; return; }
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "concierge";
+        el.className = "stack";
+        this.$("#collect").after(el);
+        if (s.concierge === undefined || s.concierge === null) s.concierge = true;
+      }
+      el.innerHTML = `<label style="flex-direction:row;display:flex;gap:10px;align-items:center;justify-content:center;text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="concierge-on" ${s.concierge ? "checked" : ""} style="width:auto">
+        Leave at concierge: we collect your bag from ${building.concierge ? esc(building.concierge) + " at " : ""}the ${esc(building.name)} concierge desk, and return it there</label>
+        <p class="center muted small">LAVE visits ${esc(building.name)} on fixed days. Book by ${building.cutoff_hours} hours before a visit.</p>`;
+      el.querySelector("#concierge-on").addEventListener("change", (e) => { s.concierge = e.target.checked; });
     }
 
     /* Atelier drop-off: a location card, then a day it's open, then how many bags. */
@@ -848,12 +1095,19 @@
       el.querySelector("#bags")?.addEventListener("change", (e) => { s.dropoff.bags = Number(e.target.value); this.drawSummary(); });
     }
 
+    /* The postcode of the home address being booked, for its zone's route days and hours. */
+    homePostcode() {
+      if (this.guest) return this.state.guestAddress?.postcode || this.guestPostcode || "";
+      return this.client.addresses.find((a) => a.id === this.state.addressId && inZone(a))?.postcode || "";
+    }
+
     async collectionChanged() {
       const s = this.state;
       s.delivery = null; s.ready = null;
+      this.showReturnLine();
       this.showLater();
       if (!this.collected) return;
-      const q = s.mode === "atelier" ? `atelier_id=${s.dropoff.atelier_id}&day=${s.dropoff.day}` : `collection_end=${encodeURIComponent(s.collection.ends_at)}`;
+      const q = s.mode === "atelier" ? `atelier_id=${s.dropoff.atelier_id}&day=${s.dropoff.day}` : `collection_end=${encodeURIComponent(s.collection.ends_at)}&postcode=${encodeURIComponent(this.homePostcode())}`;
       try { s.ready = await this.call("GET", (this.guest ? "/api/guest/earliest-return?" : "/api/me/earliest-return?") + q, null, !this.guest); }
       catch (_) { s.ready = null; }
       this.drawDelivery(); this.ensureCard(); this.drawSummary();
@@ -861,8 +1115,11 @@
 
     showLater() {
       const on = this.collected, needsCard = !!this.config.stripe_publishable_key && !this.client.has_card_on_file;
-      ["#return-section", "#you", "#details", "#confirm"].forEach((id) => { this.$(id).hidden = !on; });
-      this.$("#pay").hidden = !(on && needsCard && !this.guest);
+      const later = on && !this.reserving;
+      if (this.$("#return-section")) this.$("#return-section").hidden = !on;
+      ["#you", "#confirm"].forEach((id) => { if (this.$(id)) this.$(id).hidden = !later; });
+      if (this.$("#reserve")) this.$("#reserve").hidden = !(on && this.reserving);
+      if (this.$("#pay")) this.$("#pay").hidden = !(later && needsCard && !this.guest);
     }
 
     drawPieces() {
@@ -891,18 +1148,29 @@
       const note = (windowType) => [
         s.ready ? `<p class="muted">${esc(s.ready.text)}</p>` : "",
         s.returnPref === "split" ? `<p class="muted small">Your 48-hour items come back in this slot. We'll confirm a date for the rest after we've inspected them.</p>` : "",
-        !t.level && windowType === "saver" && t.to_free_pence > 0 && !collectedHour ? `<p class="small">Add ${money(t.to_free_pence)} more for free Saver collection and delivery.</p>` : "",
-        `<p class="muted small">${esc(returnChargeNote(t, collectedHour, windowType))}</p>`,
+        `<p class="muted small">${esc(s.mode === "atelier" ? DROPOFF_NOTE : returnChargeNote(t, collectedHour, windowType))}</p>`,
       ].join("");
       new SlotPicker(this, el, {
         mode: "lave_collects", after: s.ready?.earliest_return || null, note, priced: false, autoPick: true,
+        postcode: s.mode === "lave_collects" ? () => this.homePostcode() : null,
         windowType: s.mode === "lave_collects" ? s.collection.window_type : "saver",
-        onPick: (slot) => { s.delivery = slot; this.drawSummary(); },
+        onPick: (slot) => { s.delivery = slot; this.showReturnLine(); this.drawSummary(); },
       });
     }
 
+    /* The return, shown beside the collection (stage 1: the customer sees both days on one screen). */
+    showReturnLine() {
+      const s = this.state, collect = this.$("#collect");
+      if (!collect || s.mode !== "lave_collects") return;
+      let line = this.$("#return-line");
+      if (!line) { line = document.createElement("p"); line.id = "return-line"; line.className = "center return-line"; collect.after(line); }
+      const d = s.delivery;
+      line.hidden = !d;
+      line.textContent = d ? `Back ${DAY_LONG.format(parse(d.day))}, ${range(d.starts_at, d.ends_at)}` : "";
+    }
+
     async ensureCard() {
-      if (this.card || this.$("#pay").hidden) return;
+      if (this.card || !this.$("#pay") || this.$("#pay").hidden) return;
       try {
         this.card = await this.mountCard(this.$("#card-mount"));
       } catch (e) {
@@ -912,13 +1180,14 @@
 
     chargePence() {
       const s = this.state, t = this.terms;
+      if (s.mode === "atelier") return 0;  // drop-offs carry no collection or delivery charge (Stanley, 15 Dec 2026)
       const oneHour = (s.mode === "lave_collects" && s.collection?.window_type === "hour") || s.delivery?.window_type === "hour";
       return t.amounts?.[oneHour ? "hour" : "saver"] || 0;
     }
 
     chargeText() {
       const fee = this.chargePence();
-      return fee ? money(fee) : this.terms.level ? "Included with your membership" : "Free";
+      return fee ? `${money(fee)}, one charge for both collection and return` : this.state.mode === "atelier" ? "No charge for a drop-off" : this.terms.level ? "Included with your membership" : "Free";
     }
 
     /* Paid at booking, in one payment: fixed-price items and the collection & delivery charge, less any LAVE account
@@ -940,7 +1209,9 @@
       el.innerHTML = s.mode === "atelier"
         ? `<dt>Drop-off</dt><dd>${esc(loc.name)}<br><span class="muted small">${esc(DATE_HOURS(date))} · ${s.dropoff.bags} bag${s.dropoff.bags > 1 ? "s" : ""}</span></dd>`
         : `<dt>Collection</dt><dd>${esc(DAY_LONG.format(parse(s.collection.day)))}, ${range(s.collection.starts_at, s.collection.ends_at)}<br><span class="muted small">${esc(addr?.one_line || "Choose an address above")}</span></dd>`;
-      el.innerHTML += `
+      el.innerHTML += s.mode === "atelier" ? `
+        <dt>Return</dt><dd>Collect from ${esc(loc.name)} once it's ready<br><span class="muted small">We'll let you know when</span></dd>` : "";
+      el.innerHTML += s.mode === "atelier" ? "" : `
         <dt>Return</dt><dd>${together ? "Together, once everything is ready" : s.arrangeLater ? "Arrange later" : s.delivery ? `${esc(DAY_LONG.format(parse(s.delivery.day)))}, ${range(s.delivery.starts_at, s.delivery.ends_at)}<br><span class="muted small">${esc(s.mode === "atelier" ? (addr?.one_line || "Choose an address above") : "Delivered to the same address")}</span>` : `<span class="muted">Choose a time above</span>`}</dd>
         ${t.items_fixed_pence || t.priced_later ? `<dt>Your items</dt><dd>${money(t.items_fixed_pence || 0)}${t.priced_later ? `<br><span class="muted small">plus ${t.priced_later} priced after inspection</span>` : ""}</dd>` : ""}
         <dt>Collection and delivery</dt><dd>${esc(this.chargeText())}${!t.items_fixed_pence && this.chargePence() ? `<br><span class="muted small">Paid with your items, after we count them</span>` : ""}</dd>
@@ -971,7 +1242,7 @@
         if (e.status === 409) {
           // Already a customer: keep their choices on this device for when they come back from the emailed link.
           sessionStorage.setItem(SAVED_KEY, JSON.stringify({ collection: s.collection && { template_id: s.collection.template_id, day: s.collection.day,
-            window_type: s.collection.window_type }, notes: s.notes, bag: s.bag, returnPref: s.returnPref, address }));
+            window_type: s.collection.window_type }, notes: s.notes, bag: s.bag, returnPref: s.returnPref, concierge: s.concierge, address }));
         }
         return fail(e.message);
       }
@@ -995,7 +1266,7 @@
       err.hidden = true;
       const fail = (m) => { err.textContent = m; err.hidden = false; };
       const together = s.returnPref === "together";
-      const withReturn = !together && !s.arrangeLater;
+      const withReturn = !together && !s.arrangeLater && s.mode !== "atelier";  // drop-offs are collected from the atelier
       if (s.mode === "lave_collects" && !s.addressId) return fail("Add the address where we should collect your items.");
       if (!this.client.phone && !(s.phone || "").trim()) return fail("Add your mobile number, so your driver can text you when they're on the way.");
       if (s.mode === "atelier" && !s.dropoff?.day) return fail("Choose an atelier and a day to drop off.");
@@ -1011,6 +1282,7 @@
           delivery: withReturn ? { template_id: s.delivery.template_id, day: s.delivery.day } : null,
           address_id: s.addressId, return_preference: s.returnPref, requested_services: s.bag, notes: s.notes,
           wardrobe_item_ids: s.pieces.map((p) => p.id), phone: this.client.phone ? "" : (s.phone || ""),
+          leave_at_concierge: s.mode === "lave_collects" && !!s.concierge,
         });
         let done = order;
         if (order.payment?.status === "requires_action") {
@@ -1023,6 +1295,7 @@
         }
         this.card?.unmount();
         this.card = null;
+        localStorage.removeItem(HOLD_KEY);
         this.renderDone(done);
       } catch (e) {
         btn.disabled = false;
@@ -1044,8 +1317,8 @@
           ${coll.atelier ? `<dt>Drop-off</dt><dd>${esc(coll.atelier.name)}<br><span class="muted small">${esc(when(coll))}</span></dd>
             <dt>Bag labels</dt><dd>${coll.bag_codes.map(esc).join(", ")}</dd>`
             : `<dt>Collection</dt><dd>${esc(when(coll))}</dd>`}
-          <dt>Return</dt><dd>${del ? esc(when(del)) : order.return_preference === "together" ? "Together, once everything is ready" : "To arrange from your account"}</dd>
-          <dt>Collection and delivery</dt><dd>${order.fees_pence ? money(order.fees_pence) : this.terms.level ? "Included with your membership" : "Free"}</dd>
+          <dt>Return</dt><dd>${coll.atelier ? `Collect from ${esc(coll.atelier.name)} once it's ready` : del ? esc(when(del)) : order.return_preference === "together" ? "Together, once everything is ready" : "To arrange from your account"}</dd>
+          <dt>Collection and delivery</dt><dd>${order.fees_pence ? `${money(order.fees_pence)} <span class="muted small">covers collection and return</span>` : coll.atelier ? "No charge for a drop-off" : this.terms.level ? "Included with your membership" : "Free"}</dd>
           ${order.paid_pence ? `<dt>Paid now</dt><dd>${money(order.paid_pence)}</dd>` : ""}
           ${order.credit_used_pence ? `<dt>Account credit used</dt><dd>${money(order.credit_used_pence)}</dd>` : ""}
         </dl>
@@ -1135,7 +1408,7 @@
           <tfoot>
             ${o.minimum_top_up_pence ? `<tr><td colspan="4">Minimum order ${money(o.minimum_pence)} <span class="muted small">your items came to less</span></td><td class="num">${money(o.minimum_top_up_pence)}</td></tr>` : ""}
             ${o.missed_visits_pence ? `<tr><td colspan="4">Missed visit <span class="muted small">see our terms, section 10</span></td><td class="num">${money(o.missed_visits_pence)}</td></tr>` : ""}
-            ${o.fees_pence ? `<tr><td colspan="4">Collection and delivery</td><td class="num">${money(o.fees_pence)}</td></tr>` : ""}
+            ${o.fees_pence ? `<tr><td colspan="4">Collection and delivery <span class="muted small">collection and return, one charge</span></td><td class="num">${money(o.fees_pence)}</td></tr>` : ""}
             ${o.discount_pence ? `<tr><td colspan="4">Discount</td><td class="num">−${money(o.discount_pence)}</td></tr>` : ""}
             <tr><td colspan="4"><strong>Total</strong> <span class="muted small">${o.payment_status === "paid" ? "Settled" : o.payment_status === "waived" ? "No charge" : "Settled once our atelier has checked everything"}</span></td><td class="num"><strong>${money(o.total_pence)}</strong></td></tr>
             ${o.paid_pence ? `<tr><td colspan="4">Paid by card</td><td class="num">${money(o.paid_pence)}</td></tr>` : ""}
@@ -1157,6 +1430,7 @@
 
     canBookReturn(o) {
       const open = (b) => b.status === "scheduled" || b.status === "en_route";
+      if (o.bookings.some((b) => b.kind === "collection" && b.atelier)) return false;  // drop-offs are collected from the atelier
       return !["delivered", "cancelled", "out_for_delivery"].includes(o.status)
         && !o.bookings.some((b) => b.kind === "delivery" && open(b)) && o.bookings.some((b) => b.kind === "collection" && b.status !== "cancelled");
     }
@@ -1168,15 +1442,17 @@
       this.$("#book-return").hidden = true;
       await this.loadTerms();
       const first = o.bookings.find((b) => b.kind === "collection" && b.status !== "cancelled");
-      const q = first.atelier ? `atelier_id=${first.atelier.id}&day=${first.starts_at.slice(0, 10)}` : `collection_end=${encodeURIComponent(first.ends_at)}`;
-      const ready = await this.call("GET", "/api/me/earliest-return?" + q).catch(() => null);
       let addressId = (this.client.addresses.filter(inZone).find((a) => a.is_default) || this.client.addresses.filter(inZone)[0])?.id ?? null, slot = null;
+      const postcode = () => this.client.addresses.find((a) => a.id === addressId)?.postcode || "";
+      const q = first.atelier ? `atelier_id=${first.atelier.id}&day=${first.starts_at.slice(0, 10)}` : `collection_end=${encodeURIComponent(first.ends_at)}&postcode=${encodeURIComponent(postcode())}`;
+      const ready = await this.call("GET", "/api/me/earliest-return?" + q).catch(() => null);
       box.innerHTML = `<div id="r-address"></div><div id="r-slots" class="stack"></div><p class="error" hidden></p>
         <div class="row center"><button class="btn primary" id="r-book" disabled>Book return</button></div>`;
-      addressBlock(this, box.querySelector("#r-address"), { selectedId: addressId, purpose: "deliver", onChange: (id) => { addressId = id; } });
-      new SlotPicker(this, box.querySelector("#r-slots"), { mode: "lave_collects", after: ready?.earliest_return || null, priced: false,
+      let picker = null;
+      addressBlock(this, box.querySelector("#r-address"), { selectedId: addressId, purpose: "deliver", onChange: (id) => { addressId = id; picker?.reload(); } });
+      picker = new SlotPicker(this, box.querySelector("#r-slots"), { mode: "lave_collects", after: ready?.earliest_return || null, priced: false, postcode,
         note: (windowType) => (ready ? `<p class="muted">${esc(ready.text)}</p>` : "")
-          + `<p class="muted small">${esc(returnChargeNote(this.terms, first.window_type === "hour" && !first.atelier, windowType, false))}</p>`,
+          + `<p class="muted small">${esc(first.atelier ? DROPOFF_NOTE : returnChargeNote(this.terms, first.window_type === "hour" && !first.atelier, windowType, false))}</p>`,
         onPick: (s) => { slot = s; box.querySelector("#r-book").disabled = !s; } });
       box.querySelector("#r-book").addEventListener("click", async () => {
         const err = box.querySelector(".error");
@@ -1189,15 +1465,55 @@
       });
     }
 
+    /* Members: their usual collection (every week, or every other week on Essence), and "bag ready? / skip". */
+    async drawUsual(el) {
+      const st = await this.call("GET", "/api/me/standing").catch(() => null);
+      if (!st?.every_weeks) { el.innerHTML = ""; return; }
+      const u = st.usual, often = st.every_weeks === 1 ? "every week" : "every other week";
+      const WD = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const t = (hhmm) => hour(`2000-01-01T${hhmm}:00`);
+      if (!u) {
+        el.innerHTML = `<div class="card stack center usual"><p class="eyebrow">Your usual collection</p>
+          <p>As a member, choose a regular time and we'll collect ${often}, on your area's route day. We check the day before: skip any week you don't need us.</p>
+          <div id="usual-address"></div><div id="usual-picker" class="stack"></div><p class="error" hidden></p>
+          <div class="row center"><button class="btn primary" id="usual-save" disabled>Collect ${often} at this time</button></div></div>`;
+        let addressId = (this.client.addresses.filter(inZone).find((a) => a.is_default) || this.client.addresses.filter(inZone)[0])?.id ?? null, chosen = null, picker = null;
+        const postcode = () => this.client.addresses.find((a) => a.id === addressId)?.postcode || "";
+        addressBlock(this, el.querySelector("#usual-address"), { selectedId: addressId, onChange: (id) => { addressId = id; picker?.reload(); } });
+        picker = new SlotPicker(this, el.querySelector("#usual-picker"), { mode: "lave_collects", windowType: "saver", priced: false, postcode,
+          onPick: (x) => { chosen = x; el.querySelector("#usual-save").disabled = !x; } });
+        el.querySelector("#usual-save").addEventListener("click", async () => {
+          const err = el.querySelector(".error"); err.hidden = true;
+          try { await this.call("PUT", "/api/me/standing", { template_id: chosen.template_id, day: chosen.day, address_id: addressId }); this.show(); }
+          catch (e) { err.textContent = e.message; err.hidden = false; }
+        });
+        return;
+      }
+      el.innerHTML = `<div class="card stack center usual"><p class="eyebrow">Your usual collection</p>
+        <p class="next-when">${WD[u.weekday]}s, ${t(u.start)} – ${t(u.end)}, ${often}</p>
+        <p class="muted small">We ask the day before. If you don't reply, we come as planned.</p>
+        <ul class="usual-next">${u.next.map((n) => `<li><span>${esc(DAY_LONG.format(parse(n.day)))}</span>
+          <span>${n.status === "cancelled" ? (n.reply === "skip" ? "Skipped" : "Cancelled")
+            : new Date() > new Date(n.answer_by) ? "Coming as planned"
+            : `${n.reply === "yes" ? "Bag ready ✓ " : ""}<button class="btn link small" data-usual="${n.booking_id}" data-reply="skip">Skip</button>`}</span></li>`).join("")}</ul>
+        <div class="row center"><button class="btn link small" id="usual-stop">Stop my usual collection</button></div><p class="error" hidden></p></div>`;
+      el.querySelectorAll("[data-usual]").forEach((b) => b.addEventListener("click", async () => {
+        try { await this.call("POST", `/api/me/bookings/${b.dataset.usual}/answer`, { reply: b.dataset.reply }); this.show(); }
+        catch (e) { const err = el.querySelector(".error"); err.textContent = e.message; err.hidden = false; }
+      }));
+      el.querySelector("#usual-stop").addEventListener("click", async () => { await this.call("DELETE", "/api/me/standing"); this.show(); });
+    }
+
     async tab_bookings(panel) {
       const list = await this.call("GET", "/api/me/bookings");
       if (!list.length) {
-        panel.innerHTML = `<div class="notice center">No upcoming collections or deliveries.</div>`;
+        panel.innerHTML = `<div id="usual"></div><div class="notice center">No upcoming collections or deliveries.</div>`;
+        this.drawUsual(panel.querySelector("#usual"));
         return;
       }
-      panel.innerHTML = `<div class="orders">${list.map((b) => `
+      panel.innerHTML = `<div id="usual"></div><div class="orders">${list.map((b) => `
         <div class="order-row" style="cursor:default">
-          <span><strong>${b.atelier ? "Drop-off" : b.kind === "collection" ? "Collection" : "Return"}</strong><br><span class="muted small">${esc(b.order_ref || b.ref)}</span></span>
+          <span><strong>${b.atelier ? "Drop-off" : b.kind === "collection" ? (b.usual ? "Usual collection" : "Collection") : "Return"}</strong><br><span class="muted small">${esc(b.order_ref || b.ref)}</span></span>
           <span class="hide-sm">${esc(when(b))}</span>
           <span class="hide-sm muted small">${b.atelier ? esc(b.atelier.name) + (b.bag_codes?.length ? "<br>Bags: " + b.bag_codes.map(esc).join(", ") : "") : b.address ? esc(b.address.one_line) : "At the atelier"}</span>
           <span class="row" data-cancel-wrap="${b.id}">${b.status === "scheduled" ? `${b.movable ? `<button class="btn ghost" data-move="${b.id}">Change time</button>` : ""}<button class="btn ghost" data-cancel="${b.id}">Cancel</button>`
@@ -1205,6 +1521,7 @@
             : `<span class="status">${esc(b.status.replace("_", " "))}</span>`}</span>
         </div>
         <div class="stack" data-move-panel="${b.id}" hidden></div>`).join("")}</div><p class="error" id="cancel-error" hidden></p>`;
+      this.drawUsual(panel.querySelector("#usual"));
       this.on("[data-move]", "click", (_, btn) => {
         const b = list.find((x) => String(x.id) === btn.dataset.move);
         const box = this.$(`[data-move-panel="${b.id}"]`);
@@ -1216,6 +1533,7 @@
         let chosen = null;
         const yes = box.querySelector("[data-move-yes]"), err = box.querySelector(".error");
         new SlotPicker(this, box.querySelector("[data-picker]"), { mode: "lave_collects", windowType: b.window_type, after: b.move_after,
+          postcode: () => b.address?.postcode || "",
           allowWindowChoice: false, priced: false, onPick: (slot) => { chosen = slot; yes.disabled = !slot; } });
         box.querySelector("[data-move-no]").addEventListener("click", () => this.show());
         yes.addEventListener("click", async () => {
@@ -1330,8 +1648,10 @@
         const box = this.$("#retrieve");
         if (picked.size && box.hidden) {
           box.hidden = false;
-          addressBlock(this, this.$("#v-address"), { selectedId: addressId, purpose: "deliver", onChange: (id2) => { addressId = id2; } });
-          new SlotPicker(this, this.$("#v-slots"), { mode: "lave_collects", onPick: (s) => { slot = s; this.$("#v-book").disabled = !s; } });
+          let picker = null;
+          addressBlock(this, this.$("#v-address"), { selectedId: addressId, purpose: "deliver", onChange: (id2) => { addressId = id2; picker?.reload(); } });
+          picker = new SlotPicker(this, this.$("#v-slots"), { mode: "lave_collects", postcode: () => this.client.addresses.find((a) => a.id === addressId)?.postcode || "",
+            onPick: (s) => { slot = s; this.$("#v-book").disabled = !s; } });
         }
         if (!picked.size) box.hidden = true;
       });

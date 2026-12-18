@@ -6,8 +6,11 @@ from the admin, usually for a business client: it keeps a fixed copy of the line
 a wrong one is voided and a new one issued.
 """
 from datetime import timedelta
+from functools import cache
+from pathlib import Path
 
 from fpdf import FPDF
+from fontTools.ttLib import TTFont
 from fpdf.enums import XPos, YPos
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -19,6 +22,11 @@ from app.services.clock import local_now
 from app.site.content import COMPANY, SLOGAN, TAGLINE
 
 INK, SOFT, LINE = (25, 32, 51), (91, 96, 112), (230, 230, 230)
+# The website's typeface and logo, so receipts and invoices look like the rest of LAVE.
+ROOT = Path(__file__).resolve().parents[2]
+FONT = "Century Gothic"
+FONT_FILES = {"": ROOT / "app/fonts/century-gothic-400.ttf", "B": ROOT / "app/fonts/century-gothic-700.ttf"}
+LOGO = ROOT / "static/site/brand/lave-wordmark-navy.svg"
 TERMS = {0: "Due on receipt", 7: "7 days", 14: "14 days", 30: "30 days"}
 
 
@@ -57,7 +65,7 @@ def order_lines(order: Order) -> tuple[list[dict], int, bool]:
                           "amount_pence": 0 if quote else item["unit_pence"] * item.get("qty", 1), "quote": quote})
     if order.missed_visits_pence:
         lines.append({"what": "Missed visit", "detail": "See our terms, section 10", "amount_pence": order.missed_visits_pence})
-    lines.append({"what": "Collection and delivery", "detail": "" if order.fees_pence else delivery.charge_text(order),
+    lines.append({"what": "Collection and delivery", "detail": "One charge for both collection and return" if order.fees_pence else delivery.charge_text(order),
                   "amount_pence": order.fees_pence})
     if order.discount_pence:
         lines.append({"what": "Discount", "detail": "", "amount_pence": -order.discount_pence})
@@ -87,11 +95,20 @@ def receipt_available(order: Order) -> bool:
 # The page
 
 def _text(s) -> str:
-    """The PDF's built-in Helvetica covers Latin-1 (£, é); swap the few other characters we use."""
+    """Century Gothic has £, é, curly quotes and dashes; anything both weights lack is swapped or shown as "?"."""
     s = str(s or "")
-    for a, b in (("−", "-"), ("–", "-"), ("—", "-"), ("’", "'"), ("‘", "'"), ("“", '"'), ("”", '"'), ("…", "...")):
-        s = s.replace(a, b)
-    return s.encode("latin-1", "replace").decode("latin-1")
+    known = _glyphs()
+    for a, b in (("−", "-"), ("€", "EUR "), ("✓", "Yes")):
+        if ord(a) not in known:
+            s = s.replace(a, b)
+    return "".join(c if ord(c) in known or c in "\n\t" else "?" for c in s)
+
+
+@cache
+def _glyphs() -> frozenset[int]:
+    """Characters in both the regular and bold font (bold is the smaller set)."""
+    regular, bold = (set(TTFont(p).getBestCmap()) for p in FONT_FILES.values())
+    return frozenset(regular & bold)
 
 
 class _Page(FPDF):
@@ -100,7 +117,7 @@ class _Page(FPDF):
         self.set_draw_color(*LINE)
         self.line(18, self.get_y(), 192, self.get_y())
         self.ln(3)
-        self.set_font("Helvetica", "", 7.5)
+        self.set_font(FONT, "", 7.5)
         self.set_text_color(*SOFT)
         for part in COMPANY.split(" Registered office"):  # name and number, then the registered office
             self.cell(0, 3.8, _text(part if part.startswith("LAVE") else "Registered office" + part), align="C",
@@ -114,13 +131,14 @@ def _start(title: str) -> _Page:
     pdf.set_title(_text(title))
     pdf.set_author("LAVE LTD")
     pdf.set_creator("LAVE OS")
+    for style, path in FONT_FILES.items():
+        pdf.add_font(FONT, style, str(path))
     pdf.add_page()
     pdf.set_text_color(*INK)
-    pdf.set_font("Helvetica", "B", 22)
-    pdf.set_char_spacing(6)
-    pdf.cell(80, 10, "LAVE", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-    pdf.set_char_spacing(0)
-    pdf.set_font("Helvetica", "", 8.5)
+    top = pdf.get_y()
+    pdf.image(str(LOGO), x=18, y=top, w=40)  # the wordmark, 40 x 11 mm
+    pdf.set_y(top + 13)
+    pdf.set_font(FONT, "", 8.5)
     pdf.set_text_color(*SOFT)
     pdf.cell(80, 5, _text(f"{SLOGAN}. {TAGLINE}."), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     return pdf
@@ -129,17 +147,17 @@ def _start(title: str) -> _Page:
 def _heading(pdf: _Page, title: str, facts: list[tuple[str, str]]) -> None:
     """The document's name and its key facts, top right."""
     pdf.set_xy(110, 18)
-    pdf.set_font("Helvetica", "B", 15)
+    pdf.set_font(FONT, "B", 15)
     pdf.set_text_color(*INK)
     pdf.set_char_spacing(2)
     pdf.cell(82, 9, _text(title.upper()), align="R", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
     pdf.set_char_spacing(0)
     for k, v in facts:
         pdf.set_x(110)
-        pdf.set_font("Helvetica", "", 8.5)
+        pdf.set_font(FONT, "", 8.5)
         pdf.set_text_color(*SOFT)
         pdf.cell(38, 5, _text(k), align="R")
-        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_font(FONT, "B", 8.5)
         pdf.set_text_color(*INK)
         pdf.cell(44, 5, _text(v), align="R", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
@@ -151,14 +169,14 @@ def _parties(pdf: _Page, to_label: str, to_lines: list[str]) -> None:
     top = max(pdf.get_y(), 52) + 6
     for x, label, rows in ((18, "From", ours), (110, to_label, [r for r in to_lines if r])):
         pdf.set_xy(x, top)
-        pdf.set_font("Helvetica", "B", 7.5)
+        pdf.set_font(FONT, "B", 7.5)
         pdf.set_text_color(*SOFT)
         pdf.set_char_spacing(1.5)
         pdf.cell(80, 5, _text(label.upper()), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         pdf.set_char_spacing(0)
         for i, row in enumerate(rows):
             pdf.set_x(x)
-            pdf.set_font("Helvetica", "B" if i == 0 else "", 9.5)
+            pdf.set_font(FONT, "B" if i == 0 else "", 9.5)
             pdf.set_text_color(*INK)
             pdf.multi_cell(82, 4.8, _text(row), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         if x == 18:
@@ -167,7 +185,7 @@ def _parties(pdf: _Page, to_label: str, to_lines: list[str]) -> None:
 
 
 def _table(pdf: _Page, lines: list[dict]) -> None:
-    pdf.set_font("Helvetica", "B", 7.5)
+    pdf.set_font(FONT, "B", 7.5)
     pdf.set_text_color(*SOFT)
     pdf.set_char_spacing(1.5)
     pdf.cell(124, 7, "ITEM")
@@ -178,16 +196,16 @@ def _table(pdf: _Page, lines: list[dict]) -> None:
     for line in lines:
         y = pdf.get_y() + 2.5
         pdf.set_xy(18, y)
-        pdf.set_font("Helvetica", "", 9.5)
+        pdf.set_font(FONT, "", 9.5)
         pdf.set_text_color(*INK)
         pdf.multi_cell(124, 5, _text(line["what"]), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         if line.get("detail"):
-            pdf.set_font("Helvetica", "", 8)
+            pdf.set_font(FONT, "", 8)
             pdf.set_text_color(*SOFT)
             pdf.multi_cell(124, 4.2, _text(line["detail"]), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         end = pdf.get_y()
         pdf.set_xy(142, y)
-        pdf.set_font("Helvetica", "", 9.5)
+        pdf.set_font(FONT, "", 9.5)
         pdf.set_text_color(*INK)
         pdf.cell(50, 5, _text("To be priced" if line.get("quote") else money(line["amount_pence"])), align="R")
         pdf.set_y(end + 2.5)
@@ -200,7 +218,7 @@ def _sums(pdf: _Page, rows: list[tuple[str, str, bool]]) -> None:
     pdf.ln(3)
     for label, amount, bold in rows:
         pdf.set_x(96)
-        pdf.set_font("Helvetica", "B" if bold else "", 10 if bold else 9.5)
+        pdf.set_font(FONT, "B" if bold else "", 10 if bold else 9.5)
         pdf.set_text_color(*INK if bold else SOFT)
         pdf.cell(60, 6.5, _text(label), align="R")
         pdf.set_text_color(*INK)
@@ -212,7 +230,7 @@ def _paragraphs(pdf: _Page, paras: list[str]) -> None:
     for p in paras:
         if not p:
             continue
-        pdf.set_font("Helvetica", "", 9)
+        pdf.set_font(FONT, "", 9)
         pdf.set_text_color(*SOFT)
         pdf.multi_cell(0, 4.8, _text(p), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         pdf.ln(2.5)

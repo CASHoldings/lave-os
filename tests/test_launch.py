@@ -13,7 +13,7 @@ def test_old_wordpress_addresses_redirect(api):
         "/collection/collection-booking-slot-2026-09-21-on-10am-11am/": "/book/",
         "/membership-account/membership-levels/": "/memberships/plans/",
         "/product/lave-elevate/": "/memberships/plans/",
-        "/product/leather-blazer-dry-cleaning-luxury-care-for-structured-style/": "/atelier/prices/#leather-jacket",
+        "/product/leather-blazer-dry-cleaning-luxury-care-for-structured-style/": "/atelier/prices/leather-suede-wax-and-fur/#leather-jacket",
         "/product/something-retired/": "/atelier/prices/",
         "/product-tag/boys/": "/atelier/clean/children/",
         "/product-tag/cashmere/": "/search/?q=cashmere",

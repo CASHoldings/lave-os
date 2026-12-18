@@ -311,7 +311,7 @@ def update_brand_wording(db: Session) -> int:
 # Legal pages, from app/site/data/policies/*.md. Added once; after that they're edited in /admin → Website → Pages.
 POLICIES_DIR = Path(__file__).resolve().parent.parent / "site" / "data" / "policies"
 POLICIES_UPDATED = "27 October 2026"
-POLICY_DATES = {"terms": "28 October 2026", "privacy": "1 November 2026"}  # pages changed since they first went live
+POLICY_DATES = {"terms": "15 December 2026", "privacy": "1 November 2026"}  # pages changed since they first went live
 POLICIES = [
     ("/policies/", "index", "Policies", "Our terms, and how we look after your pieces, your money and your information."),
     ("/policies/terms/", "terms", "Terms & conditions",
@@ -399,6 +399,27 @@ POLICY_CHANGES = [
      "which only you and our team can see); the LAVE Experiences you reserve, and any note you add to a reservation "
      "(such as a dietary need); your care preferences and notes,",
      "12 November 2026"),
+    # Minimum order £40, with Saver free from £45 and £4.95 under (Stanley, 15 Dec 2026; a £45 minimum was live for a
+    # few hours on 15 Dec and these swaps bring its wording back). Packs are now Bundles (Stanley, 14-15 Dec 2026).
+    ("/policies/terms/", "must come to at least £29.95.", "must come to at least £40.", "15 December 2026"),
+    ("/policies/terms/", "must come to at least £45.", "must come to at least £40.", "15 December 2026"),
+    ("/policies/terms/", "Our curated packs can always be booked on their own.",
+     "Our bundles can always be booked on their own.", "15 December 2026"),
+    ("/policies/terms/", "we charge the minimum, and Saver collection and delivery stays free.\n",
+     "we charge the minimum.\n", "15 December 2026"),
+    ("/policies/terms/", "Saver collection and delivery is free on every home collection that meets the £45 minimum.",
+     "Saver collection and delivery is £4.95.", "15 December 2026"),
+    # No free-collection threshold; drop-off minimum £40 with no collection or delivery charge (Stanley, 15 Dec 2026).
+    ("/policies/terms/", "Saver collection and delivery is free on orders of £45 or more, otherwise £4.95.",
+     "Saver collection and delivery is £4.95.", "15 December 2026"),
+    ("/policies/terms/", "For members dropping off at a LAVE atelier, the minimum is £20.",
+     "For members dropping off at a LAVE atelier, the minimum is also £40.", "15 December 2026"),
+    ("/policies/terms/", "including one-hour windows.\n- If our prices change",
+     "including one-hour windows.\n    - Atelier drop-offs: no collection or delivery charge, as you collect your pieces "
+     "from the atelier.\n- If our prices change", "15 December 2026"),
+    # Drop-off clients collect from the atelier (Stanley, 15 Dec 2026).
+    ("/policies/terms/", "Members can also drop items off at a LAVE atelier.\n",
+     "Members can also drop items off at a LAVE atelier and collect them there once they're ready.\n", "15 December 2026"),
 ]
 
 

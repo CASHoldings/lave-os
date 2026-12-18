@@ -1,3 +1,13 @@
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _old_minimum(monkeypatch):
+    """A coat and a silk blouse (about £42) were over the old £29.95 minimum, under today's £40 default."""
+    from app.services import repository as _repo
+    monkeypatch.setitem(_repo.MINIMUM_DEFAULTS, "home_minimum_pence", 2995)
+
+
 def _slot(api):
     return api.get("/api/slots", params={"start": "2026-10-06", "days": 5}).json()[0]
 

@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 from app.config import get_settings
 from app.services import mailer
-from app.site.content import COMPANY, SERVICE_MESSAGE, SLOGAN, TAGLINE
+from app.site.content import COMPANY, EMAIL_LOGO, SERVICE_MESSAGE, SLOGAN, TAGLINE
 
 PHONE = "+44 7763 566 145"
 # The brand line every letter closes on, followed by a sentence that fits the occasion.
@@ -19,6 +19,15 @@ SOON = f"{CARE} We look forward to caring for yours."
 
 INK, SOFT, LINE, PAPER = "#192033", "#5b6070", "#e6e6e6", "#f3f3f3"
 FONT = "'Century Gothic', CenturyGothic, AppleGothic, 'Avenir Next', Avenir, Helvetica, Arial, sans-serif"
+
+
+def font_faces(site_url: str) -> str:
+    """The website's Century Gothic files, for email apps that load web fonts (Apple Mail does; Gmail doesn't)."""
+    base = escape(site_url.rstrip("/"))
+    return "<style>" + "".join(
+        f'@font-face{{font-family:"Century Gothic";src:url("{base}/static/site/fonts/century-gothic-{w}.woff2") '
+        f'format("woff2");font-weight:{weights};font-style:normal;}}' for w, weights in (("400", "400"), ("700", "600 700"))
+    ) + "</style>"
 
 
 @dataclass
@@ -122,14 +131,15 @@ def compose(subject: str, greeting: str, blocks: list[Block], closing: str) -> t
     html = (
         f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">'
-        f'<title>{escape(subject)}</title></head>'
+        f'<title>{escape(subject)}</title>{font_faces(settings.site_url)}</head>'
         f'<body style="margin:0;padding:0;background:{PAPER};">'
         f'<div style="display:none;max-height:0;overflow:hidden;opacity:0;">{escape(preview)}</div>'
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{PAPER};"><tr>'
         f'<td align="center" style="padding:32px 12px;">'
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;">'
         f'<tr><td align="center" style="padding:44px 36px 6px;font-family:{FONT};font-size:26px;letter-spacing:12px;'
-        f'color:{INK};">LAVE</td></tr>'
+        f'color:{INK};"><img src="{escape(settings.site_url.rstrip("/") + EMAIL_LOGO)}" width="150" height="41" alt="LAVE"'
+        f' style="display:block;border:0;outline:none;width:150px;height:auto;color:{INK};"></td></tr>'
         f'<tr><td style="padding:28px 36px 30px;">{"".join(body)}</td></tr>'
         f'<tr><td style="padding:22px 36px 36px;border-top:1px solid {LINE};font-family:{FONT};font-size:12px;'
         f'line-height:1.9;color:{SOFT};">{links}<br><span style="font-size:11px;line-height:1.6;display:inline-block;'
