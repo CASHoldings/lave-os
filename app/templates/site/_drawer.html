@@ -1,19 +1,18 @@
 <div class="drawer" id="drawer" hidden data-drawer>
   <nav aria-label="Mobile">
+    {# Two levels only: the section name opens its page; + shows that section's pages. #}
     {% for s in sections %}
-    <details {% if section and s.key == section.key %}open{% endif %}>
-      <summary>{{ s.title }}</summary>
-      <a class="drawer-overview" href="{{ s.path }}">Overview</a>
-      {% for sub in s.subnav %}
-      <details>
-        <summary>{{ sub.title }}</summary>
-        {% for col in sub.columns %}
-          <p class="drawer-col">{{ col.title }}</p>
-          {% for label, href in col.items(s.path, sub.slug) %}<a href="{{ href }}">{{ label }}</a>{% endfor %}
-        {% endfor %}
-      </details>
-      {% endfor %}
-    </details>
+    <div class="drawer-sec">
+      <div class="drawer-row">
+        <a class="drawer-top" href="{{ s.path }}"{% if section and s.key == section.key %} aria-current="true"{% endif %}>{{ s.title }}</a>
+        {% if s.subnav %}<button type="button" class="drawer-more" aria-expanded="false" aria-controls="drawer-{{ s.key }}" aria-label="Show {{ s.title }} pages" data-drawer-more></button>{% endif %}
+      </div>
+      {% if s.subnav %}
+      <div class="drawer-sub" id="drawer-{{ s.key }}" hidden>
+        {% for sub in s.subnav %}<a href="{{ s.path }}{{ sub.slug }}/">{{ sub.title }}</a>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
     {% endfor %}
     <a class="drawer-plain" href="/account/">{{ "My LAVE" if viewer else "Sign in" }}</a>
     <a class="btn dark" href="/book/">Book a collection</a>

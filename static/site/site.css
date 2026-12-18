@@ -82,17 +82,18 @@ p { margin: 0; }
 
 
 .drawer { position: fixed; inset: 0; top: var(--drawer-top, 72px); background: var(--white); z-index: 41; overflow-y: auto; padding: 8px 20px 40px; }
-.drawer details { border-bottom: 1px solid var(--line); }
-.drawer summary { list-style: none; padding: 16px 0; font-size: 0.8125rem; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; display: flex; justify-content: space-between; }
-.drawer summary::after { content: "+"; }
-.drawer details[open] > summary::after { content: "−"; }
-.drawer summary::-webkit-details-marker { display: none; }
-.drawer details details { margin-left: 14px; border: 0; }
-.drawer details details summary { font-size: 0.7812rem; padding: 10px 0; }
+.drawer-sec { border-bottom: 1px solid var(--line); }
+.drawer-row { display: flex; align-items: center; justify-content: space-between; }
+.drawer a.drawer-top { flex: 1; padding: 18px 0; font-size: 0.8125rem; letter-spacing: .12em; text-transform: uppercase; }
+.drawer a.drawer-top[aria-current] { font-weight: 700; }
+.drawer-more { width: 44px; height: 44px; margin-right: -12px; border: 0; background: none; cursor: pointer; color: var(--ink); font: 400 1.125rem/1 var(--font); }
+.drawer-more::after { content: "+"; }
+.drawer-more[aria-expanded="true"]::after { content: "\2212"; }
+.drawer-sub { padding: 0 0 14px; }
 .drawer a { display: block; padding: 7px 0; text-decoration: none; }
-.drawer-overview { font-weight: 700; }
-.drawer-col { font-size: 0.75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 10px 0 2px; }
-.drawer-plain { padding: 16px 0 !important; border-bottom: 1px solid var(--line); text-transform: uppercase; letter-spacing: .12em; font-size: 0.8125rem; }
+.drawer-sub a { padding: 9px 0 9px 14px; color: var(--ink-soft); }
+.drawer-sub a:hover { color: var(--ink); }
+.drawer-plain { padding: 18px 0 !important; border-bottom: 1px solid var(--line); text-transform: uppercase; letter-spacing: .12em; font-size: 0.8125rem; }
 .drawer a.btn { display: flex; margin-top: 24px; width: 100%; }
 .drawer-collect { display: grid; gap: 10px; margin-top: 22px; }
 .drawer-collect label { font-size: 0.8125rem; font-weight: 600; }
@@ -122,6 +123,7 @@ p { margin: 0; }
 .home-menu[aria-expanded="true"] .home-menu-icon span:last-child { transform: translateY(-3.5px) rotate(-45deg); }
 .drawer-open .home-menu { color: var(--ink); }
 .home .drawer { padding-top: 84px; }
+.home.drawer-open .home-bar { position: fixed; background: var(--white); }
 
 .split { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 100svh; min-height: 560px; background: #0d0f15; overflow: hidden; }
 .half { position: relative; overflow: hidden; color: #fff; text-decoration: none; display: flex; align-items: flex-end; justify-content: center; padding-bottom: clamp(48px, 9vh, 104px); }
@@ -622,6 +624,7 @@ html { font-size: 100%; }
 /* On larger screens the home page menu opens as a side panel over the photographs, like a fashion-house landing page. */
 @media (min-width: 721px) {
   .home .drawer { right: auto; width: min(440px, 92vw); padding: 96px 36px 40px; box-shadow: 24px 0 60px -30px rgba(10, 12, 18, .5); }
+  .home.drawer-open .home-bar { right: auto; width: min(440px, 92vw); padding-left: 36px; padding-right: 36px; }
 }
 
 /* Prices, packs and the client's list */
