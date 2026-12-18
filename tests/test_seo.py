@@ -50,7 +50,7 @@ def test_structured_data_for_the_business_products_and_membership(api):
     assert {"Battersea, London", "Nine Elms, London", "SW11, London"} <= {a["name"] for a in business["areaServed"]}
     assert business["openingHoursSpecification"][0]["opens"] == "06:00" and "address" not in business
     membership = next(d for d in _jsonld(api, "/memberships/") if d["@type"] == "Service")
-    assert [o["price"] for o in membership["hasOfferCatalog"]["itemListElement"]] == ["29.00", "59.00", "129.00"]
+    assert [o["price"] for o in membership["hasOfferCatalog"]["itemListElement"]] == ["29.00", "65.00", "129.00"]
     sitemap = api.get("/sitemap.xml").text
     product_path = re.search(r"http://[^<]+(/apothecary/products/[^<]+/)</loc>", sitemap).group(1)
     product = next(d for d in _jsonld(api, product_path) if d["@type"] == "Product")

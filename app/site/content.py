@@ -132,7 +132,7 @@ SECTIONS: list[Section] = [
         ]),
         SubNav("Plans", [
             Column("Essence", WP + "2025/04/Laundry-For-Your-Family_ESSENCE_Tier.webp", ["£29 a month", "£290 a year"]),
-            Column("Elevate", WP + "2025/04/Laundry-For-Your-Family_ELEVATE_Tier-1.webp", ["£59 a month", "£590 a year"]),
+            Column("Elevate", WP + "2025/04/Laundry-For-Your-Family_ELEVATE_Tier-1.webp", ["£65 a month", "£650 a year"]),
             Column("Éclat", WP + "2025/04/LAVE_Monthly-Linen-Refresh_ECLAT.webp", ["£129 a month", "£1,290 a year"]),
         ]),
         SubNav("Benefits", [
