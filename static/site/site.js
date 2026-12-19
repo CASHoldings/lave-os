@@ -226,28 +226,52 @@ document.addEventListener("click", (e) => {
   root.innerHTML =
     '<button type="button" class="cc-open" aria-expanded="false" aria-controls="cc-panel">Ask LAVE</button>' +
     '<section class="cc-panel" id="cc-panel" role="dialog" aria-label="LAVE concierge" hidden>' +
-    '<header class="cc-head"><span>LAVE concierge</span><button type="button" class="cc-close" aria-label="Close">×</button></header>' +
+    '<header class="cc-head"><span class="cc-title">LAVE Concierge<small>Prices, collections and your orders</small></span><button type="button" class="cc-close" aria-label="Close"></button></header>' +
     '<div class="cc-log" aria-live="polite"></div>' +
     '<div class="cc-rate" hidden>Was this helpful? <button type="button" data-r="1">Yes</button> <button type="button" data-r="-1">No</button></div>' +
     '<form class="cc-form"><label class="sr" for="cc-in">Your question</label>' +
-    '<textarea id="cc-in" rows="2" maxlength="1500" placeholder="Prices, collection times, your order…"></textarea>' +
-    '<button type="submit" class="btn dark">Send</button></form>' +
-    '<p class="cc-small">Answers come from an AI assistant using LAVE’s own systems. It never changes a booking unless you press a button.</p>' +
+    '<textarea id="cc-in" rows="2" maxlength="1500" placeholder="Ask about prices, times or an order"></textarea>' +
+    '<button type="submit" class="cc-send" aria-label="Send"></button></form>' +
+    '<p class="cc-small">An AI assistant using LAVE’s own systems. It never changes a booking unless you press a button.</p>' +
     '</section>';
   var open = root.querySelector(".cc-open"), panel = root.querySelector(".cc-panel"), log = root.querySelector(".cc-log");
   var form = root.querySelector(".cc-form"), input = root.querySelector("#cc-in"), rate = root.querySelector(".cc-rate");
 
+  // Replies may use a little Markdown: **bold**, "- " or "1. " lists, [label](/page/) links and bare /page/ links.
+  // It's turned into elements here, one by one; nothing from the reply is ever put in as HTML.
+  var LINK = /(\*\*[^*]+\*\*|\[[^\]]+\]\((?:\/|https:\/\/lavelondon\.com\/)[^)\s]*\)|\/[a-z0-9\-]+(?:\/[a-z0-9\-]+)*\/(?:[#?][a-z0-9\-=&]*)?)/i;
+  function inline(el, text) {
+    text.split(LINK).forEach(function (part, i) {
+      if (!part) return;
+      if (!(i % 2)) { el.appendChild(document.createTextNode(part)); return; }
+      if (part.slice(0, 2) === "**") { var b = document.createElement("strong"); b.textContent = part.slice(2, -2); el.appendChild(b); return; }
+      var a = document.createElement("a"), m = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      a.href = m ? m[2] : part; a.textContent = m ? m[1] : part; el.appendChild(a);
+    });
+  }
+  function format(el, text) {
+    var list = null;
+    text.replace(/\r/g, "").split("\n").forEach(function (line) {
+      var item = line.match(/^\s*(?:[-*\u2022]|(\d+)[.)])\s+(.*)$/);
+      if (item) {
+        var kind = item[1] ? "OL" : "UL";
+        if (!list || list.tagName !== kind) { list = document.createElement(kind.toLowerCase()); el.appendChild(list); }
+        var li = document.createElement("li"); inline(li, item[2]); list.appendChild(li); return;
+      }
+      list = null;
+      line = line.replace(/^#+\s*/, "").trim();
+      if (!line) return;
+      var p = document.createElement("p"); inline(p, line); el.appendChild(p);
+    });
+  }
   function bubble(role, text, actions) {
     var p = document.createElement("div");
     p.className = "cc-msg cc-" + role;
-    // Plain text, with /relative/ links made clickable. Nothing from the reply is put in as HTML.
-    text.split(/(\/[a-z0-9\-]+(?:\/[a-z0-9\-]+)*\/(?:[#?][a-z0-9\-=&]*)?)/i).forEach(function (part, i) {
-      if (i % 2) { var a = document.createElement("a"); a.href = part; a.textContent = part; p.appendChild(a); }
-      else p.appendChild(document.createTextNode(part));
-    });
+    if (role === "user") p.textContent = text; else format(p, text);
     (actions || []).forEach(function (act) { p.appendChild(actionButton(act)); });
     log.appendChild(p);
-    log.scrollTop = log.scrollHeight;
+    // Show the start of a new reply, not its end, so a longer answer reads from the top.
+    if (role === "user") log.scrollTop = log.scrollHeight; else log.scrollTop = p.offsetTop - log.offsetTop - 12;
   }
   function actionButton(act) {
     if (act.type === "link") {
@@ -267,7 +291,7 @@ document.addEventListener("click", (e) => {
   function note(text) { state.log.push({ role: "assistant", text: text }); save(); bubble("assistant", text); }
 
   state.log.forEach(function (m) { bubble(m.role, m.text, m.links); });
-  if (!state.log.length) bubble("assistant", "Good day. I can help with prices, collection times, your orders and our policies. What can I do for you?");
+  if (!state.log.length) bubble("assistant", "Good day. How may I help? I can look up prices, find a collection time or check on your order.");
 
   function toggle(show) { panel.hidden = !show; open.setAttribute("aria-expanded", String(show)); if (show) input.focus(); }
   open.addEventListener("click", function () { toggle(panel.hidden); });
@@ -280,7 +304,8 @@ document.addEventListener("click", (e) => {
     if (!text || form.classList.contains("busy")) return;
     input.value = ""; form.classList.add("busy");
     state.log.push({ role: "user", text: text }); save(); bubble("user", text);
-    var wait = document.createElement("div"); wait.className = "cc-msg cc-assistant cc-wait"; wait.textContent = "…"; log.appendChild(wait);
+    var wait = document.createElement("div"); wait.className = "cc-msg cc-assistant cc-wait"; wait.setAttribute("aria-label", "Writing a reply");
+    wait.innerHTML = "<span></span><span></span><span></span>"; log.appendChild(wait); log.scrollTop = log.scrollHeight;
     fetch("/api/concierge/chat", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
                                    body: JSON.stringify({ message: text, chat: state.chat }) })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
