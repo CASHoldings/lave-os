@@ -1256,3 +1256,21 @@ class PlanWatch(Base):
     checked_on: Mapped[date | None] = mapped_column(Date)
     changed_at: Mapped[datetime | None] = mapped_column(DateTime)
     readings: Mapped[list] = mapped_column(JSON, default=list)   # last few [date, value]
+
+
+class ConciergeChat(Base):
+    """One conversation with the website concierge (services/concierge). Kept so staff can read how it's doing, and
+    so a thumbs-down with a note becomes a lesson in the playbook. Deleted after CHAT_KEEP_DAYS."""
+    __tablename__ = "concierge_chats"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(40), unique=True, index=True)  # the browser's handle on its chat
+    client_id: Mapped[int | None] = mapped_column(ForeignKey("clients.id", ondelete="SET NULL"), index=True)
+    transcript: Mapped[list] = mapped_column(JSON, default=list)   # [{"role", "text", "tools": [...], "at"}]
+    turns: Mapped[int] = mapped_column(Integer, default=0)
+    rating: Mapped[int] = mapped_column(Integer, default=0)        # 1 helpful, -1 not, 0 not rated
+    feedback: Mapped[str] = mapped_column(Text, default="")
+    reviewed: Mapped[bool] = mapped_column(Boolean, default=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    started_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now(), index=True)

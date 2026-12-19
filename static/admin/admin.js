@@ -216,7 +216,7 @@
     // Related screens share one menu item, with tabs across the top (Stanley, 14 Dec 2026: 13 menu items down to 9).
     const groups = [
       ["shop", "Shop & prices", [["shop", "Apothecary orders"], ...(admin ? [["products", "Price list"]] : [])]],
-      ["website", "Website & emails", [["website", "Website"], ["journal", "Journal"], ["journey", "Customer journey"]]],
+      ["website", "Website & emails", [["website", "Website"], ["journal", "Journal"], ["journey", "Customer journey"], ["concierge", "Concierge"]]],
       ["numbers", "Numbers", [...(admin ? [["plan", "Plan vs actual"]] : []), ["profit", "Profitability"]]],
     ];
     const group = groups.find(([, , tabs]) => tabs.some(([k]) => k === active));
@@ -3685,6 +3685,51 @@
     }, "New plan version saved"));
   }
 
+  /* Concierge: the website chat. Read the chats, and keep the playbook it follows (its lessons). */
+
+  async function viewConcierge(params) {
+    const c = shell("concierge", "Concierge");
+    const only = params.get("rating");
+    const C = await api("GET", "/api/staff/concierge" + (only ? "?rating=" + only : "")), isAdmin = me.role === "admin";
+    const when = (iso) => iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    const mark = (r) => r > 0 ? "Helpful" : r < 0 ? "Not helpful" : "";
+    c.innerHTML = `
+      ${C.enabled ? "" : `<p class="notice">The concierge is off: set LAVE_ANTHROPIC_API_KEY on the server to switch it on.</p>`}
+      <section class="panel"><h2>Playbook</h2>
+        <p class="small muted">The concierge reads this before every chat. When a chat goes wrong, add a line here saying what to do instead and why, rather than what was wrong.</p>
+        <form id="playbook" class="stack"><textarea name="text" rows="12" ${isAdmin ? "" : "readonly"}>${esc(C.playbook)}</textarea>
+          ${isAdmin ? `<div><button class="btn primary">Save playbook</button></div>` : ""}</form>
+      </section>
+      <section class="panel"><h2>Chats</h2>
+        <div class="row" style="margin-bottom:10px">${[["", "All"], ["-1", "Not helpful"], ["1", "Helpful"]].map(([v, l]) =>
+          `<a class="btn sm ${String(only || "") === v ? "primary" : "ghost"}" href="#/concierge${v ? "?rating=" + v : ""}">${l}</a>`).join("")}</div>
+        ${C.chats.length ? `<div class="table-wrap"><table><thead><tr><th>Last message</th><th>First question</th><th>Turns</th><th>Rating</th><th>Note</th></tr></thead><tbody>
+          ${C.chats.map((r) => `<tr class="${r.rating < 0 && !r.reviewed ? "warn-row" : ""}"><td><a class="link" href="#/concierge/${r.id}">${when(r.updated_at)}</a></td>
+            <td>${esc((r.first_message || "").slice(0, 90))}</td><td>${r.turns}</td><td>${mark(r.rating)}</td><td>${esc(r.feedback || "")}</td></tr>`).join("")}
+        </tbody></table></div>` : `<p class="muted">No chats yet.</p>`}
+      </section>`;
+    if (isAdmin) c.querySelector("#playbook").addEventListener("submit", act((e) => {
+      e.preventDefault();
+      return api("PUT", "/api/staff/concierge/playbook", { text: e.target.text.value });
+    }, "Playbook saved"));
+  }
+
+  async function viewConciergeChat(id) {
+    const c = shell("concierge", "Concierge chat", `<a class="btn ghost" href="#/concierge">All chats</a>`);
+    const C = await api("GET", "/api/staff/concierge/chats/" + id);
+    c.innerHTML = `
+      <section class="panel"><h2>${C.client_name ? `<a class="link" href="#/clients/${C.client_id}">${esc(C.client_name)}</a>` : "A visitor (not signed in)"}</h2>
+        ${C.rating ? `<p><strong>${C.rating > 0 ? "Helpful" : "Not helpful"}</strong>${C.feedback ? `: “${esc(C.feedback)}”` : ""}</p>` : ""}
+        <div class="stack">${C.transcript.map((m) => `<div class="${m.role === "user" ? "" : "notice"}" style="white-space:pre-wrap">
+          <strong>${m.role === "user" ? "Client" : "Concierge"}</strong> <span class="small muted">${esc(m.at || "")}</span><br>${esc(m.text)}
+          ${m.tools && m.tools.length ? `<div class="small muted">Looked up: ${esc(m.tools.join(", "))}</div>` : ""}
+          ${m.actions && m.actions.length ? `<div class="small muted">Offered: ${esc(m.actions.map((a) => a.label).join(", "))}</div>` : ""}</div>`).join("")}</div>
+        <p class="small muted">${C.tokens.input.toLocaleString()} tokens in, ${C.tokens.output.toLocaleString()} out.</p>
+        ${C.reviewed ? `<p class="small muted">Reviewed.</p>` : `<button class="btn" id="reviewed">Mark as reviewed</button>`}
+      </section>`;
+    c.querySelector("#reviewed")?.addEventListener("click", act(() => api("POST", `/api/staff/concierge/chats/${id}/reviewed`), "Marked as reviewed"));
+  }
+
   /* Router */
 
   async function route() {
@@ -3730,6 +3775,8 @@
       else if (parts[0] === "partners") await viewPartners();
       else if (parts[0] === "journey" && parts[1] === "emails" && parts[2]) await viewJourneyEmail(parts[2]);
       else if (parts[0] === "journey") await viewJourney();
+      else if (parts[0] === "concierge" && parts[1]) await viewConciergeChat(parts[1]);
+      else if (parts[0] === "concierge") await viewConcierge(params);
       else await viewToday(params);
     } catch (e) {
       if (e.message === "Signed out") return;

@@ -1031,6 +1031,41 @@ html { font-size: 100%; }
 .feedback-form textarea { width: 100%; padding: 10px; border: 1px solid var(--line); font: inherit; }
 .review-ask { border-top: 1px solid var(--line); padding-top: 16px; display: grid; gap: 10px; }
 
+/* Concierge chat (site.js). Bottom right, above everything but the header's menus. */
+.concierge { position: fixed; right: 18px; bottom: 18px; z-index: 60; font-family: var(--font); }
+.cc-open { min-height: 46px; padding: 0 22px; background: var(--ink); color: #fff; border: 0; cursor: pointer;
+  font: 700 0.75rem/1 var(--font); letter-spacing: .1em; text-transform: uppercase; box-shadow: 0 6px 24px rgba(25, 32, 51, .18);
+  outline: 1px solid rgba(255, 255, 255, .45); outline-offset: -4px; }
+.cc-panel { position: absolute; right: 0; bottom: 58px; width: min(380px, calc(100vw - 36px)); height: min(560px, calc(100vh - 140px));
+  display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(25, 32, 51, .18); }
+.cc-panel[hidden] { display: none; }
+.cc-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line);
+  font-weight: 700; font-size: 0.75rem; letter-spacing: .1em; text-transform: uppercase; }
+.cc-close { background: none; border: 0; font-size: 1.4rem; line-height: 1; cursor: pointer; color: var(--ink); }
+.cc-log { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.cc-msg { max-width: 88%; padding: 10px 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cc-assistant { background: var(--panel); align-self: flex-start; }
+.cc-user { background: var(--ink); color: #fff; align-self: flex-end; }
+.cc-msg a { text-decoration: underline; }
+.cc-act { display: flex; margin-top: 10px; min-height: 40px; padding: 0 16px; width: 100%; }
+.cc-wait { color: var(--muted); }
+.cc-rate { padding: 6px 16px; font-size: 0.75rem; color: var(--muted); }
+.cc-rate button { background: none; border: 0; text-decoration: underline; cursor: pointer; font: inherit; color: var(--ink); }
+.cc-why { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cc-why input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); font: inherit; }
+.cc-why .btn { min-height: 32px; padding: 0 12px; }
+.cc-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.cc-form textarea { flex: 1; resize: none; border: 1px solid var(--line); padding: 8px 10px; font: inherit; color: var(--ink); }
+.cc-form .btn { min-height: 44px; padding: 0 16px; }
+.cc-form.busy .btn { opacity: .5; }
+.cc-small { padding: 0 14px 10px; font-size: 0.6875rem; color: var(--muted); line-height: 1.4; }
+@media (max-width: 600px) {
+  .concierge { right: 12px; bottom: 12px; }
+  .cc-open { min-height: 40px; padding: 0 16px; }
+  .cc-panel { position: fixed; inset: 0; width: auto; height: auto; border: 0; z-index: 70; }
+}
+@media print { .concierge { display: none; } }
+
 /* Reserved collection slot, on every page while it's kept (site.js) */
 .held-bar { background: var(--ink); color: var(--white); text-align: center; font-size: 0.8125rem; padding: 8px 16px; letter-spacing: .02em; }
 .held-bar a { color: var(--white); text-decoration: underline; }

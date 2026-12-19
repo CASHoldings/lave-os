@@ -213,6 +213,112 @@ document.addEventListener("click", (e) => {
   });
 })();
 
+/* The LAVE concierge: a chat in the corner of every page, when it's switched on (services/concierge). It answers from
+   LAVE OS itself. Anything that changes a booking is a button the client presses here; the concierge can't do it alone. */
+(function () {
+  var root = document.getElementById("concierge");
+  if (!root) return;
+  var KEY = "lave_concierge";
+  var state = { chat: null, log: [] };
+  try { state = JSON.parse(sessionStorage.getItem(KEY)) || state; } catch (_) {}
+  var save = function () { try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} };
+
+  root.innerHTML =
+    '<button type="button" class="cc-open" aria-expanded="false" aria-controls="cc-panel">Ask LAVE</button>' +
+    '<section class="cc-panel" id="cc-panel" role="dialog" aria-label="LAVE concierge" hidden>' +
+    '<header class="cc-head"><span>LAVE concierge</span><button type="button" class="cc-close" aria-label="Close">×</button></header>' +
+    '<div class="cc-log" aria-live="polite"></div>' +
+    '<div class="cc-rate" hidden>Was this helpful? <button type="button" data-r="1">Yes</button> <button type="button" data-r="-1">No</button></div>' +
+    '<form class="cc-form"><label class="sr" for="cc-in">Your question</label>' +
+    '<textarea id="cc-in" rows="2" maxlength="1500" placeholder="Prices, collection times, your order…"></textarea>' +
+    '<button type="submit" class="btn dark">Send</button></form>' +
+    '<p class="cc-small">Answers come from an AI assistant using LAVE’s own systems. It never changes a booking unless you press a button.</p>' +
+    '</section>';
+  var open = root.querySelector(".cc-open"), panel = root.querySelector(".cc-panel"), log = root.querySelector(".cc-log");
+  var form = root.querySelector(".cc-form"), input = root.querySelector("#cc-in"), rate = root.querySelector(".cc-rate");
+
+  function bubble(role, text, actions) {
+    var p = document.createElement("div");
+    p.className = "cc-msg cc-" + role;
+    // Plain text, with /relative/ links made clickable. Nothing from the reply is put in as HTML.
+    text.split(/(\/[a-z0-9\-]+(?:\/[a-z0-9\-]+)*\/(?:[#?][a-z0-9\-=&]*)?)/i).forEach(function (part, i) {
+      if (i % 2) { var a = document.createElement("a"); a.href = part; a.textContent = part; p.appendChild(a); }
+      else p.appendChild(document.createTextNode(part));
+    });
+    (actions || []).forEach(function (act) { p.appendChild(actionButton(act)); });
+    log.appendChild(p);
+    log.scrollTop = log.scrollHeight;
+  }
+  function actionButton(act) {
+    if (act.type === "link") {
+      var a = document.createElement("a"); a.className = "btn cc-act"; a.href = act.href; a.textContent = act.label; return a;
+    }
+    var b = document.createElement("button"); b.type = "button"; b.className = "btn cc-act"; b.textContent = act.label;
+    b.addEventListener("click", function () {
+      b.disabled = true;
+      fetch(act.url, { method: act.method, credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                       body: JSON.stringify(act.body || {}) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) { note(res.ok ? act.done : (res.j.detail || "That didn't work. The atelier can help.")); })
+        .catch(function () { b.disabled = false; note("That didn't go through. Please try again."); });
+    });
+    return b;
+  }
+  function note(text) { state.log.push({ role: "assistant", text: text }); save(); bubble("assistant", text); }
+
+  state.log.forEach(function (m) { bubble(m.role, m.text, m.links); });
+  if (!state.log.length) bubble("assistant", "Good day. I can help with prices, collection times, your orders and our policies. What can I do for you?");
+
+  function toggle(show) { panel.hidden = !show; open.setAttribute("aria-expanded", String(show)); if (show) input.focus(); }
+  open.addEventListener("click", function () { toggle(panel.hidden); });
+  root.querySelector(".cc-close").addEventListener("click", function () { toggle(false); open.focus(); });
+  input.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var text = input.value.trim();
+    if (!text || form.classList.contains("busy")) return;
+    input.value = ""; form.classList.add("busy");
+    state.log.push({ role: "user", text: text }); save(); bubble("user", text);
+    var wait = document.createElement("div"); wait.className = "cc-msg cc-assistant cc-wait"; wait.textContent = "…"; log.appendChild(wait);
+    fetch("/api/concierge/chat", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                                   body: JSON.stringify({ message: text, chat: state.chat }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        wait.remove();
+        if (!res.ok) { note(res.j.detail || "Sorry, something went wrong."); return; }
+        state.chat = res.j.chat;
+        // Links stay after a reload; confirm buttons don't (they're offered again if still wanted).
+        var links = (res.j.actions || []).filter(function (a) { return a.type === "link"; });
+        state.log.push({ role: "assistant", text: res.j.reply, links: links }); save();
+        bubble("assistant", res.j.reply, res.j.actions);
+        rate.hidden = false;
+      })
+      .catch(function () { wait.remove(); note("I couldn't reach the atelier's system. Please try again."); })
+      .finally(function () { form.classList.remove("busy"); });
+  });
+
+  function sendRating(r, why) {
+    fetch("/api/concierge/feedback", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                                       body: JSON.stringify({ chat: state.chat, rating: r, note: why || "" }) });
+  }
+  rate.addEventListener("click", function (e) {
+    var r = e.target.getAttribute && e.target.getAttribute("data-r");
+    if (!r || !state.chat) return;
+    if (r === "1") { rate.textContent = "Thank you."; sendRating(1); return; }
+    // Unhelpful: ask what was missing. The team reads these and turns them into the concierge's lessons.
+    rate.innerHTML = '<form class="cc-why"><label for="cc-why">What was missing?</label>' +
+      '<input id="cc-why" maxlength="1000"><button type="submit" class="btn">Send</button></form>';
+    sendRating(-1);
+    rate.querySelector("form").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      sendRating(-1, rate.querySelector("input").value.trim());
+      rate.textContent = "Thank you. The team will read this.";
+    });
+    rate.querySelector("input").focus();
+  });
+})();
+
 /* A reserved collection slot (kept for an hour while they shop): a thin bar on every page with the time it's kept
    until and the way to checkout. The cookie is set by /api/hold and goes when the hour is up or they book. */
 (() => {
